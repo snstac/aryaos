@@ -733,11 +733,24 @@ def gather_radios():
     return out
 
 
-def _tac_gateway_state(load_state, active_state, unit_file_state):
-    """Map systemd show props to a coarse UI state (see portal mission strip)."""
+def _tac_gateway_state(load_state, active_state, unit_file_state, result=""):
+    """Map systemd show props to a coarse UI state (see portal mission strip).
+
+    A unit with an ExecCondition hardware guard (dronecot-dji's AntSDR check,
+    dronecot-dronescout's serial-device check -- see
+    shared_files/dronecot/aryaos-dronecot-ready /
+    aryaos-serial-hotplug's sibling) is enabled, cleanly inactive, and
+    Result=exec-condition when its hardware is simply not attached. That is
+    the same condition aryaos-health reports as health.state="unavailable"
+    ("required hardware is not present"), not a fault: systemd never marks
+    it failed and never restart-loops it. Reporting it as "down" (the same
+    bucket as a crashed unit) made every air/unmanned/cuas/multi box without
+    the matching receiver show a false DOWN sub-item and a DEGRADED
+    aggregate tile for hardware that was never supposed to be there."""
     load_state = (load_state or "").strip()
     active_state = (active_state or "").strip()
     unit_file_state = (unit_file_state or "").strip()
+    result = (result or "").strip()
 
     if load_state == "not-found":
         return "absent"
@@ -747,6 +760,8 @@ def _tac_gateway_state(load_state, active_state, unit_file_state):
         return "degraded"
     if unit_file_state in ("disabled", "masked") and active_state != "active":
         return "disabled"
+    if active_state == "inactive" and result == "exec-condition":
+        return "unavailable"
     if active_state in ("failed",):
         return "down"
     if active_state == "inactive":
@@ -771,6 +786,8 @@ def _gateway_unit(unit_id):
             "ActiveState",
             "-p",
             "UnitFileState",
+            "-p",
+            "Result",
             "--no-pager",
         ],
         timeout=2,
@@ -784,9 +801,10 @@ def _gateway_unit(unit_id):
     load_state = props.get("LoadState", "")
     active_state = props.get("ActiveState", "")
     unit_file_state = props.get("UnitFileState", "")
+    result = props.get("Result", "")
     return {
         "id": unit_id,
-        "state": _tac_gateway_state(load_state, active_state, unit_file_state),
+        "state": _tac_gateway_state(load_state, active_state, unit_file_state, result),
         "active_state": active_state or None,
         "load_state": load_state or None,
         "unit_file_state": unit_file_state or None,
@@ -810,6 +828,13 @@ def _gateway_item(unit_id, label, label_short, member_ids):
         state = "down"
     elif "disabled" in states:
         state = "disabled"
+    # "unavailable" members (hardware absent, ExecCondition cleanly skipped --
+    # see _tac_gateway_state) never make the aggregate DEGRADED/DOWN on their
+    # own; they only surface when every member is unavailable and none is up,
+    # down or disabled (e.g. air/cuas with no AntSDR AND no DroneScout
+    # attached at all).
+    elif "unavailable" in states:
+        state = "unavailable"
     else:
         state = "absent"
 

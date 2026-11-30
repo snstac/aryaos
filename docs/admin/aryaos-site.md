@@ -60,10 +60,12 @@ The **UAT serial** must differ from the 1090 MHz serial. See [Radios (RTL-SDR)](
 
 | Role | Pipelines |
 |------|-----------|
-| Multi-sensor | All pipelines (ADS-B, AIS, drones) |
-| Air | ADS-B 1090/978 aircraft |
+| Air | Manned and unmanned air picture (ADS-B/UAT + DJI DroneID + Remote ID) |
+| Manned | ADS-B 1090/978 aircraft |
+| Unmanned | Drone Remote ID and DJI DroneID |
 | Maritime | AIS vessels |
 | C-UAS | Drone detection |
+| Multi-sensor | All pipelines (ADS-B, AIS, drones) |
 | Relay | CoT routing only (no sensors) |
 
 The card lists the exact sensor services the selected role will enable ("Sensor services for this role. ..."). Press **Apply role**. You will be asked to confirm. This is because services outside the chosen role are **stopped and disabled at boot**.

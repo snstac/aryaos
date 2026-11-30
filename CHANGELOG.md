@@ -2,6 +2,39 @@
 
 ## [Unreleased]
 - Add `aryaos-state` read-only CLI and state contracts for safe-mode, emcon, and zeroize.
+- **New `manned`/`unmanned` role presets; `air` redefined as their union.**
+  `manned` (`adsb`) and `unmanned` (`dji rid`) are now first-class presets
+  alongside the existing `multi`/`cuas`/etc., and `air` is computed as their
+  union instead of a separately-maintained fixed string. This grows `air`
+  from `adsb rid` to `adsb dji rid` — DJI DroneID detection is now part of
+  the air picture by default, matching what `multi` and `cuas` already
+  enable unconditionally. This only takes effect on a deliberate
+  `aryaos-role set air` / Cockpit "Apply role"; boot, safe-mode-exit, and
+  the postinst upgrade path re-apply the stored `ARYAOS_CAPABILITIES`
+  string verbatim and do not pick up the new preset by themselves.
+- **Postinst's legacy `air`/`cuas`/`multi` migration no longer re-derives a
+  preset's capabilities at upgrade time.** This one-time migration (for
+  boxes still carrying a pre-DroneScout `ARYAOS_ROLE`/`ARYAOS_CAPABILITIES`
+  marker) used to call `aryaos-role set <role>`, which resolves a role name
+  through `role_caps()` *at the moment the package upgrade runs* — so the
+  `air` growth above would have silently reached any such box on its next
+  routine `apt` upgrade, with no operator action, the same bug class fixed
+  in v2.4.3's safe-mode-exit entry. It now applies a frozen literal
+  capability string for each arm (`air` → `adsb rid`, `cuas` →
+  `dji rid sik sapient`, `multi` → `adsb ais dji rid sik sapient` — what
+  each role meant when this migration was written), so a preset's
+  definition can keep evolving without changing what an old upgrade does.
+- **Portal status no longer reports hardware-absent sensors as "down".**
+  `/cgi-bin/aryaos-portal-status` classified an enabled unit that is
+  cleanly inactive via its `ExecCondition` hardware guard (no AntSDR for
+  `dronecot-dji`, no serial receiver for `dronecot-dronescout` — the same
+  condition `aryaos-health` reports as `"unavailable"`) the same as a
+  genuinely failed unit: `"down"`. With `air` now enabling `dji`
+  unconditionally, every air box without an AntSDR attached showed a false
+  DOWN sub-item and a DEGRADED aggregate "UAS" tile. The CGI now reports
+  `"unavailable"` for that condition, and the v2 dashboard's UAS tile
+  aggregate ignores absent/unavailable members, so a DroneScout receiver
+  that is up alongside hardware that was never attached reads ACTIVE.
 
 
 ## v2.4.3 — 2026-09-22

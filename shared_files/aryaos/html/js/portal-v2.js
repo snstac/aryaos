@@ -115,14 +115,22 @@
         return;
       }
     }
-    var up = relevant.filter(function (i) { return i.state === "up"; }).length;
-    var degraded = relevant.filter(function (i) { return i.state === "degraded"; }).length;
-    var down = relevant.filter(function (i) { return i.state === "down"; }).length;
+    /* Absent/unavailable members (hardware not attached, e.g. dronecot-dji
+       with no AntSDR) are excluded from the head-count: a receiver that is
+       genuinely up alongside hardware that was never supposed to be there
+       must read ACTIVE, not a misleading fractional "N/M UP" or DEGRADED. */
+    var counted = relevant.filter(function (i) {
+      return i.state !== "absent" && i.state !== "unavailable";
+    });
+    if (!counted.length) { setTile("aos-v2-tile-uas", "pending", "NO DATA"); return; }
+    var up = counted.filter(function (i) { return i.state === "up"; }).length;
+    var degraded = counted.filter(function (i) { return i.state === "degraded"; }).length;
+    var down = counted.filter(function (i) { return i.state === "down"; }).length;
     var state = up > 0 ? "ok" : degraded > 0 ? "warn" : down > 0 ? "bad" : "pending";
-    var label = up === relevant.length ? "ACTIVE"
+    var label = up === counted.length ? "ACTIVE"
       : up === 0 && down > 0 ? "DOWN"
       : up === 0 && degraded > 0 ? "DEGRADED"
-      : up + "/" + relevant.length + " UP";
+      : up + "/" + counted.length + " UP";
     setTile("aos-v2-tile-uas", state, label);
   }
 

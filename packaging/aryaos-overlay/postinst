@@ -3,7 +3,7 @@ set -e
 
 case "$1" in
   configure)
-    aryaos_role_migration=""
+    aryaos_caps_migration=""
     getent group gpsd >/dev/null 2>&1 || groupadd --system gpsd || true
     getent group tak-certs >/dev/null 2>&1 || groupadd --system tak-certs || true
     usermod -aG gpsd www-data 2>/dev/null || true
@@ -119,10 +119,22 @@ case "$1" in
 
       configured_role="$(sed -n 's/^ARYAOS_ROLE=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
       configured_caps="$(sed -n 's/^ARYAOS_CAPABILITIES=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
+      # Freeze the LITERAL capability set each legacy role meant at the
+      # moment this one-time migration was written (commit 3bdb6f7,
+      # "Include DroneScout in AryaAir"): "air" meant "adsb rid", "cuas"
+      # meant "dji rid sik sapient", "multi" meant "adsb ais dji rid sik
+      # sapient". Never call `aryaos-role set <role>` here: that re-derives
+      # via role_caps(), which can keep evolving after this migration was
+      # written (PR #302 redefined `air` to also enable `dji`), and would
+      # let a routine, non-deliberate package upgrade silently pick up
+      # whatever a preset means TODAY -- contradicting the invariant that
+      # only an operator's deliberate `aryaos-role set <role>` / Cockpit
+      # "Apply role" picks up a newer preset definition. See CHANGELOG.md
+      # and docs/config/device-roles.md.
       case "$configured_role|$configured_caps" in
-        "air|adsb") aryaos_role_migration=air ;;
-        "cuas|dji sik sapient") aryaos_role_migration=cuas ;;
-        "multi|adsb ais dji sik sapient") aryaos_role_migration=multi ;;
+        "air|adsb") aryaos_caps_migration="adsb rid" ;;
+        "cuas|dji sik sapient") aryaos_caps_migration="dji rid sik sapient" ;;
+        "multi|adsb ais dji sik sapient") aryaos_caps_migration="adsb ais dji rid sik sapient" ;;
       esac
       # Older discovery releases configured a protocol-verified ADSBee as a
       # Pico Beast serial input but had no persistent source marker. Preserve
@@ -205,8 +217,8 @@ case "$1" in
       systemctl reset-failed rpi-zram-writeback.timer 2>/dev/null || true
       systemctl reset-failed NetworkManager-wait-online.service 2>/dev/null || true
       if [ -x /usr/local/sbin/aryaos-role ]; then
-        if [ -n "$aryaos_role_migration" ]; then
-          /usr/local/sbin/aryaos-role set "$aryaos_role_migration" >/dev/null 2>&1 || true
+        if [ -n "$aryaos_caps_migration" ]; then
+          /usr/local/sbin/aryaos-role caps "$aryaos_caps_migration" >/dev/null 2>&1 || true
         else
           /usr/local/sbin/aryaos-role caps "${configured_caps:-none}" >/dev/null 2>&1 || true
           if [ -n "$configured_sdr_tasks" ]; then

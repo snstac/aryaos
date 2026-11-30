@@ -39,7 +39,7 @@ SITE_CONFIG="${ARYAOS_SITE_CONFIG:-/etc/aryaos/aryaos-config.txt}"
 # attached. Capabilities are what differ between boxes, and unlike the product
 # they are measured -- see aryaos-capability-scan.
 CAPS="adsb ais acars dji wifi-rid ble-rid rid sik sapient"
-LEGACY_ROLES="multi air maritime cuas relay"
+LEGACY_ROLES="multi air manned unmanned maritime cuas relay"
 
 usage() {
 	echo "usage: aryaos-role {list | discover [--apply] | caps CAP... | apply-detected CAP... | set ROLE}" >&2
@@ -125,14 +125,51 @@ cap_label() {
 }
 
 # Legacy role -> capability set (back-compat for `set` and Cockpit's role card).
+#
+# `manned` and `unmanned` are the two halves of an air picture. `air` is their
+# union, computed (not duplicated) so the two component presets stay the
+# single source of truth for what "air" means.
+#
+#   manned   - crewed aircraft: 1090 ADS-B + 978 UAT. Not acars: it needs a
+#              dedicated VHF antenna that discovery never assumes is present,
+#              so it stays a deliberate add-on (`aryaos-role caps adsb acars`).
+#   unmanned - passive drone detection suited to an air picture: DJI DroneID
+#              (dji) and standards-based Remote ID (rid). Both have an
+#              ExecCondition guard (aryaos-dronecot-ready / dronecot-serial-ready)
+#              that cleanly skips the unit when its hardware (AntSDR / a
+#              DroneScout-class receiver) is absent, instead of crash-looping --
+#              the same property multi and cuas already rely on to enable both
+#              unconditionally. wifi-rid and ble-rid are excluded: they need an
+#              external monitor-mode adapter with no such guard and are never
+#              auto-enabled by discovery either; ble-rid in particular is
+#              deliberately never auto-enabled on any box. sik and sapient are
+#              left to `cuas` -- telemetry relay and C-UAS sensor fusion, not
+#              drone detection.
+#
+# IMPORTANT: `air` used to be the fixed string "adsb rid". It is now
+# "adsb dji rid" -- a real capability change for any already-fielded box
+# persisted at ARYAOS_ROLE=air, but only on a deliberate `aryaos-role set air`
+# / Cockpit "Apply role". Routine boot and package-upgrade paths re-apply the
+# literal stored ARYAOS_CAPABILITIES string (see persist_and_settle,
+# aryaos-safe-mode, and the postinst upgrade path), not a re-derivation from
+# this function, so they do not pick up the new "dji" by themselves.
 role_caps() {
+	local manned="adsb" unmanned="dji rid"
 	case "$1" in
-		multi)    echo "adsb ais dji rid sik sapient" ;;
-		air)      echo "adsb rid" ;;
-		maritime) echo "ais" ;;
-		cuas)     echo "dji rid sik sapient" ;;
-		relay)    echo "" ;;
-		*)        return 1 ;;
+		multi)     echo "adsb ais dji rid sik sapient" ;;
+		air)
+			local cap out="" seen=" "
+			for cap in ${manned} ${unmanned}; do
+				[[ "${seen}" == *" ${cap} "* ]] || { out="${out}${cap} "; seen="${seen}${cap} "; }
+			done
+			echo "${out% }"
+			;;
+		manned)    echo "${manned}" ;;
+		unmanned)  echo "${unmanned}" ;;
+		maritime)  echo "ais" ;;
+		cuas)      echo "dji rid sik sapient" ;;
+		relay)     echo "" ;;
+		*)         return 1 ;;
 	esac
 }
 
