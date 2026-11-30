@@ -363,8 +363,31 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         # no-op); it is also ordered After= the boot unit so systemd itself
         # queues a concurrently-created job behind it.
         self.assertIn('BOOT_UNIT="aryaos-serial-assign.service"', hotplug_helper)
-        self.assertIn('systemctl is-active --quiet "$BOOT_UNIT"', hotplug_helper)
+        self.assertIn(
+            'systemctl show -p ActiveState --value "$BOOT_UNIT"', hotplug_helper
+        )
         self.assertIn("After=local-fs.target aryaos-serial-assign.service", hotplug_unit)
+
+        # R1: the gate must also proceed (not drop the event forever) once
+        # the boot run has settled into "failed" — only a still-pending
+        # ("activating"/other) boot run should make this wrapper skip.
+        self.assertIn("failed)", hotplug_helper)
+        self.assertIn(
+            "proceeding with this hotplug event instead of leaving it "
+            "silently disabled until reboot",
+            hotplug_helper,
+        )
+        serial_assign_unit = (
+            ROOT / "shared_files/aryaos/systemd/aryaos-serial-assign.service"
+        ).read_text()
+        self.assertIn("Restart=on-failure", serial_assign_unit)
+        self.assertIn("RestartSec=5", serial_assign_unit)
+        self.assertIn("StartLimitBurst=3", serial_assign_unit)
+
+        # R2 (minor): set_kv's atomic rename-over must preserve ownership too,
+        # not only mode bits, in case this helper is ever reused for a
+        # non-root-owned file.
+        self.assertIn('chown --reference="$f" "$tmp"', assign)
 
         # set_kv writes are atomic (temp file + rename), not a read-then-sed-i
         # in place, so a writer that is killed mid-update cannot corrupt
