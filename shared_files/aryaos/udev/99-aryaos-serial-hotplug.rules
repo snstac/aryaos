@@ -16,6 +16,17 @@
 # service debounces bursts from one physical plug event and is a no-op when
 # nothing changed.
 #
+# Only ACTION=="add" is matched. A deliberate scope decision, not an
+# oversight: unplugging a verified GPS/dAISy leaves /etc/default/{gpsd,
+# ais-catcher} pointing at a now-missing by-id path until the next re-run
+# (reboot, hotplug of some other device, or `sudo aryaos-serial-assign`) —
+# tracked as a follow-up, not implemented here, because doing it well needs
+# the removed device's identity (vendor/model) to know whether to clear the
+# assignment, and forwarding udev properties into this unit's environment
+# would reopen the no-injection-surface property this mechanism is designed
+# to keep (see the hotplug script's header). gpsd/ais-catcher degrade safely
+# in the meantime: they just keep retrying the vanished path.
+#
 # Matches tty devices from a USB serial adapter (ttyUSBn for CP210x/FTDI/
 # PL2303-style chips, ttyACMn for CDC-ACM GPS pucks and u-blox modules).
 #

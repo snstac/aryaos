@@ -236,11 +236,17 @@
   ansible.builtin.command: udevadm control --reload-rules
   when: aryaos_serial_hotplug_rule.changed
   changed_when: false
-
-- name: Retrigger attached USB-serial devices after installing the hotplug rule
-  ansible.builtin.command: udevadm trigger --subsystem-match=tty
-  when: aryaos_serial_hotplug_rule.changed
-  changed_when: false
+  # Deliberately no further udevadm "trigger" re-fire of every attached
+  # USB-serial device after this: that would retroactively re-fire
+  # ACTION=="add" for every already-present tty on a live, already-running
+  # box (site.yml is applied directly against lab/field inventory, not only
+  # the pi-gen build chroot — see Makefile's ansible-playbook -l targets).
+  # Those devices are already correctly classified from boot; re-running
+  # aryaos-serial-assign against them buys nothing and is exactly the kind
+  # of extra, independently-reachable trigger for concurrent-assignment
+  # races that aryaos-serial-assign's own lock exists to make safe, not an
+  # invitation to add more of them. A rules-only reload is enough: it only
+  # changes which unit udev schedules for the *next* genuine hotplug add.
 
 - name: Match BlueZ configuration-directory mode to the packaged directory
   ansible.builtin.copy:

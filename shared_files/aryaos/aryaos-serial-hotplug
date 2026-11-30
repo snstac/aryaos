@@ -22,10 +22,33 @@ set -uo pipefail
 LOCK="/run/aryaos-serial-hotplug.lock"
 SETTLE_SECS="${ARYAOS_SERIAL_HOTPLUG_SETTLE:-2}"
 ASSIGN="/usr/local/sbin/aryaos-serial-assign"
+BOOT_UNIT="aryaos-serial-assign.service"
 
 log() { logger -t aryaos-serial-hotplug "$*" 2>/dev/null || true; echo "aryaos-serial-hotplug: $*"; }
 
 main() {
+	# systemd-udev-trigger (and the kernel's own enumeration) replays
+	# ACTION=="add" for every already-present serial device at every boot,
+	# which would otherwise race this wrapper against the boot-time
+	# aryaos-serial-assign.service oneshot — both end up calling the same
+	# non-reentrant aryaos-serial-assign, which can double-probe a port
+	# (corrupting an ADSBee/ESP32 stream) and race on its own config writes.
+	# aryaos-serial-assign.service is Type=oneshot with RemainAfterExit=yes,
+	# so it only reads "active" once the boot run has actually finished, and
+	# stays "active" from then on. If it has not finished yet, do nothing:
+	# the boot run has not enumerated /dev/serial/by-id yet (or is about to),
+	# so it will see this device itself — no event is lost. This unit's own
+	# After=aryaos-serial-assign.service additionally makes systemd order a
+	# hotplug job behind an already-queued/running boot job, so this check
+	# mainly covers jobs that were queued independently of that ordering.
+	# aryaos-serial-assign also takes its own lock, so even a race here would
+	# serialize rather than corrupt anything — this check just makes the
+	# common cold-plug-replay case a clean no-op instead of a blocked wait.
+	if ! systemctl is-active --quiet "$BOOT_UNIT"; then
+		log "boot assignment ($BOOT_UNIT) has not completed yet; its own run will see this device"
+		exit 0
+	fi
+
 	exec 9>"$LOCK"
 	if ! flock -n 9; then
 		log "a re-assign is already running; this plug event is covered by it"
