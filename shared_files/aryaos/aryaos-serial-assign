@@ -211,6 +211,7 @@ set_kv() {  # set_kv <file> <KEY> <value-unquoted> [bare]
 		printf '%s\n' "$desired" >>"$tmp"
 	fi
 	chmod --reference="$f" "$tmp" 2>/dev/null || true
+	chown --reference="$f" "$tmp" 2>/dev/null || true
 	if ! mv -f "$tmp" "$f"; then
 		rm -f "$tmp"
 		return 1

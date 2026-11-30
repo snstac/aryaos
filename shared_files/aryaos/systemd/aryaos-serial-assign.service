@@ -11,11 +11,24 @@ After=local-fs.target
 # systemd breaks by deleting jobs, leaving gpsd.socket failed. The open-while-
 # probing race is handled inside the script instead (it pauses gpsd).
 Before=ais-catcher.service gpsd.service readsb.service
+# Review finding R1: self-heal a transient lock-timeout (the only way this
+# oneshot exits non-zero today — see aryaos-serial-assign's acquire_lock())
+# without a reboot. This is safe for a Before=gpsd.service/readsb.service/
+# ais-catcher.service oneshot: systemd satisfies ordering when this unit's
+# *start job* finishes (success or failure), not when its restarts finish,
+# so a queued restart here never delays gpsd/readsb/ais-catcher starting.
+# StartLimitBurst/IntervalSec bound the retries so a persistently stuck lock
+# still ends in "failed" (handled by aryaos-serial-hotplug's R1 gate) rather
+# than restarting forever.
+StartLimitIntervalSec=300
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/sbin/aryaos-serial-assign
+Restart=on-failure
+RestartSec=5
 
 [Install]
 WantedBy=multi-user.target

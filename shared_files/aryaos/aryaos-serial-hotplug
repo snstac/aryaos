@@ -19,12 +19,49 @@
 
 set -uo pipefail
 
-LOCK="/run/aryaos-serial-hotplug.lock"
+LOCK="${ARYAOS_SERIAL_HOTPLUG_LOCK:-/run/aryaos-serial-hotplug.lock}"
 SETTLE_SECS="${ARYAOS_SERIAL_HOTPLUG_SETTLE:-2}"
-ASSIGN="/usr/local/sbin/aryaos-serial-assign"
+ASSIGN="${ARYAOS_SERIAL_ASSIGN_BIN:-/usr/local/sbin/aryaos-serial-assign}"
 BOOT_UNIT="aryaos-serial-assign.service"
 
 log() { logger -t aryaos-serial-hotplug "$*" 2>/dev/null || true; echo "aryaos-serial-hotplug: $*"; }
+
+# Review finding R1: aryaos-serial-assign.service is Type=oneshot with
+# RemainAfterExit=yes. If the boot run ever exits non-zero (its own flock
+# timing out against a concurrent manual run or a postinst restart racing a
+# reboot — the only failure path the script has today), systemd leaves it
+# "failed" permanently; nothing in this repo restarts or resets it. A gate
+# that only accepted ActiveState=="active" (the old `is-active --quiet`)
+# would then make every later hotplug add event a silent no-op forever,
+# until an operator reboots or runs `systemctl restart` by hand.
+#
+# Gate on whether the boot run is still PENDING, not on whether it
+# ultimately succeeded: "activating" (or anything else before the unit's
+# first ExecStart has returned) means the boot run has not enumerated
+# /dev/serial/by-id yet, so it will see this device itself and no event is
+# lost by skipping. Once it has returned — "active" (succeeded) or "failed"
+# (the lock-timeout case above) — there is nothing left pending to race:
+# aryaos-serial-assign's own flock already serializes this wrapper against
+# any concurrent/retried run (see aryaos-serial-assign.service's
+# Restart=on-failure), so proceeding is safe and is the only way a box
+# recovers without a reboot.
+boot_unit_settled() {
+	local state
+	state="$(systemctl show -p ActiveState --value "$BOOT_UNIT" 2>/dev/null || true)"
+	case "$state" in
+		active)
+			return 0
+			;;
+		failed)
+			log "boot assignment ($BOOT_UNIT) is in 'failed' state (see review finding R1); proceeding with this hotplug event instead of leaving it silently disabled until reboot"
+			return 0
+			;;
+		*)
+			log "boot assignment ($BOOT_UNIT) has not completed yet (state=${state:-unknown}); its own run will see this device"
+			return 1
+			;;
+	esac
+}
 
 main() {
 	# systemd-udev-trigger (and the kernel's own enumeration) replays
@@ -33,19 +70,11 @@ main() {
 	# aryaos-serial-assign.service oneshot — both end up calling the same
 	# non-reentrant aryaos-serial-assign, which can double-probe a port
 	# (corrupting an ADSBee/ESP32 stream) and race on its own config writes.
-	# aryaos-serial-assign.service is Type=oneshot with RemainAfterExit=yes,
-	# so it only reads "active" once the boot run has actually finished, and
-	# stays "active" from then on. If it has not finished yet, do nothing:
-	# the boot run has not enumerated /dev/serial/by-id yet (or is about to),
-	# so it will see this device itself — no event is lost. This unit's own
-	# After=aryaos-serial-assign.service additionally makes systemd order a
-	# hotplug job behind an already-queued/running boot job, so this check
-	# mainly covers jobs that were queued independently of that ordering.
-	# aryaos-serial-assign also takes its own lock, so even a race here would
-	# serialize rather than corrupt anything — this check just makes the
-	# common cold-plug-replay case a clean no-op instead of a blocked wait.
-	if ! systemctl is-active --quiet "$BOOT_UNIT"; then
-		log "boot assignment ($BOOT_UNIT) has not completed yet; its own run will see this device"
+	# This unit's own After=aryaos-serial-assign.service additionally makes
+	# systemd order a hotplug job behind an already-queued/running boot job,
+	# so boot_unit_settled() mainly covers jobs that were queued
+	# independently of that ordering.
+	if ! boot_unit_settled; then
 		exit 0
 	fi
 
