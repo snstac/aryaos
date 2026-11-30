@@ -14,9 +14,11 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         role = (ROOT / "shared_files/aryaos/aryaos-role").read_text()
         postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
 
-        self.assertIn('multi)    echo "adsb ais dji rid sik sapient"', role)
-        self.assertIn('air)      echo "adsb rid"', role)
-        self.assertIn('cuas)     echo "dji rid sik sapient"', role)
+        self.assertIn('multi)     echo "adsb ais dji rid sik sapient"', role)
+        self.assertIn('manned)    echo "${manned}"', role)
+        self.assertIn('unmanned)  echo "${unmanned}"', role)
+        self.assertIn('local manned="adsb" unmanned="dji rid"', role)
+        self.assertIn('cuas)      echo "dji rid sik sapient"', role)
         self.assertIn('"air|adsb") aryaos_role_migration=air', postinst)
         self.assertIn('"cuas|dji sik sapient") aryaos_role_migration=cuas', postinst)
         self.assertIn(

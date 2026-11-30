@@ -13,26 +13,34 @@ Whatever role you choose, the **CoT core never stops**:
 
 Roles only toggle the **sensor** units on top of that core. This means a unit always beacons its position and routes CoT, even in the sensor-free `relay` role.
 
-## The five roles
+## The seven roles
 
 | Role | Purpose | Sensor units enabled |
 |------|---------|----------------------|
 | `multi` | All pipelines (default) | ADS-B + AIS + DJI + DroneScout + SiK + SAPIENT |
-| `air` | Aircraft and Remote ID awareness | `<decoder>`, `dump978-fa`, `adsbcot`, `gdlcot`, `dronecot-dronescout` |
+| `air` | Manned and unmanned air picture | Manned units + unmanned units (below) |
+| `manned` | Crewed aircraft only | `<decoder>`, `dump978-fa`, `adsbcot`, `gdlcot` |
+| `unmanned` | Passive drone detection only | `dronecot-dji`, `dronecot-dronescout` |
 | `maritime` | Vessels only (AIS) | `ais-catcher`, `aiscot` |
 | `cuas` | Counter-UAS (drones) | `dronecot-dji`, `dronecot-dronescout`, `sikw00fcot`, `sapientcot` |
 | `relay` | CoT routing only | *(none)* |
 
 `<decoder>` is the 1090 MHz decoder chosen by [`ARYAOS_ADSB_DECODER`](./site-config.md#ads-b-radios): `readsb` (default) or `dump1090-fa`.
 
+`air` is not a separate unit list. `aryaos-role` computes it as the union of `manned` and `unmanned`. The two component roles stay the single source of truth for what an air picture means. `manned` does not include ACARS: ACARS needs a dedicated VHF antenna that discovery never assumes is present, so add it on top with `sudo aryaos-role caps adsb acars`. `unmanned` does not include SiK telemetry or SAPIENT: those are C-UAS sensor fusion, not drone detection, and stay in `cuas`. Both `dji` and `rid` skip cleanly with no attached receiver, the same property `multi` and `cuas` already use to enable both unconditionally.
+
+!!! warning "A behavior change for boxes already set to air"
+    Before this split, `air` meant exactly `adsb rid`. It now means `adsb dji rid`: a crewed and uncrewed air picture gains passive DJI DroneID detection on top of ADS-B/UAT and Remote ID. This only changes a box on a deliberate re-apply (Cockpit **Apply role**, or `aryaos-role set air`). Routine boot and package-upgrade paths re-apply the stored `ARYAOS_CAPABILITIES` string as-is. A fielded box already on `air` keeps its current `adsb rid` set until an operator re-applies the role.
+
 The exact unit sets, from `aryaos-role`:
 
 | Group | Units |
 |-------|-------|
-| ADS-B (`air`, `multi`) | `readsb` **or** `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot` |
+| ADS-B (`air`, `manned`, `multi`) | `readsb` **or** `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot` |
 | AIS (`maritime`, `multi`) | `ais-catcher`, `aiscot` |
-| DroneScout Remote ID (`air`, `cuas`, `multi`) | `dronecot-dronescout` |
-| Other drones / C-UAS (`cuas`, `multi`) | `dronecot-dji`, `sikw00fcot`, `sapientcot` |
+| DroneScout Remote ID (`air`, `unmanned`, `cuas`, `multi`) | `dronecot-dronescout` |
+| DJI DroneID (`air`, `unmanned`, `cuas`, `multi`) | `dronecot-dji` |
+| Other C-UAS (`cuas`, `multi`) | `sikw00fcot`, `sapientcot` |
 
 !!! note "Units missing from your image are skipped"
     Applying a role enables the role's units and disables all other managed units. Missing optional units are skipped without error. The full managed set includes `readsb`, `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot`, `ais-catcher`, `aiscot`, the explicit `dronecot-*` instances, `sikw00fcot`, and `sapientcot`.
@@ -66,7 +74,7 @@ Because the units are *disabled*, the role sticks across reboots.
     The helper prints each `enable`/`disable` action it takes. See [CLI helpers](../reference/cli-helpers.md).
 
 !!! warning "Applying a role disables other sensors"
-    Switching to `air` keeps ADS-B, GDL90, and DroneScout active. It stops AIS and the other C-UAS services.
+    Switching to `air` keeps ADS-B, GDL90, DJI DroneID, and DroneScout active. It stops AIS and SiK/SAPIENT.
 
     Switching to `relay` stops all sensor units. The CoT core keeps running.
 
