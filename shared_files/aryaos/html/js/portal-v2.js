@@ -22,6 +22,7 @@
     "aos-tile--warn",
     "aos-tile--bad",
     "aos-tile--pending",
+    "aos-tile--off",
   ];
 
   /* ── Helper: set tile state and value text ────────────────────────────── */
@@ -62,7 +63,10 @@
   function takToTileState(takState) {
     if (takState === "up") return "ok";
     if (takState === "degraded") return "warn";
-    if (takState === "down" || takState === "disabled") return "bad";
+    if (takState === "down") return "bad";
+    /* A feeder disabled by role choice is intentional, not a fault — show it
+       as neutral/off, never the same orange/red as an actual DOWN feeder. */
+    if (takState === "disabled") return "off";
     /* absent / unavailable / pending → pending */
     return "pending";
   }
@@ -99,6 +103,18 @@
       return i && droneIds.indexOf(i.id) !== -1;
     });
     if (!relevant.length) { setTile("aos-v2-tile-uas", "pending", "NO DATA"); return; }
+    /* A single dronecot feeder with a non-aggregate state (disabled, absent,
+       unavailable, pending) is rendered with the same state/label mapping
+       fillAircraft/fillMaritime use, instead of being folded into the
+       up/degraded/down head-count below (which used to render a disabled
+       feeder as grey "0/1 UP"). */
+    if (relevant.length === 1) {
+      var only = relevant[0];
+      if (only.state !== "up" && only.state !== "degraded" && only.state !== "down") {
+        setTile("aos-v2-tile-uas", takToTileState(only.state), takStateLabel(only.state));
+        return;
+      }
+    }
     var up = relevant.filter(function (i) { return i.state === "up"; }).length;
     var degraded = relevant.filter(function (i) { return i.state === "degraded"; }).length;
     var down = relevant.filter(function (i) { return i.state === "down"; }).length;

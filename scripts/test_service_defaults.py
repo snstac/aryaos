@@ -270,7 +270,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("require_package_version cotbridge 1.1.0", hil)
         self.assertIn('[[ "$current" == "$desired" ]] && return 1', assign)
         self.assertIn(
-            'set_kv "$GPSD_DEF" DEVICES "$gps_dev" || true', assign
+            'set_kv "$GPSD_DEF" DEVICES "$gps_dev" && GPS_DEVICES_CHANGED=1', assign
         )
         self.assertIn(
             'set_kv "$AIS_DEF" SERIAL_PORT "$ais_dev" && ais_changed=1', assign
@@ -285,6 +285,103 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             / "shared_files/aryaos/systemd/aryaos-serial-assign.service"
         ).read_text()
         self.assertIn("Before=ais-catcher.service gpsd.service readsb.service", serial_unit)
+
+    def test_serial_hotplug_reassigns_after_boot(self):
+        """A GNSS puck plugged in after boot must reach gpsd without a
+        manual `systemctl restart aryaos-serial-assign gpsd`: a udev rule
+        schedules a debounced re-run of aryaos-serial-assign, which stays
+        the sole place device classification happens."""
+        hotplug_rule = (
+            ROOT / "shared_files/aryaos/udev/99-aryaos-serial-hotplug.rules"
+        ).read_text()
+        hotplug_helper = (ROOT / "shared_files/aryaos/aryaos-serial-hotplug").read_text()
+        hotplug_unit = (
+            ROOT / "shared_files/aryaos/systemd/aryaos-serial-hotplug.service"
+        ).read_text()
+        stage_install = (ROOT / "stages/stage-aryaos/00-install/00-run.sh").read_text()
+        ansible_common = (ROOT / "stages/stage-aryaos/tasks/common.yml").read_text()
+        verifier = (ROOT / "scripts/verify-image.sh").read_text()
+        workflow = (ROOT / ".github/workflows/pi-gen.yml").read_text()
+
+        # udev rule: matches USB-serial tty add events, triggers the unit, and
+        # never decides GPS/AIS/RID/ADSBee/AntSDR itself.
+        self.assertIn('SUBSYSTEM=="tty"', hotplug_rule)
+        self.assertIn('KERNEL=="ttyUSB*"', hotplug_rule)
+        self.assertIn('KERNEL=="ttyACM*"', hotplug_rule)
+        self.assertIn('ENV{SYSTEMD_WANTS}+="aryaos-serial-hotplug.service"', hotplug_rule)
+
+        # Debounced wrapper hands off to aryaos-serial-assign; it must not
+        # duplicate device-skip logic or touch readsb/dronecot itself.
+        self.assertIn("flock", hotplug_helper)
+        self.assertIn("/usr/local/sbin/aryaos-serial-assign", hotplug_helper)
+        self.assertNotIn("restart readsb", hotplug_helper)
+        self.assertNotIn("restart dronecot", hotplug_helper)
+        self.assertNotRegex(hotplug_helper, r"systemctl\s+\S*\s*restart\s+(readsb|dronecot)")
+
+        self.assertIn("ExecStart=/usr/local/sbin/aryaos-serial-hotplug", hotplug_unit)
+        self.assertNotIn("RemainAfterExit=yes", hotplug_unit)
+
+        # Wired into the pi-gen stage, the Ansible path, verify-image, and CI.
+        self.assertIn(
+            'install -v -D -m 0755 "${SHARED_FILES}/aryaos/aryaos-serial-hotplug"',
+            stage_install,
+        )
+        self.assertIn("aryaos-serial-hotplug.service", stage_install)
+        self.assertIn("99-aryaos-serial-hotplug.rules", stage_install)
+        self.assertIn("Install serial hotplug udev rule", ansible_common)
+        self.assertIn("udevadm control --reload-rules", ansible_common)
+        self.assertIn("aryaos-serial-hotplug.service", verifier)
+        self.assertIn("99-aryaos-serial-hotplug.rules", verifier)
+        self.assertIn("shared_files/aryaos/aryaos-serial-hotplug", workflow)
+
+    def test_serial_assign_and_hotplug_never_overlap(self):
+        """Review finding B1: the boot-time oneshot and a hotplug re-run (or an
+        Ansible live-apply, or a manual invocation) must never both be probing
+        serial ports or writing /etc/default/{gpsd,ais-catcher} at once."""
+        assign = (ROOT / "shared_files/aryaos/aryaos-serial-assign").read_text()
+        hotplug_helper = (
+            ROOT / "shared_files/aryaos/aryaos-serial-hotplug"
+        ).read_text()
+        hotplug_unit = (
+            ROOT / "shared_files/aryaos/systemd/aryaos-serial-hotplug.service"
+        ).read_text()
+        ansible_common = (
+            ROOT / "stages/stage-aryaos/tasks/common.yml"
+        ).read_text()
+
+        # aryaos-serial-assign takes a process-wide lock for the whole run,
+        # before it even starts enumerating /dev/serial/by-id, and every
+        # caller (boot oneshot, hotplug wrapper, Ansible, manual) goes through
+        # this same binary, so the lock covers all of them.
+        self.assertIn('LOCKFILE="/run/aryaos-serial-assign.lock"', assign)
+        self.assertIn("acquire_lock()", assign)
+        self.assertIn('flock -w "$LOCK_TIMEOUT_SECS" 8', assign)
+        self.assertIn("require_root\n\tacquire_lock\n\twait_for_serial", assign)
+
+        # The hotplug wrapper refuses to run at all while the boot-time
+        # oneshot has not yet completed (cold-plug replay at boot is a
+        # no-op); it is also ordered After= the boot unit so systemd itself
+        # queues a concurrently-created job behind it.
+        self.assertIn('BOOT_UNIT="aryaos-serial-assign.service"', hotplug_helper)
+        self.assertIn('systemctl is-active --quiet "$BOOT_UNIT"', hotplug_helper)
+        self.assertIn("After=local-fs.target aryaos-serial-assign.service", hotplug_unit)
+
+        # set_kv writes are atomic (temp file + rename), not a read-then-sed-i
+        # in place, so a writer that is killed mid-update cannot corrupt
+        # /etc/default/gpsd or /etc/default/ais-catcher.
+        self.assertIn('tmp="$(mktemp "${f}.XXXXXX")"', assign)
+        self.assertIn('mv -f "$tmp" "$f"', assign)
+        self.assertNotIn('sed -i "s|^${k}=.*|${desired}|" "$f"', assign)
+
+        # gpsd is only try-restarted when DEVICES actually changed, mirroring
+        # the existing ais_changed guard for ais-catcher.
+        self.assertIn("GPS_DEVICES_CHANGED=0", assign)
+        self.assertIn('if [[ "${GPS_DEVICES_CHANGED}" == 1 ]]', assign)
+
+        # B2: Ansible's live-apply path must not retrigger every attached
+        # USB-serial device on an already-running box; a rules-only reload is
+        # enough (it only affects the next genuine hotplug add event).
+        self.assertNotIn("udevadm trigger --subsystem-match=tty", ansible_common)
 
     def test_overlay_packages_ipv4ll_multicast_discovery(self):
         builder = (ROOT / "scripts/build-aryaos-overlay-deb.sh").read_text()

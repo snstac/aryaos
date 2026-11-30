@@ -206,6 +206,48 @@
     force: "{{ aryaos_force_gpsd_default | default(false) | bool }}"
   notify: Restart gpsd
 
+- name: Install serial hotplug re-assign helper
+  ansible.builtin.copy:
+    src: "{{ shared_files }}/aryaos/aryaos-serial-hotplug"
+    dest: /usr/local/sbin/aryaos-serial-hotplug
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install serial hotplug re-assign unit
+  ansible.builtin.copy:
+    src: "{{ shared_files }}/aryaos/systemd/aryaos-serial-hotplug.service"
+    dest: /etc/systemd/system/aryaos-serial-hotplug.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Install serial hotplug udev rule (GNSS puck plugged in after boot)
+  ansible.builtin.copy:
+    src: "{{ shared_files }}/aryaos/udev/99-aryaos-serial-hotplug.rules"
+    dest: /etc/udev/rules.d/99-aryaos-serial-hotplug.rules
+    owner: root
+    group: root
+    mode: "0644"
+  register: aryaos_serial_hotplug_rule
+
+- name: Reload udev rules for the serial hotplug trigger
+  ansible.builtin.command: udevadm control --reload-rules
+  when: aryaos_serial_hotplug_rule.changed
+  changed_when: false
+  # Deliberately no further udevadm "trigger" re-fire of every attached
+  # USB-serial device after this: that would retroactively re-fire
+  # ACTION=="add" for every already-present tty on a live, already-running
+  # box (site.yml is applied directly against lab/field inventory, not only
+  # the pi-gen build chroot — see Makefile's ansible-playbook -l targets).
+  # Those devices are already correctly classified from boot; re-running
+  # aryaos-serial-assign against them buys nothing and is exactly the kind
+  # of extra, independently-reachable trigger for concurrent-assignment
+  # races that aryaos-serial-assign's own lock exists to make safe, not an
+  # invitation to add more of them. A rules-only reload is enough: it only
+  # changes which unit udev schedules for the *next* genuine hotplug add.
+
 - name: Match BlueZ configuration-directory mode to the packaged directory
   ansible.builtin.copy:
     src: "{{ shared_files }}/aryaos/systemd/bluetooth.service.d/aryaos-directory-mode.conf"

@@ -632,6 +632,14 @@ require_unit aryaos-serial-assign.service
 require_grep '^DEVICES=""' /etc/default/gpsd "gpsd device not hardcoded (aryaos-serial-assign owns it)"
 require_grep '^SERIAL_PORT=$' /etc/default/ais-catcher "ais-catcher serial not hardcoded (aryaos-serial-assign owns it)"
 
+# A GNSS puck plugged in after boot must reach gpsd without a manual restart.
+require_path /usr/local/sbin/aryaos-serial-hotplug
+require_path /etc/udev/rules.d/99-aryaos-serial-hotplug.rules
+require_unit aryaos-serial-hotplug.service
+require_grep 'SUBSYSTEM=="tty"' /etc/udev/rules.d/99-aryaos-serial-hotplug.rules "hotplug rule matches USB-serial tty add events"
+require_grep 'SYSTEMD_WANTS' /etc/udev/rules.d/99-aryaos-serial-hotplug.rules "hotplug rule schedules the re-assign unit"
+require_grep 'aryaos-serial-assign' /usr/local/sbin/aryaos-serial-hotplug "hotplug helper defers classification to aryaos-serial-assign"
+
 # Lifecycle helpers (Cockpit -> AryaOS Site: backup/restore, factory reset, zeroize)
 require_path /usr/local/sbin/aryaos-config-backup
 require_grep '^etc/default/gutcheck$' /usr/local/sbin/aryaos-config-backup "Gutcheck settings included in full config backups"

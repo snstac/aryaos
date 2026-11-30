@@ -23,11 +23,28 @@ AIS_DEF="/etc/default/ais-catcher"
 ARYAOS_CONFIG="/etc/aryaos/aryaos-config.txt"
 AIS_BAUD_DEFAULT=38400
 CLASSIFIER="/usr/local/libexec/aryaos/aryaos-serial-classify"
+LOCKFILE="/run/aryaos-serial-assign.lock"
+LOCK_TIMEOUT_SECS="${ARYAOS_SERIAL_ASSIGN_LOCK_TIMEOUT:-30}"
 
 log() { logger -t aryaos-serial-assign "$*" 2>/dev/null || true; echo "aryaos-serial-assign: $*"; }
 
 require_root() {
 	[[ "$(id -u)" == 0 ]] || { echo "aryaos-serial-assign: must run as root" >&2; exit 2; }
+}
+
+# Make every caller of this script — the boot-time oneshot, the hotplug
+# wrapper, Ansible's live-apply path, and a manual `sudo aryaos-serial-assign`
+# — mutually exclusive for the whole run. Without this, two instances can
+# both fuser+open the same serial port (corrupting an ADSBee/ESP32 stream)
+# and race on the non-atomic set_kv() read-then-write below. Block with a
+# timeout rather than fail immediately: waiting for a concurrent run to
+# finish normally is the expected outcome, not an error.
+acquire_lock() {
+	exec 8>"$LOCKFILE"
+	if ! flock -w "$LOCK_TIMEOUT_SECS" 8; then
+		log "could not acquire $LOCKFILE within ${LOCK_TIMEOUT_SECS}s; another run appears stuck — aborting"
+		exit 1
+	fi
 }
 
 # Wait briefly for USB-serial devices to enumerate at boot.
@@ -48,6 +65,9 @@ wait_for_serial() {
 # that systemd breaks by failing the socket. Instead, hold gpsd off for the few
 # seconds we need the port, and ALWAYS put it back.
 GPSD_PAUSED=0
+# Set when set_kv() actually changes gpsd's DEVICES below. A repeated
+# hardware scan that reconfirms the same assignment must not flap gpsd.
+GPS_DEVICES_CHANGED=0
 
 pause_gpsd() {
 	command -v systemctl >/dev/null 2>&1 || return 0
@@ -61,14 +81,18 @@ resume_gpsd() {
 	# Start the socket (it is enabled; this is just early) and let anything that
 	# was already using gpsd pick the new device up.
 	systemctl start gpsd.socket >/dev/null 2>&1 || true
-	# This helper is also run by aryaos-serial-assign.service, which is ordered
-	# Before=gpsd.service. A blocking restart from inside the ordered predecessor
-	# deadlocks the job graph. Queue it and let systemd run it after we exit.
-	systemctl --no-block try-restart gpsd.service >/dev/null 2>&1 || true
+	if [[ "${GPS_DEVICES_CHANGED}" == 1 ]]; then
+		# This helper is also run by aryaos-serial-assign.service, which is
+		# ordered Before=gpsd.service. A blocking restart from inside the
+		# ordered predecessor deadlocks the job graph. Queue it and let
+		# systemd run it after we exit.
+		systemctl --no-block try-restart gpsd.service >/dev/null 2>&1 || true
+	fi
 	# Stopping gpsd also SIGTERMs the udev-launched gpsdctl@<tty> units that
 	# were registering devices with it, leaving them "failed" on every GPS box
-	# even though gpsd itself is healthy. Their work is redone by the restart
-	# above, so clear the collateral damage rather than leave a scary unit state.
+	# even though gpsd itself is healthy. Clear that collateral damage
+	# regardless of whether DEVICES changed, since the stop (not the restart)
+	# is what killed them.
 	systemctl reset-failed 'gpsdctl@*' >/dev/null 2>&1 || true
 }
 
@@ -163,7 +187,7 @@ classify() {
 }
 
 set_kv() {  # set_kv <file> <KEY> <value-unquoted> [bare]
-	local f="$1" k="$2" v="$3" style="${4:-quoted}" current desired
+	local f="$1" k="$2" v="$3" style="${4:-quoted}" current desired tmp
 	[[ -f "$f" ]] || return 1
 	if [[ "$style" == "bare" ]]; then
 		desired="${k}=${v}"
@@ -174,16 +198,29 @@ set_kv() {  # set_kv <file> <KEY> <value-unquoted> [bare]
 	# A repeated hardware scan is normal during firstboot. Do not bounce a live
 	# receiver when its stable by-id assignment is already exactly right.
 	[[ "$current" == "$desired" ]] && return 1
+	# Write to a sibling temp file and rename over the original rather than
+	# editing it in place: sed -i / printf >> are read-then-write and are not
+	# atomic across two processes. The flock in main() already makes this
+	# script single-instance, but the rename is cheap insurance against any
+	# other writer (or a kill -9 mid-update) and leaves no half-written file.
+	tmp="$(mktemp "${f}.XXXXXX")" || return 1
 	if [[ -n "$current" ]]; then
-		sed -i "s|^${k}=.*|${desired}|" "$f"
+		sed "s|^${k}=.*|${desired}|" "$f" >"$tmp"
 	else
-		printf '%s\n' "$desired" >>"$f"
+		cat "$f" >"$tmp"
+		printf '%s\n' "$desired" >>"$tmp"
+	fi
+	chmod --reference="$f" "$tmp" 2>/dev/null || true
+	if ! mv -f "$tmp" "$f"; then
+		rm -f "$tmp"
+		return 1
 	fi
 	return 0
 }
 
 main() {
 	require_root
+	acquire_lock
 	wait_for_serial
 	local gps_dev="" ais_dev="" ais_baud="$AIS_BAUD_DEFAULT" cls dev configured_gps
 	local -a leftover=()
@@ -266,7 +303,7 @@ main() {
 
 	local ais_changed=0
 	if [[ -n "$gps_dev" ]]; then
-		set_kv "$GPSD_DEF" DEVICES "$gps_dev" || true
+		set_kv "$GPSD_DEF" DEVICES "$gps_dev" && GPS_DEVICES_CHANGED=1
 		log "gpsd DEVICES -> $gps_dev"
 	fi
 	if [[ -n "$ais_dev" ]]; then

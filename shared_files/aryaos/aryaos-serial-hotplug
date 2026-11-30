@@ -1,0 +1,71 @@
+#!/bin/bash
+# aryaos-serial-hotplug — debounced re-run of aryaos-serial-assign after a
+# USB-serial tty hotplug event (triggered by 99-aryaos-serial-hotplug.rules).
+#
+# udev can fire more than one ADD event for a single physical plug (a device
+# with several interfaces, or the kernel retrying enumeration), and a GNSS
+# puck's by-id symlink can lag a few hundred ms behind the tty node itself.
+# Coalesce those into one settled run with a flock + short sleep, then hand
+# off to aryaos-serial-assign, which already does the classification (GPS vs
+# AIS vs "not ours") and only restarts gpsd/ais-catcher when the assignment
+# actually changed. This wrapper never touches readsb or dronecot, and it
+# duplicates none of aryaos-serial-assign's device-skip logic — that stays
+# the single source of truth.
+#
+# Re-runnable by hand: `sudo aryaos-serial-hotplug`.
+#
+# Copyright Sensors & Signals LLC https://www.snstac.com/
+# SPDX-License-Identifier: Apache-2.0
+
+set -uo pipefail
+
+LOCK="/run/aryaos-serial-hotplug.lock"
+SETTLE_SECS="${ARYAOS_SERIAL_HOTPLUG_SETTLE:-2}"
+ASSIGN="/usr/local/sbin/aryaos-serial-assign"
+BOOT_UNIT="aryaos-serial-assign.service"
+
+log() { logger -t aryaos-serial-hotplug "$*" 2>/dev/null || true; echo "aryaos-serial-hotplug: $*"; }
+
+main() {
+	# systemd-udev-trigger (and the kernel's own enumeration) replays
+	# ACTION=="add" for every already-present serial device at every boot,
+	# which would otherwise race this wrapper against the boot-time
+	# aryaos-serial-assign.service oneshot — both end up calling the same
+	# non-reentrant aryaos-serial-assign, which can double-probe a port
+	# (corrupting an ADSBee/ESP32 stream) and race on its own config writes.
+	# aryaos-serial-assign.service is Type=oneshot with RemainAfterExit=yes,
+	# so it only reads "active" once the boot run has actually finished, and
+	# stays "active" from then on. If it has not finished yet, do nothing:
+	# the boot run has not enumerated /dev/serial/by-id yet (or is about to),
+	# so it will see this device itself — no event is lost. This unit's own
+	# After=aryaos-serial-assign.service additionally makes systemd order a
+	# hotplug job behind an already-queued/running boot job, so this check
+	# mainly covers jobs that were queued independently of that ordering.
+	# aryaos-serial-assign also takes its own lock, so even a race here would
+	# serialize rather than corrupt anything — this check just makes the
+	# common cold-plug-replay case a clean no-op instead of a blocked wait.
+	if ! systemctl is-active --quiet "$BOOT_UNIT"; then
+		log "boot assignment ($BOOT_UNIT) has not completed yet; its own run will see this device"
+		exit 0
+	fi
+
+	exec 9>"$LOCK"
+	if ! flock -n 9; then
+		log "a re-assign is already running; this plug event is covered by it"
+		exit 0
+	fi
+
+	# Let udev settle (by-id symlinks, sibling interfaces of the same device)
+	# before aryaos-serial-assign enumerates /dev/serial/by-id.
+	sleep "$SETTLE_SECS"
+
+	if [[ ! -x "$ASSIGN" ]]; then
+		log "missing $ASSIGN; nothing to re-run"
+		exit 0
+	fi
+
+	log "USB-serial hotplug detected; re-running aryaos-serial-assign"
+	"$ASSIGN"
+}
+
+main "$@"
