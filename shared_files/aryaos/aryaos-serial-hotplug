@@ -45,6 +45,30 @@ log() { logger -t aryaos-serial-hotplug "$*" 2>/dev/null || true; echo "aryaos-s
 # any concurrent/retried run (see aryaos-serial-assign.service's
 # Restart=on-failure), so proceeding is safe and is the only way a box
 # recovers without a reboot.
+#
+# Review finding R1-residual: ActiveState also reads "inactive" after an
+# operator runs `sudo systemctl stop aryaos-serial-assign.service` — a
+# workflow this repo's own comments explicitly advertise for field
+# debugging (see the file header above and aryaos-serial-assign's own
+# header). Treating "inactive" the same as "activating" (the old default
+# branch) silently dropped every later hotplug event forever, exactly the
+# R1 failure mode, just via an explicit stop instead of a lock-timeout.
+#
+# But "inactive" is ALSO what a Type=oneshot, RemainAfterExit=yes unit
+# reports before it has ever run at all — i.e. early at boot, while it is
+# still queued behind this very wrapper's own After=aryaos-serial-
+# assign.service ordering (systemd queues the hotplug job behind the boot
+# job either way). A unit that *has* run never reports "inactive" again on
+# its own — success leaves it "active", failure leaves it "failed" — so
+# "inactive" + boot still in progress can only mean "has not run yet",
+# never "ran then went inactive". We disambiguate the two "inactive" cases
+# with `systemctl is-system-running`: only while it reports "initializing"
+# or "starting" do we know the boot run has not had its chance yet, so we
+# defer to its queued run instead of racing it. Once boot has moved past
+# that window, an "inactive" boot unit has nothing pending either way
+# (never ran and boot is long past the point it would, or an operator
+# stopped it) and aryaos-serial-assign's own flock remains the real
+# serializer, so proceeding is safe.
 boot_unit_settled() {
 	local state
 	state="$(systemctl show -p ActiveState --value "$BOOT_UNIT" 2>/dev/null || true)"
@@ -55,6 +79,24 @@ boot_unit_settled() {
 		failed)
 			log "boot assignment ($BOOT_UNIT) is in 'failed' state (see review finding R1); proceeding with this hotplug event instead of leaving it silently disabled until reboot"
 			return 0
+			;;
+		activating|deactivating|reloading)
+			log "boot assignment ($BOOT_UNIT) has not completed yet (state=${state}); its own run will see this device"
+			return 1
+			;;
+		inactive|"")
+			local sys_state
+			sys_state="$(systemctl is-system-running 2>/dev/null || true)"
+			case "$sys_state" in
+				initializing|starting)
+					log "boot assignment ($BOOT_UNIT) is 'inactive' (state=${state:-unknown}) while system boot is still '$sys_state' (see review finding R1-residual); its own queued/After=-ordered run will see this device"
+					return 1
+					;;
+				*)
+					log "boot assignment ($BOOT_UNIT) is 'inactive' (state=${state:-unknown}) with boot state '${sys_state:-unknown}' (see review finding R1-residual); proceeding with this hotplug event instead of leaving it silently disabled until an operator restarts it"
+					return 0
+					;;
+			esac
 			;;
 		*)
 			log "boot assignment ($BOOT_UNIT) has not completed yet (state=${state:-unknown}); its own run will see this device"
