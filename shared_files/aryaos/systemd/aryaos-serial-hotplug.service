@@ -1,0 +1,16 @@
+[Unit]
+Description=AryaOS serial hotplug — re-run serial device assignment after a USB-serial add event
+Documentation=https://github.com/snstac/aryaos
+# Triggered transiently by 99-aryaos-serial-hotplug.rules (ENV{SYSTEMD_WANTS})
+# whenever a ttyUSB*/ttyACM* device is added, e.g. a GNSS puck plugged in
+# after boot. aryaos-serial-hotplug debounces the event, then re-runs
+# aryaos-serial-assign, which is the only place device classification and
+# the decision to restart gpsd/ais-catcher happen.
+After=local-fs.target
+
+[Service]
+Type=oneshot
+# Deliberately NOT RemainAfterExit: an already-"active" oneshot would make a
+# later udev Wants= a no-op, and each hotplug event must be able to re-run
+# the helper (same reasoning as aryaos-time-pps.service).
+ExecStart=/usr/local/sbin/aryaos-serial-hotplug

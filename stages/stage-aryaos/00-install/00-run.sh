@@ -157,6 +157,16 @@ install -v -D -m 0644 \
 # asynchronously, so a boot-time-only run loses the race.
 install -v -D -m 0644 "${SHARED_FILES}/aryaos/udev/99-aryaos-pps.rules" \
 	"${ROOTFS_DIR}/etc/udev/rules.d/99-aryaos-pps.rules"
+# Re-run aryaos-serial-assign when a USB-serial port is added after boot: it
+# only probes /dev/serial/by-id at boot, and Debian's own gpsd udev rule for
+# the CP2102N (10c4:ea60) ships commented out, so a GNSS puck hot-plugged
+# later never reached gpsd without a manual restart.
+install -v -D -m 0755 "${SHARED_FILES}/aryaos/aryaos-serial-hotplug" \
+	"${ROOTFS_DIR}/usr/local/sbin/aryaos-serial-hotplug"
+install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-serial-hotplug.service" \
+	"${ROOTFS_DIR}/etc/systemd/system/aryaos-serial-hotplug.service"
+install -v -D -m 0644 "${SHARED_FILES}/aryaos/udev/99-aryaos-serial-hotplug.rules" \
+	"${ROOTFS_DIR}/etc/udev/rules.d/99-aryaos-serial-hotplug.rules"
 
 # Stop hopeless sensor units from crash-looping forever (and from hiding the
 # fact, since a unit that restarts endlessly never enters `failed`).

@@ -1,0 +1,48 @@
+#!/bin/bash
+# aryaos-serial-hotplug — debounced re-run of aryaos-serial-assign after a
+# USB-serial tty hotplug event (triggered by 99-aryaos-serial-hotplug.rules).
+#
+# udev can fire more than one ADD event for a single physical plug (a device
+# with several interfaces, or the kernel retrying enumeration), and a GNSS
+# puck's by-id symlink can lag a few hundred ms behind the tty node itself.
+# Coalesce those into one settled run with a flock + short sleep, then hand
+# off to aryaos-serial-assign, which already does the classification (GPS vs
+# AIS vs "not ours") and only restarts gpsd/ais-catcher when the assignment
+# actually changed. This wrapper never touches readsb or dronecot, and it
+# duplicates none of aryaos-serial-assign's device-skip logic — that stays
+# the single source of truth.
+#
+# Re-runnable by hand: `sudo aryaos-serial-hotplug`.
+#
+# Copyright Sensors & Signals LLC https://www.snstac.com/
+# SPDX-License-Identifier: Apache-2.0
+
+set -uo pipefail
+
+LOCK="/run/aryaos-serial-hotplug.lock"
+SETTLE_SECS="${ARYAOS_SERIAL_HOTPLUG_SETTLE:-2}"
+ASSIGN="/usr/local/sbin/aryaos-serial-assign"
+
+log() { logger -t aryaos-serial-hotplug "$*" 2>/dev/null || true; echo "aryaos-serial-hotplug: $*"; }
+
+main() {
+	exec 9>"$LOCK"
+	if ! flock -n 9; then
+		log "a re-assign is already running; this plug event is covered by it"
+		exit 0
+	fi
+
+	# Let udev settle (by-id symlinks, sibling interfaces of the same device)
+	# before aryaos-serial-assign enumerates /dev/serial/by-id.
+	sleep "$SETTLE_SECS"
+
+	if [[ ! -x "$ASSIGN" ]]; then
+		log "missing $ASSIGN; nothing to re-run"
+		exit 0
+	fi
+
+	log "USB-serial hotplug detected; re-running aryaos-serial-assign"
+	"$ASSIGN"
+}
+
+main "$@"
