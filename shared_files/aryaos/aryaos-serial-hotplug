@@ -69,6 +69,23 @@ log() { logger -t aryaos-serial-hotplug "$*" 2>/dev/null || true; echo "aryaos-s
 # (never ran and boot is long past the point it would, or an operator
 # stopped it) and aryaos-serial-assign's own flock remains the real
 # serializer, so proceeding is safe.
+#
+# PR #301 review finding F1: "stopping" (systemd is itself mid-shutdown,
+# per systemctl(1)) must NOT fall into that same "nothing pending" default.
+# Unlike degraded/maintenance/running/unknown, something IS actively
+# pending during "stopping": aryaos-serial-assign.service has no
+# DefaultDependencies=no, so it implicitly conflicts with shutdown.target
+# and systemd tears it down (active -> inactive) on every ordinary
+# reboot/poweroff -- the deterministic tail of a normal shutdown, not a
+# contrived edge case. Racing a hotplug probe against a teardown in
+# progress is deferred, the same as a boot in progress, rather than run.
+#
+# "offline" is deliberately NOT added here: per systemctl(1) it means no
+# systemd manager is contactable as PID 1 (e.g. a chroot/container), not
+# an active teardown -- there is no shutdown sequence to race, so the
+# original "nothing pending" reasoning still holds and proceeding remains
+# correct (also consistent with this script's own invocation mechanism,
+# udev's SYSTEMD_WANTS=, not being functional under "offline" either).
 boot_unit_settled() {
 	local state
 	state="$(systemctl show -p ActiveState --value "$BOOT_UNIT" 2>/dev/null || true)"
@@ -90,6 +107,10 @@ boot_unit_settled() {
 			case "$sys_state" in
 				initializing|starting)
 					log "boot assignment ($BOOT_UNIT) is 'inactive' (state=${state:-unknown}) while system boot is still '$sys_state' (see review finding R1-residual); its own queued/After=-ordered run will see this device"
+					return 1
+					;;
+				stopping)
+					log "boot assignment ($BOOT_UNIT) is 'inactive' (state=${state:-unknown}) while system is 'stopping' (shutdown in progress, see PR #301 review finding F1); deferring instead of racing a teardown in progress"
 					return 1
 					;;
 				*)
