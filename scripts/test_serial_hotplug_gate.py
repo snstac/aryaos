@@ -9,9 +9,22 @@ exits non-zero (its own flock timing out against a concurrent manual run or
 postinst restart), systemd leaves it "failed" forever and the old gate
 silently dropped every later hotplug event until a reboot.
 
+Review finding R1-residual (PR #300 review): ActiveState also reads
+"inactive" after an operator `systemctl stop aryaos-serial-assign.service`
+(an explicitly-documented field-debug workflow), which used to fall into
+the gate's old default "still pending" branch and reproduce the exact same
+silent-drop-forever failure mode. But "inactive" is also what the unit
+reports before it has ever run, early at boot -- so the gate now
+disambiguates the two using `systemctl is-system-running`.
+
+Review finding R2 (PR #300 review): a genuinely unknown/nonexistent unit's
+`systemctl show -p ActiveState --value` actually returns "inactive" on real
+systemd, not an empty string; the stub below matches that.
+
 These tests run the actual aryaos-serial-hotplug script (not just grep its
 source) against a stub `systemctl` on PATH that reports a chosen
-ActiveState, to exercise the gate's real behaviour rather than its text.
+ActiveState and is-system-running state, to exercise the gate's real
+behaviour rather than its text.
 """
 
 from __future__ import annotations
@@ -34,10 +47,14 @@ def _write_executable(path: pathlib.Path, body: str) -> None:
 
 
 class SerialHotplugGateTestCase(unittest.TestCase):
-    def _run(self, state: str):
+    def _run(self, state: str, sys_state: str = "running"):
         """Run aryaos-serial-hotplug with systemctl stubbed to report `state`
-        for aryaos-serial-assign.service, and an ASSIGN stub that records
-        whether it was invoked. Returns (CompletedProcess, assign_ran: bool).
+        for aryaos-serial-assign.service's ActiveState and `sys_state` for
+        `systemctl is-system-running` (default "running", i.e. a normal
+        post-boot system — the gate only consults is-system-running at all
+        when ActiveState is "inactive"/unknown; see R1-residual), and an
+        ASSIGN stub that records whether it was invoked. Returns
+        (CompletedProcess, assign_ran: bool).
 
         The marker file lives in the TemporaryDirectory, so its existence is
         resolved to a plain bool *inside* the `with` block below, before the
@@ -56,6 +73,10 @@ class SerialHotplugGateTestCase(unittest.TestCase):
 case "$*" in
   *"show -p ActiveState --value aryaos-serial-assign.service"*)
     echo "{state}"
+    exit 0
+    ;;
+  "is-system-running")
+    echo "{sys_state}"
     exit 0
     ;;
 esac
@@ -124,14 +145,73 @@ exit 0
         self.assertIn("has not completed yet", output)
         self.assertIn("state=activating", output)
 
-    def test_skips_when_boot_unit_state_is_unknown(self):
-        """Unit not found / systemctl unavailable must fail closed (skip),
-        same as the pre-R1 behaviour, not open."""
-        result, assign_ran = self._run("")
+    def test_skips_while_boot_unit_is_deactivating(self):
+        """deactivating/reloading are the same "still in flight" class as
+        activating and must gate the same way, even though this particular
+        unit (no ExecStop=/ExecReload=) is not expected to reach them in
+        practice."""
+        result, assign_ran = self._run("deactivating")
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode, 0, output)
         self.assertFalse(assign_ran, output)
         self.assertIn("has not completed yet", output)
+        self.assertIn("state=deactivating", output)
+
+    def test_r1_residual_proceeds_when_boot_unit_is_inactive_after_boot(self):
+        """R1-residual: an operator `systemctl stop
+        aryaos-serial-assign.service` (a workflow this repo's own comments
+        explicitly advertise for field debugging) leaves ActiveState
+        'inactive'. Once boot has long finished (`is-system-running` ==
+        'running'), that must proceed just like 'failed' does -- not fall
+        into the old default "still pending" branch and silently drop every
+        later hotplug event forever."""
+        result, assign_ran = self._run("inactive", sys_state="running")
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertTrue(
+            assign_ran,
+            "aryaos-serial-assign was never re-run after an operator-stopped "
+            f"('inactive') boot unit post-boot -- R1-residual reproduced. "
+            f"Output:\n{output}",
+        )
+        self.assertIn("'inactive'", output)
+        self.assertIn("review finding R1-residual", output)
+
+    def test_r1_residual_skips_when_boot_unit_is_inactive_during_boot(self):
+        """The other side of R1-residual: a Type=oneshot,
+        RemainAfterExit=yes unit also reports ActiveState 'inactive' before
+        it has ever run -- which is exactly the state it's in during early
+        boot while still queued behind this wrapper's own
+        After=aryaos-serial-assign.service ordering. While
+        `is-system-running` still says 'starting' (or 'initializing'), that
+        must still defer to the queued boot run rather than racing it."""
+        result, assign_ran = self._run("inactive", sys_state="starting")
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertFalse(
+            assign_ran,
+            "aryaos-serial-assign was re-run for an 'inactive' boot unit "
+            f"while the system is still booting -- raced the queued boot "
+            f"run. Output:\n{output}",
+        )
+        self.assertIn("'inactive'", output)
+        self.assertIn("review finding R1-residual", output)
+        self.assertIn("starting", output)
+
+    def test_r2_unknown_unit_reports_inactive_not_empty_and_proceeds_after_boot(self):
+        """Review finding R2: a genuinely nonexistent unit's `systemctl show
+        -p ActiveState --value` actually returns 'inactive' on real systemd
+        (verified against systemd 257), not an empty string -- systemd
+        synthesizes a transient 'inactive' unit object for the query. So
+        this case now falls into the same 'inactive' handling as R1-residual
+        above: post-boot, it proceeds (fail-open is correct here too, since
+        there is nothing left for any boot run -- real or nonexistent -- to
+        race against)."""
+        result, assign_ran = self._run("inactive", sys_state="running")
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertTrue(assign_ran, output)
+        self.assertIn("'inactive'", output)
 
 
 if __name__ == "__main__":
