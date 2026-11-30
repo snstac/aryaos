@@ -63,6 +63,27 @@ class PortalTileTestCase(unittest.TestCase):
         self.assertIn("var(--aos-muted)", off_rules)
         self.assertNotIn("var(--aos-bad)", off_rules)
 
+    def test_uas_headcount_path_excludes_absent_and_unavailable_members(self):
+        """PR #302 bench HIL finding: with `air` now including `dji`, a box
+        without an AntSDR reports dronecot-dji "unavailable" (hardware
+        absent, ExecCondition cleanly skipped). The head-count path in
+        fillUas (the up/degraded/down counting, reached when more than one
+        dronecot-id entry is relevant) must drop absent/unavailable members
+        before computing both the numerator and the denominator, so an "up"
+        member alongside an "unavailable" one reads ACTIVE, not a
+        fractional "N/M UP"."""
+        fill_uas = re.search(r"function fillUas\(tg\) \{.*?\n  \}\n", self.js, re.S)
+        self.assertIsNotNone(fill_uas, "fillUas() not found in portal-v2.js")
+        body = fill_uas.group(0)
+        self.assertIn(
+            'return i.state !== "absent" && i.state !== "unavailable";', body
+        )
+        self.assertIn("counted.filter", body)
+        self.assertIn('up === counted.length ? "ACTIVE"', body)
+        # The old unfiltered denominator must be gone, not just shadowed.
+        self.assertNotIn("relevant.length ? \"ACTIVE\"", body)
+        self.assertNotIn('up + "/" + relevant.length', body)
+
 
 if __name__ == "__main__":
     unittest.main()

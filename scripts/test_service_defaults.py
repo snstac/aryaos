@@ -19,13 +19,27 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn('unmanned)  echo "${unmanned}"', role)
         self.assertIn('local manned="adsb" unmanned="dji rid"', role)
         self.assertIn('cuas)      echo "dji rid sik sapient"', role)
-        self.assertIn('"air|adsb") aryaos_role_migration=air', postinst)
-        self.assertIn('"cuas|dji sik sapient") aryaos_role_migration=cuas', postinst)
+        # Review finding B1 (PR #302): these one-time legacy migrations must
+        # apply a FROZEN LITERAL capability string, never
+        # `aryaos-role set <role>` (which re-derives via role_caps() and
+        # would silently track whatever a preset means TODAY on a routine
+        # package upgrade). See test_postinst_legacy_migrations.py for
+        # behavioural assertions that actually run this logic.
+        self.assertIn('"air|adsb") aryaos_caps_migration="adsb rid"', postinst)
         self.assertIn(
-            '"multi|adsb ais dji sik sapient") aryaos_role_migration=multi',
+            '"cuas|dji sik sapient") aryaos_caps_migration="dji rid sik sapient"',
             postinst,
         )
-        self.assertIn('aryaos-role set "$aryaos_role_migration"', postinst)
+        self.assertIn(
+            '"multi|adsb ais dji sik sapient") '
+            'aryaos_caps_migration="adsb ais dji rid sik sapient"',
+            postinst,
+        )
+        self.assertIn(
+            '/usr/local/sbin/aryaos-role caps "$aryaos_caps_migration"', postinst
+        )
+        self.assertNotIn('aryaos-role set "$aryaos_role_migration"', postinst)
+        self.assertNotIn("aryaos_role_migration", postinst)
         self.assertIn('aryaos-role caps "${configured_caps:-none}"', postinst)
         self.assertIn('configured_sdr_tasks="$(cat /etc/aryaos/sdr-tasks)"', postinst)
         self.assertIn("systemctl enable --now aryaos-sdr-tasks.service", postinst)

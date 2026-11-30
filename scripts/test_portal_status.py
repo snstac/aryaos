@@ -181,9 +181,12 @@ class TakGatewayTestCase(unittest.TestCase):
         def fake_run(argv, timeout=8):
             del timeout
             unit = Path(argv[2]).stem
-            load, active, enabled = states.get(unit, ("not-found", "inactive", "disabled"))
+            entry = states.get(unit, ("not-found", "inactive", "disabled", "success"))
+            load, active, enabled = entry[0], entry[1], entry[2]
+            result = entry[3] if len(entry) > 3 else "success"
             return (
-                f"LoadState={load}\nActiveState={active}\nUnitFileState={enabled}",
+                f"LoadState={load}\nActiveState={active}\n"
+                f"UnitFileState={enabled}\nResult={result}",
                 0,
                 "",
             )
@@ -192,8 +195,8 @@ class TakGatewayTestCase(unittest.TestCase):
 
     def test_uas_is_up_when_dronescout_instance_is_active(self):
         states = {
-            "dronecot-dji": ("loaded", "inactive", "disabled"),
-            "dronecot-dronescout": ("loaded", "active", "enabled"),
+            "dronecot-dji": ("loaded", "inactive", "disabled", "success"),
+            "dronecot-dronescout": ("loaded", "active", "enabled", "success"),
         }
         with mock.patch.object(PORTAL, "run", side_effect=self.systemctl_run(states)):
             item = PORTAL._gateway_item(
@@ -210,8 +213,8 @@ class TakGatewayTestCase(unittest.TestCase):
 
     def test_uas_is_degraded_when_one_enabled_instance_failed(self):
         states = {
-            "dronecot-wifi": ("loaded", "failed", "enabled"),
-            "dronecot-dronescout": ("loaded", "active", "enabled"),
+            "dronecot-wifi": ("loaded", "failed", "enabled", "exit-code"),
+            "dronecot-dronescout": ("loaded", "active", "enabled", "success"),
         }
         with mock.patch.object(PORTAL, "run", side_effect=self.systemctl_run(states)):
             item = PORTAL._gateway_item(
@@ -231,6 +234,84 @@ class TakGatewayTestCase(unittest.TestCase):
             result = PORTAL.gather_tac_gateways()
 
         self.assertIn("acarscot", {item["id"] for item in result["items"]})
+
+
+class HardwareAbsentExecConditionTestCase(unittest.TestCase):
+    """Bench HIL finding (PR #302): with `air` now including `dji`, a box
+    without an AntSDR has dronecot-dji enabled + cleanly inactive via its
+    ExecCondition guard (Result=exec-condition, the same thing
+    aryaos-health reports as state="unavailable" -- "required hardware is
+    not present", never a fault). The portal CGI used to report that as
+    "down" (the same bucket as a real crash), making the aggregate UAS tile
+    read DEGRADED on every air box without an AntSDR attached."""
+
+    def test_exec_condition_skip_maps_to_unavailable_not_down(self):
+        self.assertEqual(
+            PORTAL._tac_gateway_state("loaded", "inactive", "enabled", "exec-condition"),
+            "unavailable",
+        )
+
+    def test_real_failure_still_maps_to_down(self):
+        """A genuinely crashed enabled unit (no ExecCondition result) must
+        still read as a fault, not get swept into "unavailable" too."""
+        self.assertEqual(
+            PORTAL._tac_gateway_state("loaded", "inactive", "enabled", "success"),
+            "down",
+        )
+        self.assertEqual(
+            PORTAL._tac_gateway_state("loaded", "failed", "enabled", "exit-code"),
+            "down",
+        )
+
+    def test_gateway_unit_passes_result_through(self):
+        states = {"dronecot-dji": ("loaded", "inactive", "enabled", "exec-condition")}
+        with mock.patch.object(
+            PORTAL, "run", side_effect=TakGatewayTestCase.systemctl_run(states)
+        ):
+            unit = PORTAL._gateway_unit("dronecot-dji")
+
+        self.assertEqual(unit["state"], "unavailable")
+
+    def test_dji_unavailable_alongside_dronescout_up_is_active_not_degraded(self):
+        """The exact HIL scenario: dronescout up, dji unavailable (no
+        AntSDR), wifi/ble disabled (not in the current capability set). The
+        aggregate "dronecot" item must read up (-> ACTIVE on the tile), not
+        degraded."""
+        states = {
+            "dronecot-dji": ("loaded", "inactive", "enabled", "exec-condition"),
+            "dronecot-dronescout": ("loaded", "active", "enabled", "success"),
+            "dronecot-wifi": ("not-found", "inactive", "disabled", "success"),
+            "dronecot-ble": ("not-found", "inactive", "disabled", "success"),
+        }
+        with mock.patch.object(
+            PORTAL, "run", side_effect=TakGatewayTestCase.systemctl_run(states)
+        ):
+            item = PORTAL._gateway_item(
+                "dronecot",
+                "UAS / Remote ID→TAK",
+                "UAS",
+                ("dronecot-dji", "dronecot-wifi", "dronecot-ble", "dronecot-dronescout"),
+            )
+
+        self.assertEqual(item["state"], "up")
+
+    def test_all_members_unavailable_reports_unavailable_not_absent(self):
+        """When every member is hardware-absent (no AntSDR AND no
+        DroneScout receiver at all), the aggregate must say "unavailable",
+        distinct from "absent" (which means the unit isn't installed)."""
+        states = {
+            "dronecot-dji": ("loaded", "inactive", "enabled", "exec-condition"),
+            "dronecot-dronescout": ("loaded", "inactive", "enabled", "exec-condition"),
+        }
+        with mock.patch.object(
+            PORTAL, "run", side_effect=TakGatewayTestCase.systemctl_run(states)
+        ):
+            item = PORTAL._gateway_item(
+                "dronecot", "UAS / Remote ID→TAK", "UAS",
+                ("dronecot-dji", "dronecot-dronescout"),
+            )
+
+        self.assertEqual(item["state"], "unavailable")
 
 
 class PortalMarkupTestCase(unittest.TestCase):
