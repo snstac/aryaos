@@ -21,6 +21,14 @@ Review finding R2 (PR #300 review): a genuinely unknown/nonexistent unit's
 `systemctl show -p ActiveState --value` actually returns "inactive" on real
 systemd, not an empty string; the stub below matches that.
 
+Review finding F1 (PR #301 review): the R1-residual disambiguation above
+used to fall through to "proceed" for every `is-system-running` state other
+than initializing/starting, including "stopping" (systemd itself mid-
+shutdown). Unlike degraded/maintenance/running/unknown, "stopping" means
+something IS actively pending -- aryaos-serial-assign.service has no
+DefaultDependencies=no, so it is torn down on every ordinary shutdown -- so
+the gate must defer there instead of racing the teardown.
+
 These tests run the actual aryaos-serial-hotplug script (not just grep its
 source) against a stub `systemctl` on PATH that reports a chosen
 ActiveState and is-system-running state, to exercise the gate's real
@@ -197,6 +205,28 @@ exit 0
         self.assertIn("'inactive'", output)
         self.assertIn("review finding R1-residual", output)
         self.assertIn("starting", output)
+
+    def test_f1_skips_when_system_is_stopping_during_shutdown(self):
+        """PR #301 review finding F1: an 'inactive' boot unit while
+        `is-system-running` reports 'stopping' (systemd mid-shutdown) must
+        NOT fall into the generic post-boot 'proceed' default. Unlike
+        degraded/maintenance/running/unknown, 'stopping' means something IS
+        actively pending -- aryaos-serial-assign.service has no
+        DefaultDependencies=no, so it is torn down (active -> inactive) as
+        part of every ordinary shutdown -- so a hotplug probe racing that
+        teardown must defer instead of running."""
+        result, assign_ran = self._run("inactive", sys_state="stopping")
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertFalse(
+            assign_ran,
+            "aryaos-serial-assign was re-run while the system is "
+            f"'stopping' (shutdown in progress) -- F1 regression "
+            f"reproduced. Output:\n{output}",
+        )
+        self.assertIn("'inactive'", output)
+        self.assertIn("'stopping'", output)
+        self.assertIn("review finding F1", output)
 
     def test_r2_unknown_unit_reports_inactive_not_empty_and_proceeds_after_boot(self):
         """Review finding R2: a genuinely nonexistent unit's `systemctl show
