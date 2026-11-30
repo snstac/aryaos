@@ -186,11 +186,15 @@
 .aos-tile--ok   .aos-tile-indicator { background: var(--aos-ok);   opacity: 1; }
 .aos-tile--warn .aos-tile-indicator { background: var(--aos-warn); opacity: 1; }
 .aos-tile--bad  .aos-tile-indicator { background: var(--aos-bad);  opacity: 1; }
+/* "off" = disabled by role choice, not a fault. Neutral grey, never the
+   bad (orange/red) indicator a real DOWN feeder gets. */
+.aos-tile--off  .aos-tile-indicator { background: var(--aos-muted); opacity: 1; }
 
 /* Tint the card body lightly on non-pending states for extra legibility. */
 .aos-tile--ok   { background: color-mix(in srgb, var(--aos-ok)   6%, var(--aos-panel)); }
 .aos-tile--warn { background: color-mix(in srgb, var(--aos-warn) 8%, var(--aos-panel)); }
 .aos-tile--bad  { background: color-mix(in srgb, var(--aos-bad)  8%, var(--aos-panel)); }
+.aos-tile--off  { background: color-mix(in srgb, var(--aos-muted) 6%, var(--aos-panel)); }
 
 /* ── Tile glyph (large emoji / icon) ────────────────────────────────── */
 
@@ -234,6 +238,7 @@
 .aos-tile--ok   .aos-tile-value { color: var(--aos-ok);   }
 .aos-tile--warn .aos-tile-value { color: var(--aos-warn); }
 .aos-tile--bad  .aos-tile-value { color: var(--aos-bad);  }
+.aos-tile--off  .aos-tile-value { color: var(--aos-muted); }
 
 /* ── Section heading ─────────────────────────────────────────────────── */
 
