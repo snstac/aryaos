@@ -55,8 +55,12 @@ ARYAOS_PROFILE="${ARYAOS_PROFILE:-rpi}"
 # Remove # from the line containing FEED_URL in /etc/default/adsbcot
 sed --follow-symlinks -i -E -e "s/^# (FEED_URL.*)/\1/" /etc/default/adsbcot
 
-# Add the line EnvironmentFile=/etc/aryaos/aryaos-config.txt to /lib/systemd/system/adsbcot.service if the line does not already exist
-grep -qxF "EnvironmentFile=/etc/aryaos/aryaos-config.txt" /lib/systemd/system/adsbcot.service || sed --follow-symlinks -i -E -e "/\[Service\]/a EnvironmentFile=/etc/aryaos/aryaos-config.txt" /lib/systemd/system/adsbcot.service
+# AryaOS site config (SENSOR_BEACON=0 by default, etc.) reaches adsbcot via
+# the /etc/systemd/system/adsbcot.service.d/aryaos-config.conf drop-in
+# installed by 00-run.sh — never by editing the dpkg-owned vendor unit here.
+# A sed of /lib/systemd/system/adsbcot.service does not survive the
+# cockpit-adsbcot apt install below reinstalling the vendor unit, which is
+# exactly why the previous version of this line silently never held.
 
 systemctl daemon-reload || true
 if [[ "${ARYAOS_PROFILE}" == "uas" ]]; then

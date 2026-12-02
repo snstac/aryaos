@@ -1,6 +1,22 @@
 # Changelog
 
 ## [Unreleased]
+- **adsbcot now actually reads the AryaOS site config (`SENSOR_BEACON=0` by
+  default), closing a Null Island beacon gap.** adsbcot's own sensor
+  heartbeat falls back to `SENSOR_LAT`/`SENSOR_LON` (default `0.0`/`0.0`,
+  i.e. Null Island) whenever gpsd has no fix, and only a config key the
+  image never actually wired up — `SENSOR_BEACON=0` — suppresses that
+  heartbeat entirely. The three places that used to patch this in were all
+  a sed/`lineinfile` edit of the dpkg-owned `/lib/systemd/system/adsbcot.service`
+  (the pi-gen chroot script, and two Ansible tasks that additionally ran
+  *before* the adsbcot package was even installed), so none of them
+  reliably held across an adsbcot package install/upgrade. adsbcot now gets
+  an `/etc/systemd/system/adsbcot.service.d/aryaos-config.conf` drop-in
+  instead — the same upgrade-safe mechanism already used for
+  lincot/cotbridge/sikw00fcot — wired into the overlay `.deb`, the pi-gen
+  image build, and the Ansible live-apply role. `verify-image.sh` and the
+  bench HIL now check that the unit is actually wired to the site config,
+  not just that the config file's default looks right.
 - Add `aryaos-state` read-only CLI and state contracts for safe-mode, emcon, and zeroize.
 - **New `manned`/`unmanned` role presets; `air` redefined as their union.**
   `manned` (`adsb`) and `unmanned` (`dji rid`) are now first-class presets

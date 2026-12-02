@@ -30,6 +30,13 @@ install -v -m 644 "${SHARED_FILES}/adsbcot/osmocom-rtl-sdr.rules" "${ROOTFS_DIR}
 install -v -m 600 "${SHARED_FILES}/adsbcot/blacklist-rtl-sdr.conf"	"${ROOTFS_DIR}/etc/modprobe.d/"
 install -v -m 755 "${SHARED_FILES}/adsbcot/tar1090-install.sh" "${ROOTFS_DIR}/usr/src/"
 
+# adsbcot: AryaOS site config (SENSOR_BEACON, FEED_URL defaults, etc.) via a
+# drop-in, not a sed of the vendor unit — dpkg owns /lib/systemd/system/adsbcot.service
+# and overwrites it on every package upgrade (see stage-lincot for the same pattern).
+install -d -m 0755 "${ROOTFS_DIR}/etc/systemd/system/adsbcot.service.d"
+install -v -m 0644 "${SHARED_FILES}/adsbcot/systemd/adsbcot.service.d/aryaos-config.conf" \
+	"${ROOTFS_DIR}/etc/systemd/system/adsbcot.service.d/aryaos-config.conf"
+
 # dump1090-fa
 install -v -m 644 "${SHARED_FILES}/adsbcot/dump1090-fa.service" "${ROOTFS_DIR}/lib/systemd/system/"
 install -d -m 0755 "${ROOTFS_DIR}/etc/systemd/system/dump1090-fa.service.d"

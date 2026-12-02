@@ -239,6 +239,21 @@ require_grep '^EnvironmentFile=-/run/aryaos/multicast.env$' \
 require_grep '^COT_URL=udp\+wo://127\.0\.0\.1:28087$' /etc/aryaos/aryaos-config.txt "feeder COT_URL points to cotbridge"
 require_grep '^SENSOR_BEACON=0$' /etc/aryaos/aryaos-config.txt \
 	"sensor gateways suppress duplicate receiver markers"
+# Checking the config file's SENSOR_BEACON=0 default is not enough: adsbcot
+# only honours it if its own unit is actually wired to read
+# /etc/aryaos/aryaos-config.txt. A sed of the dpkg-owned vendor unit does
+# not survive a cockpit-adsbcot/adsbcot package (re)install, so require the
+# drop-in instead (same mechanism already verified for lincot/sikw00fcot).
+require_path /etc/systemd/system/adsbcot.service.d/aryaos-config.conf
+require_grep '^EnvironmentFile=-/etc/aryaos/aryaos-config.txt$' \
+	/etc/systemd/system/adsbcot.service.d/aryaos-config.conf \
+	"adsbcot drop-in inherits AryaOS site config (incl. SENSOR_BEACON=0)"
+require_grep '^EnvironmentFile=/etc/default/adsbcot$' \
+	/etc/systemd/system/adsbcot.service.d/aryaos-config.conf \
+	"adsbcot service defaults keep precedence"
+forbid_grep '^EnvironmentFile=/etc/aryaos/aryaos-config.txt$' \
+	/lib/systemd/system/adsbcot.service \
+	"adsbcot config no longer depends on a sed of the dpkg-owned vendor unit"
 
 # Portal (stage-aryaos)
 require_path /var/www/html/index.html

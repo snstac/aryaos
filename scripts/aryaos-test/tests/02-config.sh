@@ -59,6 +59,22 @@ else
 	fail "/etc/default/adsbcot missing"
 fi
 
+ADSBCOT_ENV_DROPIN=/etc/systemd/system/adsbcot.service.d/aryaos-config.conf
+if [[ -f /lib/systemd/system/adsbcot.service ]]; then
+	if [[ -f "${ADSBCOT_ENV_DROPIN}" ]] &&
+		grep -qx 'EnvironmentFile=-/etc/aryaos/aryaos-config.txt' "${ADSBCOT_ENV_DROPIN}" &&
+		grep -qx 'EnvironmentFile=/etc/default/adsbcot' "${ADSBCOT_ENV_DROPIN}"; then
+		ok "adsbcot keeps site config (SENSOR_BEACON=0) across package upgrades"
+	else
+		fail "adsbcot service missing upgrade-safe AryaOS config inheritance"
+	fi
+	if grep -qx 'EnvironmentFile=/etc/aryaos/aryaos-config.txt' /lib/systemd/system/adsbcot.service 2>/dev/null; then
+		fail "adsbcot vendor unit still sed-patched directly — will be lost on next adsbcot upgrade"
+	fi
+else
+	fail "adsbcot service missing"
+fi
+
 if [[ -f /etc/default/readsb ]]; then
 	if grep -q 'device-type rtlsdr' /etc/default/readsb; then
 		ok "readsb device-type rtlsdr"

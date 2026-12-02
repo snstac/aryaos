@@ -729,6 +729,103 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("sikw00fcot.service.d/aryaos-config.conf", verifier)
         self.assertIn("sikw00fcot.service.d/aryaos-config.conf", hil)
 
+    def test_adsbcot_site_config_survives_package_upgrades(self):
+        """adsbcot must read the AryaOS site config (SENSOR_BEACON=0 by
+        default) through a /etc/systemd/system drop-in, never a sed of the
+        dpkg-owned vendor unit — a bench AryaOS box beaconed a sensor marker
+        at lat/lon 0,0 ("Null Island") every 30s because that sed silently
+        never held (cockpit-adsbcot's apt install reinstalls the vendor unit
+        after the sed runs)."""
+        dropin = (
+            ROOT
+            / "shared_files/adsbcot/systemd/adsbcot.service.d/aryaos-config.conf"
+        ).read_text()
+        builder = (ROOT / "scripts/build-aryaos-overlay-deb.sh").read_text()
+        verifier = (ROOT / "scripts/verify-image.sh").read_text()
+        hil = (ROOT / "scripts/aryaos-test/tests/02-config.sh").read_text()
+        ansible_task = (
+            ROOT / "stages/stage-adsbcot/tasks/adsbcot.yml"
+        ).read_text()
+        stage_run = (
+            ROOT / "stages/stage-adsbcot/04-adsbcot/00-run.sh"
+        ).read_text()
+        stage_chroot = (
+            ROOT / "stages/stage-adsbcot/04-adsbcot/01-run-chroot.sh"
+        ).read_text()
+        pytak_config = (ROOT / "stages/stage-pytak/tasks/config.yml").read_text()
+        cotbridge_task = (
+            ROOT / "stages/stage-cotbridge/tasks/cotbridge.yml"
+        ).read_text()
+
+        # The drop-in itself: site config first, service-local override wins.
+        self.assertIn(
+            "EnvironmentFile=-/etc/aryaos/aryaos-config.txt", dropin
+        )
+        self.assertIn("EnvironmentFile=/etc/default/adsbcot", dropin)
+
+        # Wired into every delivery path: the production overlay .deb,
+        # pi-gen image build (staged + installed, no chroot sed), the
+        # Ansible live-apply role, verify-image.sh, and the bench HIL.
+        self.assertIn(
+            "adsbcot/systemd/adsbcot.service.d/aryaos-config.conf", builder
+        )
+        self.assertIn(
+            "adsbcot.service.d/aryaos-config.conf",
+            "\n".join([builder, verifier, hil, ansible_task]),
+        )
+        self.assertIn(
+            'install -d -m 0755 "${ROOTFS_DIR}/etc/systemd/system/adsbcot.service.d"',
+            stage_run,
+        )
+        self.assertIn(
+            "adsbcot/systemd/adsbcot.service.d/aryaos-config.conf", stage_run
+        )
+        self.assertIn(
+            "ansible.builtin.copy", ansible_task
+        )
+        self.assertIn(
+            "adsbcot/systemd/adsbcot.service.d/aryaos-config.conf", ansible_task
+        )
+
+        # The fragile approach must be gone everywhere it used to live: a
+        # sed/lineinfile of /lib/systemd/system/adsbcot.service, run from
+        # three different places (two of which ran before the adsbcot
+        # package even existed, in stage-pytak and stage-cotbridge).
+        self.assertNotIn(
+            'sed --follow-symlinks -i -E -e "/\\[Service\\]/a '
+            'EnvironmentFile=/etc/aryaos/aryaos-config.txt" '
+            "/lib/systemd/system/adsbcot.service",
+            stage_chroot,
+        )
+        for fragile_source, label in (
+            (pytak_config, "stage-pytak config.yml"),
+            (cotbridge_task, "stage-cotbridge cotbridge.yml"),
+            (ansible_task, "stage-adsbcot adsbcot.yml"),
+        ):
+            self.assertNotIn(
+                "path: /lib/systemd/system/adsbcot.service",
+                fragile_source,
+                f"{label} still lineinfile-patches the vendor unit directly",
+            )
+
+        # verify-image.sh must check the unit is actually wired to read the
+        # site config, not merely that the config file itself looks right.
+        self.assertIn(
+            "require_path /etc/systemd/system/adsbcot.service.d/aryaos-config.conf",
+            verifier,
+        )
+        self.assertIn(
+            "adsbcot drop-in inherits AryaOS site config", verifier
+        )
+        self.assertIn(
+            "forbid_grep '^EnvironmentFile=/etc/aryaos/aryaos-config.txt$'",
+            verifier,
+        )
+        self.assertIn(
+            "no longer depends on a sed of the dpkg-owned vendor unit",
+            verifier,
+        )
+
     def test_overlay_packages_gateway_health_cli(self):
         builder = (ROOT / "scripts/build-aryaos-overlay-deb.sh").read_text()
         health = (ROOT / "shared_files/aryaos/aryaos-health").read_text()

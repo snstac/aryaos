@@ -35,12 +35,11 @@
     line: 'EnvironmentFile=/etc/aryaos/aryaos-config.txt'
     insertbefore: '^EnvironmentFile=/etc/default/aiscot'
 
-# Add the line EnvironmentFile=/etc/aryaos/aryaos-config.txt to /lib/systemd/system/adsbcot.service if the line does not already exist
-- name: Add EnvironmentFile to adsbcot.service
-  ansible.builtin.lineinfile:
-    path: /lib/systemd/system/adsbcot.service
-    line: 'EnvironmentFile=/etc/aryaos/aryaos-config.txt'
-    insertbefore: '^EnvironmentFile=/etc/default/adsbcot'
+# adsbcot's AryaOS site config is wired by stage-adsbcot's own
+# adsbcot.service.d/aryaos-config.conf drop-in (installed after the adsbcot
+# package itself, since stage-adsbcot runs after this role in both site.yml
+# and the pi-gen STAGE_LIST). Editing /lib/systemd/system/adsbcot.service
+# here ran before the package existed and does not survive upgrades anyway.
 
 # Add the line EnvironmentFile=/etc/aryaos/aryaos-config.txt to /lib/systemd/system/lincot.service if the line does not already exist
 - name: Add EnvironmentFile to lincot.service

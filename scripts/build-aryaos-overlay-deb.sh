@@ -119,6 +119,7 @@ install_file 0644 "${SHARED}/aryaos/systemd/gdlcot.service.d/aryaos-multicast.co
 install_file 0644 "${SHARED}/aryaos/systemd/ais-catcher-rtl@.service" "/etc/systemd/system/ais-catcher-rtl@.service"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-ais-sdr.service" "/etc/systemd/system/aryaos-ais-sdr.service"
 install_file 0644 "${SHARED}/lincot/systemd/lincot.service.d/aryaos-config.conf" "/etc/systemd/system/lincot.service.d/aryaos-config.conf"
+install_file 0644 "${SHARED}/adsbcot/systemd/adsbcot.service.d/aryaos-config.conf" "/etc/systemd/system/adsbcot.service.d/aryaos-config.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-update.service" "/etc/systemd/system/aryaos-update.service"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-factory-reset.service" "/etc/systemd/system/aryaos-factory-reset.service"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-zeroize.service" "/etc/systemd/system/aryaos-zeroize.service"
