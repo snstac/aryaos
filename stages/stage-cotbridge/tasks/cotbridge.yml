@@ -26,12 +26,11 @@
     - Reload systemd
     - Restart COTBridge
 
-- name: Add EnvironmentFile to adsbcot.service
-  ansible.builtin.lineinfile:
-    path: /lib/systemd/system/adsbcot.service
-    line: 'EnvironmentFile=/etc/aryaos/aryaos-config.txt'
-    insertbefore: '^EnvironmentFile=/etc/default/adsbcot'
-  notify: Reload systemd
+# adsbcot's AryaOS site config is wired by stage-adsbcot's own
+# adsbcot.service.d/aryaos-config.conf drop-in (installed after the adsbcot
+# package itself, since stage-adsbcot runs after COTBridge in both site.yml
+# and the pi-gen STAGE_LIST). Editing /lib/systemd/system/adsbcot.service
+# here ran before the package existed and does not survive upgrades anyway.
 
 - name: Add EnvironmentFile to aiscot.service
   ansible.builtin.lineinfile:

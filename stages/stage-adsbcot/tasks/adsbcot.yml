@@ -31,10 +31,36 @@
     replace: 'FEED_URL={{ aryaos_adsb_feed_url }}'
   notify: Restart ADSBCOT
 
-# Add the line EnvironmentFile=/etc/aryaos/aryaos-config.txt to /lib/systemd/system/adsbcot.service if the line does not already exist
-- name: Add EnvironmentFile to adsbcot.service
-  ansible.builtin.lineinfile:
-    path: /lib/systemd/system/adsbcot.service
-    line: 'EnvironmentFile=/etc/aryaos/aryaos-config.txt'
-    insertbefore: '^EnvironmentFile=/etc/default/adsbcot'
+# The AryaOS site config (SENSOR_BEACON=0 by default, etc.) reaches adsbcot
+# via a /etc/systemd/system drop-in, not by editing the dpkg-owned vendor
+# unit at /lib/systemd/system/adsbcot.service — that file is replaced by
+# every adsbcot package upgrade, so a lineinfile edit of it does not survive
+# (same reasoning as stage-lincot's lincot.service.d/aryaos-config.conf).
+- name: Ensure adsbcot service override directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system/adsbcot.service.d
+    state: directory
+    mode: "0755"
   notify: Restart ADSBCOT
+
+- name: Keep AryaOS ADSBCOT environment across package upgrades
+  ansible.builtin.copy:
+    src: "{{ shared_files }}/adsbcot/systemd/adsbcot.service.d/aryaos-config.conf"
+    dest: /etc/systemd/system/adsbcot.service.d/aryaos-config.conf
+    mode: "0644"
+  register: adsbcot_aryaos_config_dropin
+
+# Reload immediately (a task, not a notified handler) so the drop-in is
+# live before the "Restart ADSBCOT" handler fires at end-of-play — handler
+# notification order follows handlers/main.yml declaration order, not
+# notify order, and daemon-reload must run before the restart.
+- name: Reload systemd for adsbcot drop-in
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: adsbcot_aryaos_config_dropin.changed  # noqa: no-handler
+
+- name: Restart ADSBCOT to apply AryaOS environment
+  ansible.builtin.service:
+    name: adsbcot
+    state: restarted
+  when: adsbcot_aryaos_config_dropin.changed  # noqa: no-handler
