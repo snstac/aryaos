@@ -826,6 +826,103 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             verifier,
         )
 
+    def test_cotbridge_stage_leaves_adsbcot_vendor_unit_untouched(self):
+        """Run stage-cotbridge's real chroot script against a fake root.
+
+        stage-pytak installs the adsbcot .deb BEFORE stage-cotbridge runs
+        (STAGE_LIST order), so the vendor unit exists when this script's
+        add_environment_file loop runs. It used to include adsbcot and
+        wrote EnvironmentFile=/etc/aryaos/aryaos-config.txt into
+        /lib/systemd/system/adsbcot.service, which verify-image.sh's
+        forbid_grep rejects (main 73c1f3c5 push build). The PR run never
+        builds an image, so only this test catches it before merge.
+        """
+        import os
+        import re
+        import subprocess
+        import tempfile
+
+        script = (
+            ROOT / "stages/stage-cotbridge/00-install/01-run-chroot.sh"
+        ).read_text()
+        vendor_unit = (
+            "[Unit]\nDescription=fixture\n\n[Service]\n"
+            "ExecStart=/usr/bin/{svc}\n"
+            "EnvironmentFile=/etc/default/{svc}\n"
+            "Type=simple\n\n[Install]\nWantedBy=default.target\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "root"
+            libdir = root / "lib/systemd/system"
+            libdir.mkdir(parents=True)
+            (root / "etc/systemd/system").mkdir(parents=True)
+            src = root / "usr/src/cotbridge/systemd"
+            (src / "cotbridge.service.d").mkdir(parents=True)
+            (src / "sikw00fcot.service.d").mkdir(parents=True)
+            for f in (
+                "after-cotbridge.conf",
+                "cotbridge.service.d/aryaos-config.conf",
+                "sikw00fcot.service.d/aryaos-config.conf",
+            ):
+                (src / f).write_text("[Unit]\n")
+            for svc in ("adsbcot", "aiscot"):
+                (libdir / f"{svc}.service").write_text(
+                    vendor_unit.format(svc=svc)
+                )
+            adsbcot_before = (libdir / "adsbcot.service").read_bytes()
+
+            stubs = Path(tmp) / "bin"
+            stubs.mkdir()
+            for tool in ("systemctl", "usermod"):
+                stub = stubs / tool
+                stub.write_text("#!/bin/sh\nexit 0\n")
+                stub.chmod(0o755)
+
+            rooted = script
+            for abs_path in (
+                "/lib/systemd/system",
+                "/etc/systemd/system",
+                "/usr/src/cotbridge",
+                "/etc/cotbridge.ini",
+            ):
+                rooted = rooted.replace(abs_path, f"{root}{abs_path}")
+            run_script = Path(tmp) / "stage.sh"
+            run_script.write_text(rooted)
+            env = dict(os.environ, PATH=f"{stubs}:{os.environ['PATH']}")
+            result = subprocess.run(
+                ["bash", str(run_script)],
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            # The vendor unit stays byte-identical (verify-image.sh's
+            # forbid_grep '^EnvironmentFile=/etc/aryaos/aryaos-config.txt$').
+            adsbcot_after = (libdir / "adsbcot.service").read_bytes()
+            self.assertEqual(adsbcot_before, adsbcot_after)
+            self.assertIsNone(
+                re.search(
+                    r"^EnvironmentFile=/etc/aryaos/aryaos-config.txt$",
+                    adsbcot_after.decode(),
+                    re.M,
+                )
+            )
+            # adsbcot still starts after COTBridge.
+            self.assertTrue(
+                (
+                    root
+                    / "etc/systemd/system/adsbcot.service.d/after-cotbridge.conf"
+                ).is_file()
+            )
+            # Units without a drop-in keep their image-time wiring.
+            aiscot = (libdir / "aiscot.service").read_text().splitlines()
+            self.assertIn("EnvironmentFile=/etc/aryaos/aryaos-config.txt", aiscot)
+            self.assertLess(
+                aiscot.index("EnvironmentFile=/etc/aryaos/aryaos-config.txt"),
+                aiscot.index("EnvironmentFile=/etc/default/aiscot"),
+            )
+
     def test_overlay_packages_gateway_health_cli(self):
         builder = (ROOT / "scripts/build-aryaos-overlay-deb.sh").read_text()
         health = (ROOT / "shared_files/aryaos/aryaos-health").read_text()

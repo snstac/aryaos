@@ -47,11 +47,16 @@ install_after_cotbridge() {
 		"/etc/systemd/system/${unit}.service.d/after-cotbridge.conf"
 }
 
-for svc in adsbcot aiscot sikw00fcot lincot aircot; do
+# adsbcot is NOT in this list. stage-pytak has already installed the adsbcot
+# package when this stage runs, so add_environment_file would sed the
+# dpkg-owned /lib/systemd/system/adsbcot.service. adsbcot gets the site
+# config from stage-adsbcot's adsbcot.service.d/aryaos-config.conf drop-in
+# instead, and verify-image.sh forbids the vendor-unit edit.
+for svc in aiscot sikw00fcot lincot aircot; do
 	add_environment_file "${svc}" "/etc/default/${svc}"
 	install_after_cotbridge "${svc}"
 done
-for svc in gpscot acarscot aprscot sapientcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in adsbcot gpscot acarscot aprscot sapientcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install_after_cotbridge "${svc}"
 done
 install -v -m 0644 \
