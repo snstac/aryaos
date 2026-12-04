@@ -361,7 +361,7 @@ require_pkg_version cockpit-dronecot 1.3.0
 require_pkg cockpit-cotbridge
 require_pkg_version cockpit-cotbridge 1.2.2
 require_pkg cockpit-gpscot
-require_pkg_version cockpit-aryaos 2.2.0
+require_pkg_version cockpit-aryaos 2.3.0
 for _drone_page in dji dronescout wifi ble; do
 	require_path "/usr/share/cockpit/dronecot/${_drone_page}.html"
 	require_grep '"path": "'"${_drone_page}"'\.html"' /usr/share/cockpit/dronecot/manifest.json \
