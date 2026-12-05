@@ -41,6 +41,9 @@ if [[ -s "${PKG_META}/conffiles" ]]; then
 fi
 install -m 0755 "${PKG_META}/postinst" "${PKG_ROOT}/DEBIAN/postinst"
 install -m 0755 "${PKG_META}/prerm" "${PKG_ROOT}/DEBIAN/prerm"
+# File trigger: re-run patch-cockpit-aryaos-dp when cockpit-aryaos is upgraded
+# on its own (see the postinst "triggered" branch).
+install -m 0644 "${PKG_META}/triggers" "${PKG_ROOT}/DEBIAN/triggers"
 
 install_file 0644 "${SHARED}/aryaos/motd" "/usr/share/aryaos/defaults/motd"
 install_file 0644 "${SHARED}/aryaos/issue" "/usr/share/aryaos/defaults/issue"

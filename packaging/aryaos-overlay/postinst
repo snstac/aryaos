@@ -295,6 +295,25 @@ case "$1" in
     fi
     rm -rf /var/lib/cockpit/*/cache 2>/dev/null || true
     ;;
+  triggered)
+    # A standalone cockpit-aryaos upgrade (apt upgrade, unattended-upgrades)
+    # replaces /usr/share/cockpit/aryaos with the unpatched upstream files.
+    # The interest-noawait trigger in DEBIAN/triggers brings dpkg back here,
+    # so the overlay-only panels are re-applied. The patcher is idempotent.
+    # Never fail the triggering transaction: a missing plugin directory
+    # (cockpit-aryaos removed) or a moved anchor only skips the re-patch.
+    for trigger_name in $2; do
+      case "$trigger_name" in
+        /usr/share/cockpit/aryaos)
+          if [ -x /usr/local/sbin/patch-cockpit-aryaos-dp ] \
+            && [ -d /usr/share/cockpit/aryaos ]; then
+            /usr/local/sbin/patch-cockpit-aryaos-dp >/dev/null 2>&1 || true
+            rm -rf /var/lib/cockpit/*/cache 2>/dev/null || true
+          fi
+          ;;
+      esac
+    done
+    ;;
 esac
 
 exit 0
