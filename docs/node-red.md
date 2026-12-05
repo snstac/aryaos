@@ -13,15 +13,23 @@ no longer opens the Node-RED port, so the editor (which can run code on the
 device) is not exposed as walk-up attack surface. For remote access, reach
 `/nr/` over the [VPN](networking/vpn-tailscale.md).
 
+One login covers every Node-RED page: the editor, the admin API, the
+dashboard at `/nr/ui/` and its live socket, and every `http in` endpoint under
+`/nr/`. The user name is `admin`. The browser asks for it with a sign-in prompt
+on the dashboard and endpoints.
+
 !!! warning "Set a strong Node-RED admin password before fielding a unit"
     The editor can run code on the device. Set a unique password from **AryaOS
     Site > Node-RED admin password** (see [AryaOS Site](admin/aryaos-site.md)) or
-    with `sudo aryaos-set-nodered-password`.
+    with `sudo aryaos-set-nodered-password`. The same password then protects
+    the editor and the dashboard.
 
 ## Optional legacy flows
 
-The previous AryaOS demo flows (dashboard, Mesh SA map, TFR/recorder helpers)
-are **no longer loaded by default**. The bundle still ships at
+The previous AryaOS demo flows (dashboard, TFR/recorder helpers) are **no
+longer loaded by default**. The Mesh SA map and the worldmap node are gone:
+`node-red-contrib-web-worldmap` bundles a copy of `websocket-driver` with a
+critical advisory that npm cannot patch. The bundle still ships at
 `/home/node-red/.node-red/aryaos_flows.json` - import it by hand from the editor
 (**Menu > Import**) if you want those flows.
 

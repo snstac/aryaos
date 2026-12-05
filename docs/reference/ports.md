@@ -11,7 +11,7 @@ Every port, multicast group, and network address AryaOS uses. What each is for. 
 |---|---|---|---|
 | 22 | TCP | SSH (`sshd`) | Optional remote shell. Hardened: no root login, `MaxAuthTries 4`, `fail2ban`. |
 | 443 | TCP | Portal / proxy (`lighttpd`) | HTTPS portal. Proxies `/admin` to Cockpit. Uses a per-device TLS certificate. |
-| 1880 | TCP | Node-RED | Low-code editor and dashboards. Admin API is password-protected via `adminAuth`. |
+| 1880 | TCP | Node-RED | Low-code editor and dashboards. Editor, admin API and dashboards share one login (`adminAuth` and `httpNodeAuth`). |
 | 4000 | UDP | GDL90 (`gdlcot`) | CoT-to-GDL90 output for ForeFlight / EFBs. Default destination port. |
 | 4349 | TCP | GPSCOT | Default GPSCOT network-GPS / NMEA fan-out port. |
 | 8100 | TCP | AIS-catcher web | AIS-catcher live map and statistics dashboard. |
