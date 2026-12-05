@@ -227,7 +227,7 @@ The bundle contains system, package and service state, recent journals, network/
 
 ## Node-RED admin password
 
-**What it does.** Sets the Node-RED editor's admin password.
+**What it does.** Sets the Node-RED password. The same password protects the editor and the dashboard (user name `admin`).
 
 Enter and confirm a password of **at least 8 characters** and press **Set Node-RED password**. Node-RED restarts after the change.
 

@@ -80,8 +80,10 @@ The editor can run arbitrary code as the `node-red` user. **Change the password 
 fielding a unit**. Cockpit > AryaOS Site > *Node-RED admin password* does
 this in the browser. The backend is
 `/usr/local/sbin/aryaos-set-nodered-password` (reads the new password on
-stdin, bcrypt-hashes it with Node-RED's bundled bcryptjs, rewrites the
-`adminAuth` entry in `settings.js`, restarts Node-RED).
+stdin, bcrypt-hashes it with Node-RED's bundled bcryptjs, writes the hash
+into the `adminAuth` and `httpNodeAuth` entries in `settings.js`, restarts
+Node-RED). The same password protects the editor, the dashboard at `/nr/ui/`
+(including its socket.io connection) and every node endpoint under `/nr/`.
 
 ## Support bundles
 

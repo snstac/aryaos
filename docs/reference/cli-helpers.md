@@ -53,13 +53,14 @@ See [Support bundles](../operations/support-bundles.md).
 
 ## aryaos-set-nodered-password {#aryaos-set-nodered-password}
 
-Rotates the Node-RED editor admin password. Reads the new password from **stdin** (never on the command line):
+Rotates the Node-RED password. One password covers the editor (`adminAuth`) and the dashboard and node endpoints (`httpNodeAuth` plus the dashboard socket check). Reads the new password from **stdin** (never on the command line):
 
 ```bash
 echo 'a-strong-password' | sudo aryaos-set-nodered-password
 ```
 
 - Minimum length **8** characters. The password is bcrypt-hashed with Node-RED's own bundled `bcryptjs`, written into `settings.js`, and Node-RED is restarted.
+- `sudo aryaos-set-nodered-password --sync-node-auth` copies the current `adminAuth` hash into `httpNodeAuth` and adds the dashboard socket check. The overlay package runs it on upgrade, so an upgraded unit keeps its password. It reads no stdin and restarts Node-RED only when `settings.js` changes.
 
 !!! danger "Rotate this before fielding a unit"
     AryaOS ships Node-RED with a publicly known default admin password. The Node-RED editor can run arbitrary code as the `node-red` user. See [Node-RED dashboard](../node-red.md) and [Security posture](../security.md).

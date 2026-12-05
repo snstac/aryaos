@@ -462,6 +462,14 @@ require_path /etc/systemd/system/nodered.service.d/aryaos.conf
 require_grep '^[[:space:]]*User=node-red' /etc/systemd/system/nodered.service.d/aryaos.conf "nodered runs as node-red (not root)"
 # The hardened settings.js (the one node-red now uses) must carry adminAuth.
 require_grep 'adminAuth' /home/node-red/.node-red/settings.js "node-red adminAuth configured"
+# The dashboard (/nr/ui) and every node endpoint sit behind the same login as
+# the editor (aryaos-set-nodered-password writes one hash into both).
+require_grep '^[[:space:]]*httpNodeAuth:[[:space:]]*\{[[:space:]]*user:' /home/node-red/.node-red/settings.js "node-red httpNodeAuth configured (dashboard behind login)"
+# node-red-contrib-web-worldmap was dropped: it bundles sockjs ->
+# websocket-driver 0.7.5 (critical advisory, npm overrides cannot reach it).
+forbid_path /home/node-red/.node-red/node_modules/node-red-contrib-web-worldmap
+forbid_grep 'node-red-contrib-web-worldmap' /home/node-red/.node-red/package.json "node-red palette has no worldmap dependency"
+forbid_grep '"type": "(ui_)?worldmap"' /home/node-red/.node-red/aryaos_flows.json "optional AryaOS flows use no worldmap node"
 # Node-RED is optional + tucked away: empty flows, bound to loopback, served under
 # /nr behind the lighttpd HTTPS proxy, and NOT exposed on :1880 on the LAN.
 require_grep '^\[\]' /home/node-red/.node-red/flows.json "node-red ships empty flows"

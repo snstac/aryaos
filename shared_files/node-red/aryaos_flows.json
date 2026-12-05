@@ -8,14 +8,6 @@
         "env": []
     },
     {
-        "id": "9c4ba3cbc4bd87fa",
-        "type": "tab",
-        "label": "Maps",
-        "disabled": false,
-        "info": "",
-        "env": []
-    },
-    {
         "id": "76732e91104cd622",
         "type": "tab",
         "label": "I/O",
@@ -2666,281 +2658,6 @@
         "wires": []
     },
     {
-        "id": "605314ea7983779d",
-        "type": "worldmap",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "AryaOS Map",
-        "lat": "37.16611",
-        "lon": "-119.44944",
-        "zoom": "6",
-        "layer": "Custom",
-        "cluster": "",
-        "maxage": "",
-        "usermenu": "show",
-        "layers": "show",
-        "panit": "false",
-        "panlock": "false",
-        "zoomlock": "false",
-        "hiderightclick": "false",
-        "coords": "deg",
-        "showgrid": "true",
-        "showruler": "false",
-        "allowFileDrop": "false",
-        "path": "/AryaOS-map",
-        "overlist": "DR,CO,RA,DN,BU,RW,SN,AC,TL,HM",
-        "maplist": "OSMG,OSMC,OSMH,EsriC,EsriS,EsriT,EsriO,EsriDG,NatGeo,UKOS,OpTop,HB,AN,ST,SW",
-        "mapname": "OpenStreetMap",
-        "mapurl": "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "mapopt": "",
-        "mapwms": true,
-        "x": 550,
-        "y": 120,
-        "wires": []
-    },
-    {
-        "id": "828d600baacf7776",
-        "type": "tak2wm",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "TAK2Worldmap",
-        "x": 360,
-        "y": 120,
-        "wires": [
-            [
-                "605314ea7983779d"
-            ]
-        ]
-    },
-    {
-        "id": "2934adb02aeb8158",
-        "type": "link in",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "Maps In",
-        "links": [
-            "64fa2c00f63bdd53"
-        ],
-        "x": 185,
-        "y": 280,
-        "wires": [
-            [
-                "21fbad99be695a04"
-            ]
-        ]
-    },
-    {
-        "id": "d15baed95c725e8c",
-        "type": "worldmap",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "AryaOS Map",
-        "lat": "37.16611",
-        "lon": "-119.44944",
-        "zoom": "6",
-        "layer": "Custom",
-        "cluster": "",
-        "maxage": "",
-        "usermenu": "show",
-        "layers": "show",
-        "panit": "false",
-        "panlock": "false",
-        "zoomlock": "false",
-        "hiderightclick": "false",
-        "coords": "deg",
-        "showgrid": "true",
-        "showruler": "false",
-        "allowFileDrop": "false",
-        "path": "/map",
-        "overlist": "DR,CO,RA,DN,BU,RW,SN,AC,TL,HM",
-        "maplist": "OSMG,OSMC,OSMH,EsriC,EsriS,EsriT,EsriO,EsriDG,NatGeo,UKOS,OpTop,HB,AN,ST,SW",
-        "mapname": "OpenStreetMap",
-        "mapurl": "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "mapopt": "",
-        "mapwms": true,
-        "x": 550,
-        "y": 340,
-        "wires": []
-    },
-    {
-        "id": "37a3c25966f0b291",
-        "type": "ui_worldmap",
-        "z": "9c4ba3cbc4bd87fa",
-        "group": "cd633a77f0c6d2b5",
-        "order": 5,
-        "width": 0,
-        "height": 0,
-        "name": "",
-        "lat": "37.16611",
-        "lon": "-119.44944",
-        "zoom": "6",
-        "layer": "Custom",
-        "cluster": "",
-        "maxage": "",
-        "usermenu": "hide",
-        "layers": "hide",
-        "panit": "false",
-        "panlock": "false",
-        "zoomlock": "false",
-        "hiderightclick": "true",
-        "coords": "none",
-        "showgrid": "false",
-        "showruler": "false",
-        "allowFileDrop": "false",
-        "path": "/ui-map",
-        "overlist": "DR,CO,RA,DN,HM",
-        "maplist": "OSMG,OSMC,EsriC,EsriS,EsriT,EsriDG,UKOS",
-        "mapname": "OpenStreetMap",
-        "mapurl": "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        "mapopt": "",
-        "mapwms": true,
-        "x": 540,
-        "y": 280,
-        "wires": []
-    },
-    {
-        "id": "134821138a2acfc2",
-        "type": "split",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "",
-        "splt": "\\n",
-        "spltType": "str",
-        "arraySplt": 1,
-        "arraySpltType": "len",
-        "stream": false,
-        "addname": "",
-        "x": 130,
-        "y": 340,
-        "wires": [
-            [
-                "41bb4c5c359af191"
-            ]
-        ]
-    },
-    {
-        "id": "21fbad99be695a04",
-        "type": "change",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "",
-        "rules": [
-            {
-                "t": "set",
-                "p": "payload",
-                "pt": "msg",
-                "to": "payload.aircraft",
-                "tot": "msg"
-            }
-        ],
-        "action": "",
-        "property": "",
-        "from": "",
-        "to": "",
-        "reg": false,
-        "x": 300,
-        "y": 280,
-        "wires": [
-            [
-                "134821138a2acfc2"
-            ]
-        ]
-    },
-    {
-        "id": "41bb4c5c359af191",
-        "type": "change",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "",
-        "rules": [
-            {
-                "t": "set",
-                "p": "payload.name",
-                "pt": "msg",
-                "to": "payload.hex",
-                "tot": "msg"
-            },
-            {
-                "t": "set",
-                "p": "payload.icon",
-                "pt": "msg",
-                "to": ":airplane:",
-                "tot": "str"
-            }
-        ],
-        "action": "",
-        "property": "",
-        "from": "",
-        "to": "",
-        "reg": false,
-        "x": 300,
-        "y": 340,
-        "wires": [
-            [
-                "d15baed95c725e8c",
-                "37a3c25966f0b291"
-            ]
-        ]
-    },
-    {
-        "id": "3ffffc180cc204dd",
-        "type": "link in",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "Maps In",
-        "links": [
-            "089a5c1ffeafe91b"
-        ],
-        "x": 185,
-        "y": 120,
-        "wires": [
-            [
-                "828d600baacf7776"
-            ]
-        ]
-    },
-    {
-        "id": "da9ab22b6c479887",
-        "type": "inject",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "",
-        "props": [
-            {
-                "p": "payload"
-            },
-            {
-                "p": "topic",
-                "vt": "str"
-            }
-        ],
-        "repeat": "",
-        "crontab": "",
-        "once": false,
-        "onceDelay": 0.1,
-        "topic": "",
-        "payload": "",
-        "payloadType": "date",
-        "x": 300,
-        "y": 560,
-        "wires": [
-            [
-                "c63bb0b151b470de"
-            ]
-        ]
-    },
-    {
-        "id": "c63bb0b151b470de",
-        "type": "function",
-        "z": "9c4ba3cbc4bd87fa",
-        "name": "function 3",
-        "func": "var imageBounds = [[40.712216, -74.22655], [40.773941, -74.12544]];\nmsg.payload = { command: { }}\nmsg.payload.command.map = {\n    overlay: \"test test\",\n    url: 'https://www.lib.utexas.edu/maps/historical/newark_nj_1922.jpg',\n    bounds: imageBounds,\n    opt: { opacity:0.8, attribution:\"&copy; test test\" }\n};\n\nreturn msg;",
-        "outputs": 1,
-        "timeout": 0,
-        "noerr": 0,
-        "initialize": "",
-        "finalize": "",
-        "libs": [],
-        "x": 460,
-        "y": 560,
-        "wires": [
-            [
-                "d15baed95c725e8c"
-            ]
-        ]
-    },
-    {
         "id": "5f6eab2d3d6ad9be",
         "type": "json",
         "z": "76732e91104cd622",
@@ -2966,7 +2683,6 @@
         "mode": "link",
         "links": [
             "20787a00729ffe5f",
-            "2934adb02aeb8158",
             "24b067af1a8cbf7d"
         ],
         "x": 675,
@@ -3106,7 +2822,6 @@
         "mode": "link",
         "links": [
             "7c699e7f158dc0d5",
-            "3ffffc180cc204dd",
             "dc87e7e88303ec78"
         ],
         "x": 365,
@@ -3590,7 +3305,7 @@
         "id": "ddb04bc04415d51e",
         "type": "tak2wm",
         "z": "898f970d26b5049d",
-        "name": "TAK2Worldmap",
+        "name": "CoT to user rows",
         "x": 300,
         "y": 240,
         "wires": [
