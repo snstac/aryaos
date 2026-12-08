@@ -1,0 +1,3 @@
+# Re-apply the overlay-only Cockpit panels after a standalone cockpit-aryaos
+# upgrade replaces the plugin files (postinst "triggered" branch).
+interest-noawait /usr/share/cockpit/aryaos
