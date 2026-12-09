@@ -96,7 +96,7 @@ LAUNCHER_HTML = """    <nav class="aos-launcher" aria-label="Configuration short
       <a class="aos-launch-tile" href="#card-radio-control">
         <svg class="aos-launch-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14M4 7h2M18 7h2M4 17h2M18 17h2"/></svg>
         <span class="aos-launch-name">Network</span>
-        <span class="aos-launch-value">Wi-Fi &amp; EMCON</span>
+        <span class="aos-launch-value">Wi-Fi &amp; radio silence</span>
       </a>
       <a class="aos-launch-tile" href="#card-location">
         <svg class="aos-launch-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -510,6 +510,57 @@ def add_launcher_html(text):
     raise RuntimeError(f"{INDEX}: workflow launcher marker not found")
 
 
+# Replace exact display strings from earlier Cockpit packages. Leave IDs,
+# command arguments, and parsing alone. Already-updated packages are a no-op.
+OPERATOR_COPY = {'html': (('Wi-Fi &amp; EMCON', 'Wi-Fi &amp; radio silence'),
+          ('<h2>MANET fallback (IPv4LL)</h2>', '<h2>Ethernet without DHCP</h2>'),
+          ('      <p class="aos-hint">Keep wired Ethernet discoverable when it has carrier but '
+           'no DHCP\n'
+           '        server. AryaOS assigns an RFC&nbsp;3927 <code>169.254.x.x</code> address '
+           'only while no\n'
+           '        other IPv4 address is available; DHCP remains preferred. Changing this '
+           'setting never\n'
+           '        disconnects the current session and applies on the next Ethernet activation '
+           'or reboot.',
+           '      <p class="aos-hint">If no DHCP server provides an address, AryaOS uses a local '
+           '<code>169.254.x.x</code> address on Ethernet.\n'
+           '        DHCP stays on and its address takes priority for outgoing traffic to the '
+           'map. This setting takes effect the next time Ethernet connects or the device '
+           'restarts.'),
+          ('Enable DHCP-less Ethernet fallback', 'Enable Ethernet without DHCP'),
+          ('<h2>Radio control &amp; EMCON</h2>', '<h2>Radio control</h2>'),
+          ('      <p class="aos-hint">Turn the Wi-Fi onboarding hotspot off once a unit is '
+           'fielded on ethernet, or\n'
+           '        put the box in <strong>EMCON</strong> (radio silence) &mdash; '
+           '<code>rfkill</code> blocks Wi-Fi\n'
+           '        <em>and</em> Bluetooth for low-emissions (LPI/LPD) operation. Ethernet is '
+           'unaffected, SDR\n'
+           '        receivers keep running, and EMCON persists across reboot.',
+           '      <p class="aos-hint">Turn off just the Wi-Fi hotspot, or turn on <strong>radio '
+           'silence</strong> to turn off Wi-Fi and Bluetooth.\n'
+           '        Ethernet stays on. Receivers keep running. Radio silence stays on after a '
+           'restart.'),
+          ('Enable EMCON (radio silence)', 'Turn on radio silence')),
+ 'js': (('"IPv4LL helper unavailable: "', '"Cannot read the Ethernet without DHCP setting: "'),
+        ('"Disable EMCON (restore radios)"', '"Turn off radio silence"'),
+        ('"Enable EMCON (radio silence)"', '"Turn on radio silence"'),
+        ('"Enable EMCON? This rfkill-blocks Wi-Fi and Bluetooth (the box goes radio-silent). " '
+         '+\n'
+         '        "Ethernet stays up. It persists across reboot until you disable it."',
+         '"Turn on radio silence? This turns off Wi-Fi and Bluetooth and disconnects their '
+         'clients. " +\n'
+         '        "Ethernet stays on. Receivers keep running. Radio silence stays on after a '
+         'restart."'),
+        ('"Restoring radios…" : "Blocking radios…"',
+         '"Turning off radio silence…" : "Turning on radio silence…"'))}
+
+
+def apply_operator_copy(kind, text):
+    for old, plain in OPERATOR_COPY[kind]:
+        text = text.replace(old, plain)
+    return text
+
+
 def patch_index():
     text = INDEX.read_text(encoding="utf-8")
     changed = False
@@ -561,8 +612,10 @@ def patch_index():
             raise RuntimeError(f"{INDEX}: configuration card marker not found")
         text = text.replace(config_marker, TIME_CARD + config_marker)
         changed = True
+    plain = apply_operator_copy("html", text)
+    changed = changed or plain != text
     if changed:
-        INDEX.write_text(text, encoding="utf-8")
+        INDEX.write_text(plain, encoding="utf-8")
     return changed
 
 
@@ -661,8 +714,10 @@ def patch_js():
             raise RuntimeError(f"{JS}: neighbor watch marker not found")
         text = text.replace(marker, marker + "\n    refreshNeighbors();", 1)
         changed = True
+    plain = apply_operator_copy("js", text)
+    changed = changed or plain != text
     if changed:
-        JS.write_text(text, encoding="utf-8")
+        JS.write_text(plain, encoding="utf-8")
     return changed
 
 

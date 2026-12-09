@@ -22,7 +22,7 @@ offline-first foundation and adds:
 - COTBridge routing to Mesh SA, TAK Server, and additional lanes;
 - one-step TAK data-package import and `tak://` enrollment;
 - a complete HTTPS field console instead of Node-RED-based administration;
-- Tailscale, isolated Wi-Fi and Bluetooth PAN, persistent EMCON, and safe mode;
+- Tailscale, Wi-Fi hotspot isolation, radio silence, and safe mode;
 - one-click updates, support bundles, backup/restore, factory reset, and
   best-effort zeroize; and
 - signed packages, SBOMs, mounted-image verification, hardware HIL, and
@@ -74,7 +74,7 @@ SiK/MAVLink, SAPIENT, ACARS, APRS, and GNSS
 
 • a touch-friendly HTTPS console for routine operation
 
-• isolated Wi-Fi and Bluetooth PAN, Tailscale, persistent EMCON, and power-safe
+• Wi-Fi hotspot isolation, Tailscale, radio silence, and power-safe
 recovery
 
 • updates, support bundles, backup/restore, factory reset, and best-effort
@@ -134,7 +134,7 @@ recording. Import a TAK package or use a one-time enrollment URL.
 
 Day-two operations are part of the OS: one-click updates, redacted support
 bundles, backup/restore, factory reset, best-effort zeroize, nearby-node
-discovery, persistent EMCON, Tailscale, and brownout safe mode.
+discovery, radio silence, Tailscale, and brownout safe mode.
 
 ### Post 7
 

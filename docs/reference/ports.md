@@ -32,7 +32,7 @@ Every port, multicast group, and network address AryaOS uses. What each is for. 
 
 Multicast source fanout is controlled by `PYTAK_MULTICAST_LOCAL_ADDRS` in the
 site config (default `auto`). AryaOS sends once on every eligible active local
-link. See [DHCP-less MANET fallback](../networking/manet-ipv4ll.md),
+link. See [Ethernet without DHCP](../networking/manet-ipv4ll.md),
 [Relay & routing](../deploy/relay-routing.md), and [Nearby nodes](../operations/neighbors.md).
 
 ## Network addresses

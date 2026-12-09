@@ -75,7 +75,7 @@ Even fully disconnected, the box beacons its own GPS to the map and can feed a p
 
 ## When connectivity returns
 
-If you later reach a LAN, MANET. Alternatively, TAK Server, you can onboard the box onto that
+If you later reach a local network or a TAK Server, you can connect the device to that
 network. Forward the picture upstream without losing the local Mesh SA picture:
 
 - Join an existing network via the onboarding portal or Ethernet - see [Counter-UAS CONOP modes](./counter-uas.md#three-conop-modes) and the [Networking](../networking/wifi-hotspot.md) pages.

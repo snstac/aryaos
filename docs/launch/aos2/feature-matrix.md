@@ -97,7 +97,7 @@ experimental.
 | Wi-Fi onboarding | Improved | Comitup hotspot | Unique SSID, configurable WPA2 password, and isolated firewall zone | Easier and safer walk-up setup |
 | Bluetooth PAN | New | Not provided | Local DHCP link to AryaOS with no NAT or forwarding | Reach a disconnected box without emitting Wi-Fi |
 | Remote access | Changed | ZeroTier | Tailscale managed from Cockpit | Supported remote administration without port forwarding |
-| EMCON | New | Wi-Fi controls only | Persistent rfkill of onboard Wi-Fi and Bluetooth before network startup | Prevent unintended onboard-radio emissions |
+| Radio silence | New | Wi-Fi controls only | Turns off Wi-Fi and Bluetooth. Ethernet stays on. Receivers keep running. The setting stays on after a restart. | Turn off the two network radios |
 | Hotspot isolation | New | Broad local connectivity | Wi-Fi and Bluetooth onboarding clients cannot reach wired networks | A walk-up client reaches the appliance, not the upstream LAN |
 | Network time | New | GPS time helper | Chrony time server with GNSS/PPS discipline where available | Share trustworthy local time in disconnected deployments |
 | Offline position view | New | Text/static position | Packaged North America basemap and current GNSS position in Cockpit | Confirm location without fetching map tiles |

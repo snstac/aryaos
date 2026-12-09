@@ -53,7 +53,7 @@ Docker is running. Without this, a hotspot client can otherwise be routed
 straight onto the wired LAN. Docker's own container networking is unaffected (it
 lives in a separate `docker` zone with its own forwarding rules).
 
-To silence the radios entirely, see [EMCON & radio control](emcon.md).
+To turn off Wi-Fi and Bluetooth, see [Radio control](emcon.md).
 
 For the canonical port/protocol reference across the whole system, see
 [Ports & protocols](../reference/ports.md).

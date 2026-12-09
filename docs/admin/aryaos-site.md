@@ -21,7 +21,7 @@ AryaOS samples the browser clock after authorization. It pauses Chrony, sets the
 
 AryaOS also updates a hardware clock when one is present. This step is best effort because many devices lack one.
 
-Chrony can correct the clock later when GNSS, NTP, or a validated tactical peer becomes available.
+Chrony can correct the clock later when GNSS, NTP, or a verified nearby device becomes available.
 
 !!! warning "Time changes affect security and records"
     A large time change can reorder logs and change certificate checks. Verify the browser clock before you confirm.
@@ -92,10 +92,10 @@ protect it. Press **Remove password (open AP)** to return to an open hotspot.
 
 ---
 
-## MANET fallback (IPv4LL)
+## Ethernet without DHCP
 
 **What it does.** Keeps ordinary Ethernet usable when it has carrier but the
-attached MANET has no DHCP server. With the checkbox enabled, NetworkManager
+attached Ethernet network has no DHCP server. With the checkbox enabled, NetworkManager
 assigns a `169.254.x.x/16` address only when no other IPv4 address is available.
 DHCP automatically replaces it when service appears.
 
@@ -105,7 +105,7 @@ Cockpit session you are using. The setting takes effect on the next Ethernet act
 Static profiles and the AntSDR sensor link are excluded.
 
 **Backend:** `aryaos-ipv4ll`, with persistent key `ARYAOS_IPV4LL_FALLBACK`. See
-[DHCP-less Ethernet and MANET fallback](../networking/manet-ipv4ll.md).
+[Ethernet without DHCP](../networking/manet-ipv4ll.md).
 
 ---
 

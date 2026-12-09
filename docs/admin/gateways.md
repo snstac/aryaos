@@ -19,7 +19,6 @@ Open any gateway page from Cockpit's left menu.
 | ACARS | `acarscot` | `/etc/default/acarscot` | ACARS > CoT |
 | GDL90 | `gdlcot` | `/etc/default/gdlcot` | CoT > EFB traffic |
 | SiK telemetry | `sikw00fcot` | `/etc/default/sikw00fcot` | MAVLink > CoT |
-| GutCheck | `gutcheck` | `/etc/default/gutcheck` | Tactical discovery and health |
 | aprscot | `aprscot` | `/etc/default/aprscot` | APRS (KISS TNC / APRS-IS) > CoT |
 | sapientcot | `sapientcot` | `/etc/default/sapientcot` | SAPIENT (BSI Flex 335) C-UAS / ISR > CoT |
 | lincot | `lincot` | `/etc/default/lincot` | This host's position/beacon > CoT |

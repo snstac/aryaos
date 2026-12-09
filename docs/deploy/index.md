@@ -84,7 +84,7 @@ Each role maps to a set of sensor units, which in turn dictate the hardware you 
 | `air` | ADS-B decoder (`readsb`/`dump1090-fa`), `dump978-fa`, `adsbcot`, `gdlcot` | RTL-SDR + 1090 MHz antenna. optional 2nd SDR + 978 MHz antenna |
 | `maritime` | `ais-catcher`, `aiscot` | RTL-SDR + marine VHF antenna (or an online AIS feed, no SDR) |
 | `cuas` | `dronecot-dji`, other `dronecot-*`, `sikw00fcot` | Remote ID receiver and/or DJI DroneID SDR (e.g. AntSDR) |
-| `relay` | none - CoT routing only | No sensors. just network (Wi-Fi/Ethernet/MANET) |
+| `relay` | none - CoT routing only | No sensors. Uses Wi-Fi or Ethernet. |
 
 !!! note "The core always runs"
     Regardless of role, `cotbridge`, `lincot`, `gpscot`, and `gpsd` stay running. So a `relay` box still beacons its own position and forwards CoT. Every role can share GPS with a connected EUD.

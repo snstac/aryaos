@@ -1,7 +1,5 @@
 #!/bin/bash
-# aryaos-radio — control the box's radios: the WiFi onboarding hotspot and
-# EMCON (emissions control / radio silence) for low-probability-of-intercept
-# and low-probability-of-detection (LPI/LPD) operation.
+# aryaos-radio — control the Wi-Fi hotspot and radio silence.
 #
 # Usage:
 #   aryaos-radio ap {on|off|status}
@@ -9,13 +7,10 @@
 #       aryaos-xxxx broadcast and keeps it off across reboots.
 #
 #   aryaos-radio silence {on|off|status}
-#       EMCON: rfkill-block WiFi *and* Bluetooth so the box emits no RF from its
-#       onboard radios. Persists across reboots via /etc/aryaos/emcon (re-applied
-#       at boot by aryaos-radio-silence.service). SDR receivers are NOT touched
-#       here — they are receive-only and do not emit; stop their services if you
-#       need them off. Ethernet (wired) is unaffected.
+#       Radio silence turns off Wi-Fi and Bluetooth. Ethernet stays on.
+#       Receivers keep running. Radio silence stays on after a restart.
 #
-#   aryaos-radio status        Show hotspot + EMCON + rfkill state.
+#   aryaos-radio status        Show Wi-Fi hotspot and radio silence status.
 #   aryaos-radio --boot        (internal) re-apply EMCON at boot if the flag is set.
 #
 # Backs the "Radios" controls in Cockpit -> AryaOS Site. rfkill blocking makes
@@ -132,14 +127,14 @@ silence_on() {
 	if [[ "${wifi_blocked}" != "1" || "${bt_blocked}" != "1" ]]; then
 		rm -f "${EMCON_FLAG}"
 		logger "aryaos-radio: EMCON FAILED to block (wifi=${wifi_blocked} bt=${bt_blocked})"
-		echo "EMCON FAILED: could not block all radios (wifi_blocked=${wifi_blocked} bluetooth_blocked=${bt_blocked})." >&2
-		echo "The box may still transmit. EMCON has NOT been engaged." >&2
+		echo "Could not turn off both Wi-Fi and Bluetooth (wifi_blocked=${wifi_blocked} bluetooth_blocked=${bt_blocked})." >&2
+		echo "The device may still transmit. Radio silence is not on." >&2
 		return 1
 	fi
 
 	logger "aryaos-radio: EMCON ON (WiFi + Bluetooth radios disabled)"
-	echo "EMCON on: WiFi + Bluetooth radios blocked (persists across reboot)."
-	echo "SDR receivers are receive-only and left running; stop their services to silence them."
+	echo "Radio silence is on. Wi-Fi and Bluetooth are off."
+	echo "Ethernet stays on. Receivers keep running. Radio silence stays on after a restart."
 }
 
 silence_off() {
@@ -155,11 +150,11 @@ silence_off() {
 		systemctl start comitup.service >/dev/null 2>&1 || true
 	fi
 	logger "aryaos-radio: EMCON OFF (radios re-enabled)"
-	echo "EMCON off: WiFi + Bluetooth radios unblocked."
+	echo "Radio silence is off. Wi-Fi and Bluetooth are no longer blocked."
 }
 
 silence_status() {
-	if [[ -f "${EMCON_FLAG}" ]]; then echo "emcon: ON"; else echo "emcon: off"; fi
+	if [[ -f "${EMCON_FLAG}" ]]; then echo "emcon: ON (Radio silence)"; else echo "emcon: off (Radio silence)"; fi
 	_rfkill list wifi bluetooth | grep -iE 'Wireless LAN|Bluetooth|Soft blocked' | sed 's/^/  /' || true
 }
 

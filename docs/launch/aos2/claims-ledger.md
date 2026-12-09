@@ -29,7 +29,7 @@ counts immediately before publication.
 | Offline North America position map | `cockpit-aryaos` package floor and handoff 2026-07-21 | North America only; not the planned unified browser COP |
 | Node-RED is optional and unprivileged | `docs/node-red.md`; service/stage config; security tests | Still ships; known default admin password must be rotated |
 | Bluetooth PAN is local-only | `docs/bluetooth-pan.md`; firewall config | No NAT/forwarding; phone OS support varies |
-| Persistent EMCON | `aryaos-radio`; silence unit; HIL | Blocks onboard Wi-Fi/Bluetooth; does not stop receive-only SDRs |
+| Radio silence | `aryaos-radio`; silence unit; HIL | Blocks onboard Wi-Fi/Bluetooth; does not stop receive-only SDRs |
 | GPS-disciplined time service | chrony config, PPS helpers, tests | “Where GNSS/PPS is available”; do not claim atomic/GPSDO accuracy |
 | Image self-download | `aryaos-image-download` and Cockpit card/image verifier | Downloads matching release image; requires access to release source when fetching |
 | Updates/support/backup/reset/zeroize | operation docs, helpers, lifecycle HIL | Zeroize is best-effort on flash; backup no-secrets omits defined secrets |

@@ -17,7 +17,7 @@
   image build, and the Ansible live-apply role. `verify-image.sh` and the
   bench HIL now check that the unit is actually wired to the site config,
   not just that the config file's default looks right.
-- Add `aryaos-state` read-only CLI and state contracts for safe-mode, emcon, and zeroize.
+- Add `aryaos-state` read-only CLI and state contracts for safe mode, radio silence, and Zeroize.
 - **New `manned`/`unmanned` role presets; `air` redefined as their union.**
   `manned` (`adsb`) and `unmanned` (`dji rid`) are now first-class presets
   alongside the existing `multi`/`cuas`/etc., and `air` is computed as their
@@ -120,7 +120,7 @@ AryaOS 2 is a complete rewrite of the April 2024 AryaOS 1.0 image. See the
 - GPSCOT network position, LINCOT host health/capability beacons, Mesh SA
   neighbor discovery, and GNSS/PPS-disciplined network time.
 - HTTPS field command deck and Cockpit controls for device roles, gateways,
-  TAK, TLS, radios, hotspot security, Tailscale, EMCON, updates, diagnostics,
+  TAK, TLS, radios, hotspot security, Tailscale, radio silence, updates, diagnostics,
   backups, reset, and zeroize.
 - Local-only Bluetooth PAN, onboarding-network isolation, persistent radio
   silence, spectrum survey/ZMeta output, SDR retasking, and opt-in rtl_tcp,
