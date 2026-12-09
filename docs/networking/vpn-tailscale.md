@@ -21,7 +21,7 @@ A ridge 200 miles away.
 !!! warning "Tailscale is remote access, not a replacement for hardening"
     A tailnet reaches Cockpit, SSH, and the sensor dashboards on the box. Keep
     The rest of the [security posture](../security.md) in place. Rotate the
-    [Node-RED admin password](../admin/aryaos-site.md). Let the
+    [Node-RED admin password](../node-red.md). Let the
     [default password expire](../security.md). Invite only trusted devices.
 
 ## Connect from Cockpit

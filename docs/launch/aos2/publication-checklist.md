@@ -39,7 +39,6 @@
 | Product configuration marks | `docs/brand/logo/mark-aryaair.svg`, `mark-aryasea.svg`, `mark-aryauas.svg`, `mark-dragonegg.svg` |
 | Field hardware | `docs/media/backpack.png` and existing AirTAK photographs |
 | Command deck | `docs/media/screenshots/portal-landing.png` and mobile variant |
-| Admin console | `docs/media/screenshots/aryaos-site-cockpit.png` |
 | CoT routing | `docs/media/screenshots/cotbridge-lane-editor.png` |
 | Gateway UI | `docs/media/screenshots/gateway-aiscot.png` |
 | TAK result | `docs/media/atak_screenshot_with_pytak_logo.jpg` and `uas_screenshot.png` |

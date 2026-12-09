@@ -1226,7 +1226,7 @@ Hardware-in-the-loop pentest of the appliance. Landed (aryaos, all asserted in
   `/etc/aryaos/emcon` flag; comitup/bt-pan/bt-ready gated off via
   `ConditionPathExists=!/etc/aryaos/emcon` drop-ins. Ethernet + SDR RX unaffected.
 - **Node-RED unauth-root closed**: drop-in runs it `User=node-red` (was root); default
-  publicly-known password (`aryaos415`) rotated on first boot; cockpit-aryaos card to reset.
+  password randomized at first boot on non-lab images if first-boot rotation succeeds.
 - **XXE/billion-laughs guards** + systemd sandboxing on `aryaos-neighbord` (score reduced from 9 to 3),
   socket `0600`; TAK data-package import moved off CGI to a root CLI over an AF_UNIX
   socket with SSRF host-blocking. **Zeroize stays best-effort sanitize (usable box), NOT

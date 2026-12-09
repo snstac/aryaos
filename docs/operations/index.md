@@ -52,16 +52,13 @@ flowchart LR
 </div>
 
 !!! tip "Most of this lives on one page"
-    Software updates, support bundles, the Node-RED password, and nearby nodes
+    Software updates, support bundles, and nearby nodes
     are cards on **Cockpit > [AryaOS Site](../admin/aryaos-site.md)**. You can
     operate this page with gloves. The pages in this section
     explain what each card does under the hood.
 
-!!! warning "Rotate the Node-RED password before fielding"
-    Node-RED ships with a publicly known default admin password and its editor
-    Can run code on the device. Rotate it from the **Node-RED admin password**
-    control on the [AryaOS Site](../admin/aryaos-site.md) page before a unit
-    leaves the bench - see [Security posture](../security.md).
+!!! warning "Set the Node-RED password before you turn it on"
+    The editor can run code on this device. Set a unique password in **Cockpit > Node-RED**. See [Node-RED](../node-red.md).
 
 ## Remote and disconnected operations
 

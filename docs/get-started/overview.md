@@ -78,7 +78,8 @@ HTTPS) exposes:
 
 - **The AryaOS Site page** - TAK destination, TLS certificates, TAK Server
   enrollment, device role, radios, updates, VPN, hotspot password, support
-  bundles, and Node-RED admin password. See [AryaOS Site](../admin/aryaos-site.md).
+  bundles. See [AryaOS Site](../admin/aryaos-site.md).
+- **Node-RED** - optional automation service and editor password. See [Node-RED](../node-red.md).
 - **The COTBridge lane editor** - a structured editor for where CoT flows.
 - **Per-gateway pages** - one for each sensor (adsbcot, aiscot, dronecot, ...).
 
