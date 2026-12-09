@@ -171,7 +171,7 @@ install -v -D -m 0644 "${SHARED_FILES}/aryaos/udev/99-aryaos-serial-hotplug.rule
 # Stop hopeless sensor units from crash-looping forever (and from hiding the
 # fact, since a unit that restarts endlessly never enters `failed`).
 for _u in readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot \
-	dronecot dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot sapientcot; do
+	dronecot dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot; do
 	install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-startlimit.conf" \
 		"${ROOTFS_DIR}/etc/systemd/system/${_u}.service.d/aryaos-startlimit.conf"
 done
@@ -211,15 +211,6 @@ install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-zeroize.service" \
 install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-spectrum-survey" \
 	"${ROOTFS_DIR}/usr/local/sbin/aryaos-spectrum-survey"
 
-## ACARS decoder unit. acarsdec's own package ships only the binary -- upstream
-# has no service -- so the unit and its defaults come from here, mirroring the
-# readsb/adsbcot split where the decoder and the CoT gateway are separate units.
-# Installed disabled; the `acars` capability turns both on together.
-install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/acarsdec.service" \
-	"${ROOTFS_DIR}/etc/systemd/system/acarsdec.service"
-install -v -m 0644 "${SHARED_FILES}/aryaos/acarsdec.default" \
-	"${ROOTFS_DIR}/etc/default/acarsdec"
-
 ## NBFM demodulator: the missing front end for every audio-domain decoder on a
 # non-RTL radio. direwolf (APRS) and multimon-ng (POCSAG/FLEX/AFSK) consume PCM,
 # and the usual source is rtl_fm, which only speaks to RTL dongles. Debian
@@ -250,7 +241,7 @@ for unit in aryaos-crash-guard.service aryaos-safe-mode.service aryaos-boot-stab
 done
 # Safe-mode gate: sensor/SDR services must not start while /etc/aryaos/safe-mode
 # exists (kept in sync with aryaos-safe-mode MANAGED_UNITS / aryaos-role).
-for svc in readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot aprscot acarsdec acarscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot sapientcot; do
+for svc in readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot aprscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot; do
 	install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/safe-mode.conf" \
 		"${ROOTFS_DIR}/etc/systemd/system/${svc}.service.d/safe-mode.conf"
 done
@@ -301,13 +292,6 @@ install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-direwolf@.service" \
 # aprscot deb lands (so it wins over the deb's APRS-IS default).
 install -v -D -m 0644 "${SHARED_FILES}/aryaos/aprscot.default" \
 	"${ROOTFS_DIR}/usr/share/aryaos/aprscot.default"
-
-## SAPIENT C-UAS (sapientcot): SAPIENT (BSI Flex 335) DetectionReports -> CoT.
-## sapientcot + its sapient-msg python dep are installed in stage-aiscot (apt +
-## pip). Stage the config into the rootfs; the chroot copies it over
-## /etc/default/sapientcot after the deb lands (same pattern as aprscot.default).
-install -v -D -m 0644 "${SHARED_FILES}/aryaos/sapientcot.default" \
-	"${ROOTFS_DIR}/usr/share/aryaos/sapientcot.default"
 
 ## SpyServer (Airspy) network sharing (aryaos-sdr share <n> spyserver). Runtime
 ## (config template, per-dongle wrapper, unit) always ships; the proprietary

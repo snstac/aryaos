@@ -142,6 +142,12 @@ echo "== AryaOS image content checks: ${IMG##*/} (lab=${LAB_EXPECTED}) =="
 # Core identity and config (stage-aryaos)
 # aryaos-overlay must be registered in dpkg (a 644 exec bit on the build
 # script once skipped this silently — the [[ -x ]] guard in 00-run.sh).
+if bash "$(dirname "${BASH_SOURCE[0]}")/verify-public-image.sh" "$MNT"; then
+	ok "stock software, services and operator text only"
+else
+	fail "stock image contains unexpected software or could not be verified"
+fi
+
 require_pkg aryaos-overlay
 require_path /etc/aryaos-release
 require_path /etc/aryaos-version
@@ -367,7 +373,7 @@ for _drone_page in dji dronescout wifi ble; do
 	require_grep '"path": "'"${_drone_page}"'\.html"' /usr/share/cockpit/dronecot/manifest.json \
 		"Cockpit lists the ${_drone_page} DroneCOT instance"
 done
-for _gateway_page in acarscot gdlcot sikw00fcot gutcheck; do
+for _gateway_page in gdlcot sikw00fcot gutcheck; do
 	require_path "/usr/share/cockpit/aryaos/${_gateway_page}.html"
 	require_grep '"path": "'"${_gateway_page}"'\.html"' /usr/share/cockpit/aryaos/manifest.json \
 		"Cockpit lists the ${_gateway_page} gateway"
@@ -384,10 +390,7 @@ require_pkg_version gpscot 2.0.1
 require_pkg gdlcot
 require_pkg_version gdlcot 2.0.1
 require_pkg_version pytak 7.6.0
-require_pkg_version acarscot 0.1.1
-require_pkg acarsdec
 require_pkg_version dronecot 2.3.10
-require_pkg_version sapientcot 0.1.3
 require_pkg_version gutcheck 0.4.2
 require_unit adsbcot.service
 require_unit aiscot.service
@@ -402,9 +405,6 @@ fi
 require_grep '^EnvironmentFile=/etc/default/dronecot-dji$' /etc/systemd/system/dronecot-dji.service "DJI service has an explicit config namespace"
 require_grep '^STATUS_APP=dronecot-dji$' /etc/default/dronecot-dji "DJI service has an isolated runtime status namespace"
 require_unit sikw00fcot.service
-require_unit acarscot.service
-require_grep '^StateDirectory=acarscot$' /usr/lib/systemd/system/acarscot.service "acarscot enrollment state survives reboot"
-require_grep '^Environment=HOME=/var/lib/acarscot$' /usr/lib/systemd/system/acarscot.service "acarscot uses persistent home"
 # DroneScout DS101: 2nd dronecot instance (MAVLink Remote ID over serial), opt-in.
 # The DS101 is an ESP32-S3 (303a:1001) pinned to /dev/dronescout by udev, NOT a
 # CH340 — verified live 2026-07-24 against a DroneBeacon DB120.
@@ -432,7 +432,6 @@ require_grep '^STATUS_APP=dronecot-wifi$' /etc/default/dronecot-wifi "dronecot-w
 require_grep '^STATUS_APP=dronecot-ble$' /etc/default/dronecot-ble "dronecot-ble has an isolated runtime status namespace"
 # Capability model.
 require_grep 'ARYAOS_CAPABILITIES' /usr/local/sbin/aryaos-role "aryaos-role has the capability model"
-require_grep 'acarsdec acarscot' /usr/local/sbin/aryaos-role "aryaos-role manages the ACARS decoder and gateway"
 require_path /usr/local/sbin/aryaos-capability-scan
 require_grep 'ADSBEE_VID_PID' /usr/local/sbin/aryaos-capability-scan "capability scan protocol-probes generic Pico ADSBee hardware"
 require_grep 'device-type modesbeast' /usr/local/sbin/aryaos-role "aryaos-role configures ADSBee Beast serial input"
@@ -554,9 +553,8 @@ forbid_enabled() {
 	fi
 }
 for _u in readsb.service dump978-fa.service adsbcot.service aiscot.service \
-	dronecot.service dronecot-dji.service sikw00fcot.service ais-catcher.service sapientcot.service \
-	dronecot-wifi.service dronecot-ble.service dronecot-dronescout.service \
-	acarsdec.service acarscot.service; do
+	dronecot.service dronecot-dji.service sikw00fcot.service ais-catcher.service \
+	dronecot-wifi.service dronecot-ble.service dronecot-dronescout.service; do
 	forbid_enabled "${_u}"
 done
 require_grep '^ARYAOS_CAPABILITIES=""$' /etc/aryaos/aryaos-config.txt "no sensor capabilities enabled out of the box"
@@ -611,20 +609,6 @@ require_path /usr/share/cockpit/aprscot/manifest.json
 require_unit aryaos-direwolf@.service
 require_path /etc/aryaos/direwolf.conf
 require_grep 'KISS_HOST=127.0.0.1' /etc/default/aprscot "aprscot reads local KISS TNC (offline, not APRS-IS)"
-# SAPIENT C-UAS gateway (sapientcot): BSI Flex 335 DetectionReports -> CoT; the
-# sapient-msg protobuf binding is pip-installed (not in Debian apt).
-require_pkg sapientcot
-require_pkg cockpit-sapientcot
-require_pkg_version cockpit-sapientcot 0.1.1
-require_path /usr/share/cockpit/sapientcot/manifest.json
-require_path /etc/default/sapientcot
-require_grep 'SAPIENT_HOST' /etc/default/sapientcot "sapientcot SAPIENT node config"
-if compgen -G "${MNT}/usr/local/lib/python3*/dist-packages/sapient_msg" >/dev/null 2>&1 || \
-   compgen -G "${MNT}/usr/lib/python3*/dist-packages/sapient_msg" >/dev/null 2>&1; then
-	ok "sapient-msg protobuf bindings installed"
-else
-	fail "sapient-msg python bindings not found (pip install in stage-aiscot)"
-fi
 # SpyServer (Airspy) sharing (aryaos-sdr share N spyserver): runtime always ships;
 # config never lists in the public directory. The proprietary binary is a
 # best-effort build-time download, so its presence is NOT asserted here.
@@ -662,7 +646,6 @@ require_grep 'aryaos-serial-assign' /usr/local/sbin/aryaos-serial-hotplug "hotpl
 # Lifecycle helpers (Cockpit -> AryaOS Site: backup/restore, factory reset, zeroize)
 require_path /usr/local/sbin/aryaos-config-backup
 require_grep '^etc/default/gutcheck$' /usr/local/sbin/aryaos-config-backup "Gutcheck settings included in full config backups"
-require_grep '^etc/default/acarsdec$' /usr/local/sbin/aryaos-config-backup "ACARS decoder settings included in config backups"
 require_grep 'make-ssl-cert generate-default-snakeoil --force-overwrite' /usr/local/sbin/aryaos-config-backup "backup restore repairs missing per-device web TLS"
 require_grep 'snakeoil-combined.pem' /usr/local/sbin/aryaos-config-backup "backup restore reinstalls the lighttpd certificate"
 require_path /usr/local/sbin/aryaos-factory-reset
@@ -698,15 +681,13 @@ require_unit aryaos-safe-mode.service
 require_unit aryaos-boot-stable.timer
 require_pkg uhubctl
 # Every sensor unit aryaos-safe-mode stops must also carry the gate, or systemd
-# restarts it while safe mode holds USB power off. acarsdec/acarscot and the
-# dronecot-* instances were missing from both lists on 2.4.2; on an ACARS box
-# that meant safe mode cut VBUS and acarsdec then restart-looped against a radio
-# that was no longer on the bus.
-for svc in readsb adsbcot ais-catcher acarsdec acarscot dronecot-wifi dronecot-ble dronecot-dronescout; do
+# restarts it while safe mode holds USB power off. The gate also covers
+# the individual Remote ID instances.
+for svc in readsb adsbcot ais-catcher dronecot-wifi dronecot-ble dronecot-dronescout; do
 	require_grep 'ConditionPathExists=!/etc/aryaos/safe-mode' "/etc/systemd/system/${svc}.service.d/safe-mode.conf" "${svc} withheld in safe mode"
 done
 # Exiting safe mode must restore the CAPABILITY SET, not a legacy role. A
-# capability set with no legacy preset (e.g. "acars") persists ARYAOS_ROLE="",
+# capability set with no legacy preset (e.g. "ble-rid") persists ARYAOS_ROLE="",
 # and the old code defaulted that to "multi" -- silently re-tasking the box on
 # `aryaos-safe-mode off`.
 require_grep 'aryaos-role caps' /usr/local/sbin/aryaos-safe-mode "safe mode restores capabilities, not a legacy role"
@@ -801,7 +782,7 @@ fi
 
 # Regression guard for a data-loss bug found on a live box: aryaos-config-backup
 # captured a literal, hand-maintained list of config paths, and it had gone stale.
-# aprscot, sapientcot, ais-catcher, dronecot-ble, dronecot-wifi,
+# aprscot, ais-catcher, dronecot-ble, dronecot-wifi,
 # dronecot-dronescout and readsb all existed in /etc/default and NONE were backed
 # up, so a factory reset + restore came back with those capabilities silently
 # reverted to defaults.
@@ -859,7 +840,7 @@ backup_covers_gateway_configs() {
 		# mean ours -- Debian generates console-setup, keyboard and locale here
 		# at configure time and no package .list claims them, and treating
 		# unowned as ours flagged all three and failed a build. OWNED does not
-		# mean Debian's either: aprscot and sapientcot ship their own
+		# mean Debian's either: aprscot ships its own
 		# /etc/default file but are installed outside the manifest, so an
 		# ownership-only rule skipped them silently -- the exact blind spot this
 		# check exists to prevent.
@@ -868,7 +849,7 @@ backup_covers_gateway_configs() {
 		# absent from the manifest would not be checked.
 		is_ours=0
 		case "${base}" in
-			*cot*|*tak*|acarsdec|ais-catcher|readsb|dump*-fa|gpsd) is_ours=1 ;;
+			*cot*|*tak*|ais-catcher|readsb|dump*-fa|gpsd) is_ours=1 ;;
 		esac
 		if [[ "${is_ours}" -eq 0 ]]; then
 			# grep finding nothing must not be an error: under `set -euo

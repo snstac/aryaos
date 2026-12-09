@@ -81,9 +81,7 @@
     - adsbcot
     - aiscot
     - gpscot
-    - acarscot
     - aprscot
-    - sapientcot
     - dronecot-dji
     - dronecot-wifi
     - dronecot-ble
@@ -101,9 +99,7 @@
     - adsbcot
     - aiscot
     - gpscot
-    - acarscot
     - aprscot
-    - sapientcot
     - dronecot-dji
     - dronecot-wifi
     - dronecot-ble

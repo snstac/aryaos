@@ -14,11 +14,11 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         role = (ROOT / "shared_files/aryaos/aryaos-role").read_text()
         postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
 
-        self.assertIn('multi)     echo "adsb ais dji rid sik sapient"', role)
+        self.assertIn('multi)     echo "adsb ais dji rid sik"', role)
         self.assertIn('manned)    echo "${manned}"', role)
         self.assertIn('unmanned)  echo "${unmanned}"', role)
         self.assertIn('local manned="adsb" unmanned="dji rid"', role)
-        self.assertIn('cuas)      echo "dji rid sik sapient"', role)
+        self.assertIn('cuas)      echo "dji rid sik"', role)
         # Review finding B1 (PR #302): these one-time legacy migrations must
         # apply a FROZEN LITERAL capability string, never
         # `aryaos-role set <role>` (which re-derives via role_caps() and
@@ -26,15 +26,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         # package upgrade). See test_postinst_legacy_migrations.py for
         # behavioural assertions that actually run this logic.
         self.assertIn('"air|adsb") aryaos_caps_migration="adsb rid"', postinst)
-        self.assertIn(
-            '"cuas|dji sik sapient") aryaos_caps_migration="dji rid sik sapient"',
-            postinst,
-        )
-        self.assertIn(
-            '"multi|adsb ais dji sik sapient") '
-            'aryaos_caps_migration="adsb ais dji rid sik sapient"',
-            postinst,
-        )
+
         self.assertIn(
             '/usr/local/sbin/aryaos-role caps "$aryaos_caps_migration"', postinst
         )
@@ -86,12 +78,9 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         config_paths = backup.split("config_paths() {", 1)[1].split("\n}", 1)[0]
         secret_paths = backup.split("secret_paths() {", 1)[1].split("\n}", 1)[0]
 
-        self.assertIn("etc/default/acarsdec", config_paths)
         self.assertNotIn("etc/default/gutcheck", config_paths)
         self.assertIn("etc/default/gutcheck", secret_paths)
         self.assertIn('sed -n "/^secret_paths() {/,/^}/p"', verifier)
-        self.assertIn("ACARS decoder settings included in config backups", verifier)
-        self.assertIn("ACARS decoder settings included in config backups", hil)
         self.assertIn("Gutcheck settings included in full config backups", verifier)
         self.assertIn("Gutcheck settings included in full config backups", hil)
 
@@ -121,7 +110,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "cockpit-cotbridge": "1.2.2",
             "cockpit-dronecot": "1.3.0",
             "cockpit-lincot": "1.1.3",
-            "cockpit-sapientcot": "0.1.1",
             "cockpit-aryaos": "2.3.0",
         }
 
@@ -136,15 +124,14 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("require_cockpit_stylesheets", hil_check)
         self.assertIn('href="index.css"', hil_check)
         self.assertIn('href="../../static/branding.css"', hil_check)
-        # GH-PRIV-01: the cockpit plugins + sapientcot now install from the
+        # Cockpit plugins install from the
         # signed snstac apt repository instead of version-pinned GitHub
         # release debs (those repos are private, so the release-download URLs
         # 403). Assert the apt install is present and no release URL remains.
         self.assertIn(
-            "cockpit-aiscot cockpit-spyserver cockpit-aprscot cockpit-sapientcot",
+            "cockpit-aiscot cockpit-spyserver cockpit-aprscot",
             aiscot_stage,
         )
-        self.assertIn("apt-get install -y --no-install-recommends sapientcot", aiscot_stage)
         self.assertNotIn("releases/download", aiscot_stage)
 
     def test_gpsd_defines_both_option_variables_used_by_vendor_unit(self):
@@ -177,14 +164,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("optional kernel TLS module", override)
         self.assertIn("modules-load.d/lighttpd-mod-openssl.conf", builder)
         self.assertIn("modules-load.d/lighttpd-mod-openssl.conf", image_stage)
-
-    def test_acars_start_limit_is_in_unit_section(self):
-        unit = (ROOT / "shared_files/aryaos/systemd/acarsdec.service").read_text()
-        unit_section, service_section = unit.split("\n[Service]\n", 1)
-
-        self.assertIn("StartLimitIntervalSec=300", unit_section)
-        self.assertIn("StartLimitBurst=5", unit_section)
-        self.assertNotIn("StartLimit", service_section)
 
     def test_ais_receiver_is_private_and_fails_cleanly_when_unassigned(self):
         serial_unit = (ROOT / "shared_files/aiscot/ais-catcher.service").read_text()
@@ -648,7 +627,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             ("aprscot", "8.3.1"),
             ("dronecot", "2.3.10"),
             ("lincot", "1.3.9"),
-            ("sapientcot", "0.1.3"),
         ):
             self.assertIn(f"require_pkg_version {package} {version}", image_check)
             self.assertIn(
@@ -978,7 +956,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "adsbcot",
             "aiscot",
             "gpscot",
-            "acarscot",
             "dronecot-dronescout",
             "sikw00fcot",
             "lincot",

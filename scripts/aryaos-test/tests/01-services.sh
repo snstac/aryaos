@@ -39,7 +39,7 @@ EXPECTED_CAPS="${ARYAOS_EXPECT_CAPABILITIES:-}"
 EXPECTED_CAPS="${EXPECTED_CAPS//,/ }"
 for cap in ${EXPECTED_CAPS}; do
 	case "${cap}" in
-		adsb | ais | acars | dji | wifi-rid | ble-rid | rid | sik | sapient) ;;
+		adsb | ais | dji | wifi-rid | ble-rid | rid | sik) ;;
 		*)
 			fail "unknown required capability ${cap}"
 			continue
@@ -138,8 +138,8 @@ else
 	done
 fi
 
-for svc in cotbridge gpscot lincot gutcheck adsbcot aiscot acarscot aprscot gdlcot \
-	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot sapientcot; do
+for svc in cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot \
+	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot; do
 	if ! unit_loaded "${svc}"; then
 		fail "TAK gateway unit ${svc} missing (portal expects it)"
 		continue
@@ -169,41 +169,6 @@ if [[ "$(systemctl is-enabled dronecot.service 2>/dev/null || true)" == "masked"
 	ok "ambiguous generic dronecot.service masked (DJI is dronecot-dji.service)"
 else
 	fail "generic dronecot.service is not masked"
-fi
-
-# ACARSCOT >= 0.1.1/PyTAK >= 7.5.2 owns reconnects inside one long-running
-# process. A TAK server outage or transient local network-policy replacement
-# must not become a systemd crash loop, exhaust the RAM-backed temporary
-# filesystems, or discard the enrollment certificate.
-if capability_enabled acars; then
-	for svc in acarsdec acarscot; do
-		if unit_active "${svc}"; then
-			ok "${svc} active for acars capability"
-		else
-			fail "${svc} not active for acars capability"
-		fi
-	done
-	acarscot_restarts="$(systemctl show acarscot.service -p NRestarts --value 2>/dev/null || true)"
-	if [[ "${acarscot_restarts}" == "0" ]]; then
-		ok "acarscot has not entered a systemd restart loop"
-	else
-		fail "acarscot has ${acarscot_restarts:-unknown} systemd restarts"
-	fi
-	if systemctl show acarscot.service -p StateDirectory --value 2>/dev/null | grep -qw acarscot; then
-		ok "acarscot enrollment state is persistent"
-	else
-		fail "acarscot StateDirectory is not configured"
-	fi
-	if systemctl show acarscot.service -p Environment --value 2>/dev/null | grep -q 'HOME=/var/lib/acarscot'; then
-		ok "acarscot HOME uses persistent state"
-	else
-		fail "acarscot HOME is not /var/lib/acarscot"
-	fi
-	if [[ -z "$(sudo -n find /tmp /var/tmp -maxdepth 1 -type f -user acarscot -name 'tmp*.pem' -print -quit 2>/dev/null)" ]]; then
-		ok "acarscot has not leaked temporary certificate PEMs"
-	else
-		fail "acarscot leaked temporary certificate PEMs"
-	fi
 fi
 
 if unit_loaded aryaos-bt-pan; then

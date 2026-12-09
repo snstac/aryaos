@@ -119,22 +119,10 @@ case "$1" in
 
       configured_role="$(sed -n 's/^ARYAOS_ROLE=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
       configured_caps="$(sed -n 's/^ARYAOS_CAPABILITIES=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
-      # Freeze the LITERAL capability set each legacy role meant at the
-      # moment this one-time migration was written (commit 3bdb6f7,
-      # "Include DroneScout in AryaAir"): "air" meant "adsb rid", "cuas"
-      # meant "dji rid sik sapient", "multi" meant "adsb ais dji rid sik
-      # sapient". Never call `aryaos-role set <role>` here: that re-derives
-      # via role_caps(), which can keep evolving after this migration was
-      # written (PR #302 redefined `air` to also enable `dji`), and would
-      # let a routine, non-deliberate package upgrade silently pick up
-      # whatever a preset means TODAY -- contradicting the invariant that
-      # only an operator's deliberate `aryaos-role set <role>` / Cockpit
-      # "Apply role" picks up a newer preset definition. See CHANGELOG.md
-      # and docs/config/device-roles.md.
+      # Keep the original one-time Air migration literal. Do not derive it
+      # from the current preset or add capabilities to other stored sets.
       case "$configured_role|$configured_caps" in
         "air|adsb") aryaos_caps_migration="adsb rid" ;;
-        "cuas|dji sik sapient") aryaos_caps_migration="dji rid sik sapient" ;;
-        "multi|adsb ais dji sik sapient") aryaos_caps_migration="adsb ais dji rid sik sapient" ;;
       esac
       # Older discovery releases configured a protocol-verified ADSBee as a
       # Pico Beast serial input but had no persistent source marker. Preserve
@@ -275,7 +263,7 @@ case "$1" in
       # These are role-dependent, so refresh only instances that were already
       # running; package installation must not enable a new radio role.
       systemctl try-restart lincot.service adsbcot.service aiscot.service \
-        aprscot.service acarsdec.service dronecot-dji.service \
+        aprscot.service dronecot-dji.service \
         dronecot-dronescout.service dronecot-wifi.service \
         dronecot-ble.service 2>/dev/null || true
       # aryaos-serial-assign already resumed gpsd with the detected device.

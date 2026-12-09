@@ -128,8 +128,8 @@ else
 	ok "local decoder/system services excluded from network restart list"
 fi
 
-for gateway in cotbridge gpscot lincot gutcheck adsbcot aiscot acarscot aprscot gdlcot \
-	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot sapientcot; do
+for gateway in cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot \
+	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot; do
 	if service_in_inventory "${gateway}"; then
 		ok "${gateway} included in network gateway inventory"
 	else
@@ -146,12 +146,6 @@ if grep -qx 'etc/default/gutcheck' /usr/local/sbin/aryaos-config-backup 2>/dev/n
 	ok "Gutcheck settings included in full config backups"
 else
 	fail "Gutcheck settings missing from full config backups"
-fi
-
-if grep -qx 'etc/default/acarsdec' /usr/local/sbin/aryaos-config-backup 2>/dev/null; then
-	ok "ACARS decoder settings included in config backups"
-else
-	fail "ACARS decoder settings missing from config backups"
 fi
 
 if [[ -f /etc/default/lincot ]]; then

@@ -73,22 +73,19 @@ class RolePresetTestCase(unittest.TestCase):
     # -- manned / unmanned / air -----------------------------------------
 
     def test_manned_is_adsb_only(self):
-        """Crewed aircraft: 1090/978. Not acars -- that needs a VHF antenna
-        discovery never assumes is present, so it stays a deliberate add-on
-        (`aryaos-role caps adsb acars`)."""
+        """Crewed aircraft: 1090/978."""
         self.assertEqual(_role_caps("manned"), "adsb")
 
     def test_unmanned_is_passive_drone_detection_only(self):
         """dji and rid both have an ExecCondition hardware guard (AntSDR /
         DroneScout) that skips the unit cleanly when absent -- the same
         property multi and cuas already rely on. wifi-rid/ble-rid need an
-        external adapter with no such guard and are excluded; sik/sapient are
+        external adapter with no such guard and are excluded; SiK telemetry is
         telemetry/C-UAS fusion, not detection, and stay cuas-only."""
         self.assertEqual(_role_caps("unmanned"), "dji rid")
         self.assertNotIn("wifi-rid", _role_caps("unmanned").split())
         self.assertNotIn("ble-rid", _role_caps("unmanned").split())
         self.assertNotIn("sik", _role_caps("unmanned").split())
-        self.assertNotIn("sapient", _role_caps("unmanned").split())
 
     def test_air_is_the_union_of_manned_and_unmanned(self):
         manned = set(_role_caps("manned").split())
