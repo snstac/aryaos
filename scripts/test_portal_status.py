@@ -46,7 +46,7 @@ class CapabilitiesResponseTestCase(unittest.TestCase):
     def test_only_capability_tokens_are_added_to_status(self):
         data = self.cgi_response(
             'ARYAOS_ROLE="maritime"\nARYAOS_CAPABILITIES=ais\n'
-            '#ARYAOS_CAPABILITIES=acars\nUNRELATED_PASSWORD=not-a-real-pass\n'
+            '#ARYAOS_CAPABILITIES=ais\nUNRELATED_PASSWORD=not-a-real-pass\n'
             'ARYAOS_CAPABILITIES="adsb  rid"\n'
         )
         self.assertEqual(data["capabilities"], ["adsb", "rid"])

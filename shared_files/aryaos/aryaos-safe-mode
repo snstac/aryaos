@@ -44,15 +44,7 @@ THRESHOLD=3
 
 # Sensor/SDR services whose USB peripherals draw the current that browns the box
 # out. Keep in sync with aryaos-role's all_managed_units.
-#
-# acarsdec/acarscot and the dronecot-{wifi,ble,dronescout} instances were
-# missing here (and from the safe-mode.conf drop-in loop in
-# stages/stage-aryaos/00-install/00-run.sh) even though the comment above
-# claimed the lists were in sync. The consequence on an ACARS box: safe mode
-# latched and cut USB VBUS, but systemd went on restarting acarsdec against a
-# radio that was no longer on the bus -- the exact restart storm safe mode
-# exists to stop.
-MANAGED_UNITS="readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot aprscot acarsdec acarscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot sapientcot"
+MANAGED_UNITS="readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot aprscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot"
 
 require_root() {
 	if [[ "$(id -u)" != "0" ]]; then
@@ -99,14 +91,11 @@ usb_on()  { _uhub_set on  || _usb_authorize 1; }
 #
 # CAPABILITIES ARE THE MODEL; ARYAOS_ROLE is a legacy alias that aryaos-role
 # only writes when the capability set happens to match a legacy preset. Any
-# capability set without such a preset -- "acars" is one, so is "ble-rid" --
+# capability set without such a preset, such as "ble-rid",
 # persists as ARYAOS_ROLE="".
 #
-# The old code read ARYAOS_ROLE and defaulted to "multi" when it was empty, so
-# clearing safe mode on an ACARS box ran `aryaos-role set multi` and silently
-# re-tasked it to "adsb ais dji rid sik sapient": ACARS off, and readsb started
-# on a LimeSDR it cannot drive. Read the capability set first and restore that
-# verbatim; fall back to the legacy role only for configs predating it.
+# Read and restore the capability set verbatim. Use the legacy role only
+# for configs that lack a capability set.
 #
 # Emits "caps <set>" or "role <name>"; a bare empty capability set is a valid
 # answer (a relay node runs no sensors) and must NOT become "multi".

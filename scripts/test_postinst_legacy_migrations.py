@@ -84,16 +84,11 @@ class LegacyMigrationCapsTestCase(unittest.TestCase):
         written), never whatever role_caps("air") returns today."""
         self.assertEqual(_migration_caps("air", "adsb"), "adsb rid")
 
-    def test_cuas_migration_applies_the_frozen_literal(self):
-        self.assertEqual(
-            _migration_caps("cuas", "dji sik sapient"), "dji rid sik sapient"
-        )
+    def test_cuas_custom_set_is_not_migrated(self):
+        self.assertEqual(_migration_caps("cuas", "dji sik"), "")
 
-    def test_multi_migration_applies_the_frozen_literal(self):
-        self.assertEqual(
-            _migration_caps("multi", "adsb ais dji sik sapient"),
-            "adsb ais dji rid sik sapient",
-        )
+    def test_multi_custom_set_is_not_migrated(self):
+        self.assertEqual(_migration_caps("multi", "adsb ais dji sik"), "")
 
     def test_frozen_air_literal_is_not_todays_role_caps_air(self):
         """Regression guard for the exact B1 bug: PR #302 changed

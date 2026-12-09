@@ -112,7 +112,7 @@ wait_for_ssh() {
 
 config_digest() {
 	local host="$1"
-	remote "${host}" "sudo -n sh -c 'for p in /etc/aryaos /etc/cotbridge.ini /etc/cotbridge /etc/default/*cot* /etc/default/acarsdec; do [ ! -e \"\$p\" ] || find \"\$p\" -type f -print0; done | sort -z | xargs -0 sha256sum'" \
+	remote "${host}" "sudo -n sh -c 'for p in /etc/aryaos /etc/cotbridge.ini /etc/cotbridge /etc/default/*cot*; do [ ! -e \"\$p\" ] || find \"\$p\" -type f -print0; done | sort -z | xargs -0 sha256sum'" \
 		| sha256sum | awk '{print $1}'
 }
 

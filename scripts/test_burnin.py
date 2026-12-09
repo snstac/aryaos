@@ -100,9 +100,6 @@ class BurninSummaryTestCase(unittest.TestCase):
             "sikw00fscan",
             "sikw00fsentinel",
             "aprscot",
-            "sapientcot",
-            "acarscot",
-            "acarsdec",
         ):
             with self.subTest(service=service):
                 self.assertIn(f'"{service}"', service_block)

@@ -34,9 +34,8 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ais-ca
 #   cockpit-aiscot     — AIS-catcher / aiscot admin page
 #   cockpit-spyserver  — SpyServer SDR-share admin page (`aryaos-sdr share N spyserver`)
 #   cockpit-aprscot    — APRS-to-TAK gateway admin page (`aryaos-sdr task N aprs`)
-#   cockpit-sapientcot — SAPIENT (BSI Flex 335) C-UAS/ISR gateway admin page
 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    cockpit-aiscot cockpit-spyserver cockpit-aprscot cockpit-sapientcot
+    cockpit-aiscot cockpit-spyserver cockpit-aprscot
 
 # Ensure apt-listchanges stays off before export-image finalise (see stage-base note).
 if dpkg -s apt-listchanges >/dev/null 2>&1; then
@@ -65,16 +64,3 @@ grep -qxF "EnvironmentFile=/etc/aryaos/aryaos-config.txt" /lib/systemd/system/ap
 sed --follow-symlinks -i -E -e "/\[Service\]/a EnvironmentFile=\/etc\/aryaos\/aryaos-config.txt" /lib/systemd/system/aprscot.service
 # Task-driven only: do not start aprscot at boot (would hit APRS-IS with no KISS peer).
 systemctl disable aprscot >/dev/null 2>&1 || true
-
-# SAPIENT C-UAS gateway (sapientcot): SAPIENT (BSI Flex 335) DetectionReports -> CoT.
-# sapientcot deb Depends only on pytak (apt); its sapient-msg protobuf binding is
-# NOT in Debian, so pip-install it (pure-python; pulls a matching protobuf).
-# sapientcot from the snstac apt repo (was a version-pinned GitHub release deb).
-DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends sapientcot
-pip3 install --break-system-packages --no-input sapient-msg || \
-	python3 -m pip install --break-system-packages --no-input sapient-msg
-install -v -m 0644 /usr/share/aryaos/sapientcot.default /etc/default/sapientcot
-grep -qxF "EnvironmentFile=/etc/aryaos/aryaos-config.txt" /lib/systemd/system/sapientcot.service || \
-sed --follow-symlinks -i -E -e "/\[Service\]/a EnvironmentFile=\/etc\/aryaos\/aryaos-config.txt" /lib/systemd/system/sapientcot.service
-# Off at boot; the cuas/multi role (or the operator) starts it once a SAPIENT node is set.
-systemctl disable sapientcot >/dev/null 2>&1 || true
