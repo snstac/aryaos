@@ -31,7 +31,7 @@ The image ships one operator-facing lane:
 
 | Lane | Default state | Flow |
 |------|--------------|------|
-| `site-output` | **enabled** | `udp+ro://127.0.0.1:28087` > the site-wide output URL. Mesh SA by default |
+| `site-output` | **enabled** | `udp+ro://127.0.0.1:28087` > the site-wide output URL. Default: [ATAK Mesh SA (1-way)](../reference/glossary.md#mesh-sa) |
 
 Change the primary destination from **Cockpit > AryaOS Site > TAK destination**.
 Use this lane editor only when an advanced deployment needs extra destinations,
@@ -70,7 +70,7 @@ A new lane pre-fills the ingress with the AryaOS hub address `udp+ro://127.0.0.1
 
 !!! note "Ingress vs egress"
     - **Ingress** is the *local* side: where the lane reads CoT from. On AryaOS that is normally the hub, `udp+ro://127.0.0.1:28087`, where feeders publish.
-    - **Egress** is the *remote* side: where the lane writes CoT to. Mesh SA (`udp+wo://239.2.3.1:6969`) or a TAK Server (`tls://host:8089`). Import a one-time `tak://` enrollment URL from the AryaOS Site page. It resolves that URL to a persistent TLS destination and certificate set.
+    - **Egress** is the *remote* side: where the lane writes CoT to. Examples: **ATAK Mesh SA (1-way)** (`udp+wo://239.2.3.1:6969`) and TAK Server (`tls://host:8089`). Import a one-time `tak://` enrollment URL from the AryaOS Site page. It resolves that URL to a persistent TLS destination and certificate set.
 
     Both are required. Empty keys are removed so the lane falls back to the `[cotbridge]` global defaults.
 

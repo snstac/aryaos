@@ -113,7 +113,10 @@
           });
         })
         .then(function (payload) {
-          setDpResult("ok", "Imported " + (payload.cot_url || "TAK Server connection") + ".");
+          var target = payload.cot_url_label
+            ? payload.cot_url_label + " (" + payload.cot_url + ")"
+            : payload.cot_url || "TAK Server connection";
+          setDpResult("ok", "Imported " + target + ".");
           loadStatus();
         })
         .catch(function (e) {
@@ -167,6 +170,14 @@
     var n = Number(v);
     if (!isFinite(n)) return null;
     return n.toFixed(dec);
+  }
+
+  function fillCotTarget(target) {
+    var row = document.getElementById("aos-cot-target");
+    if (!row) return;
+    row.hidden = !target;
+    document.getElementById("aos-cot-target-label").textContent = target ? target.label : "";
+    document.getElementById("aos-cot-target-url").textContent = target ? target.url : "";
   }
 
   function fillHost(d) {
@@ -656,6 +667,7 @@
         var gateways = window.aryaosPortalGateways(d, capabilityChips);
         fillHero(d, gateways);
         fillHost(d);
+        fillCotTarget(d.cot_target);
         fillGps(d.gps || null);
         fillRadios(d.radios != null ? d.radios : { ok: true, devices: [], error: null });
         fillTakGateways(gateways);
@@ -663,6 +675,7 @@
         fillSystem(d.system != null ? d.system : null);
       })
       .catch(function (e) {
+        fillCotTarget(null);
         var detail = e && e.message ? " Detail: " + e.message : "";
         showErr("Status request failed for " + api + ". Examine the network connection and try again." + detail);
         setOnline(false);

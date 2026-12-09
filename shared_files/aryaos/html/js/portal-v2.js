@@ -181,6 +181,14 @@
   }
 
   /* ── Fill hostname ────────────────────────────────────────────────────── */
+  function fillCotTarget(target) {
+    var row = document.getElementById("aos-cot-target");
+    if (!row) return;
+    row.hidden = !target;
+    document.getElementById("aos-cot-target-label").textContent = target ? target.label : "";
+    document.getElementById("aos-cot-target-url").textContent = target ? target.url : "";
+  }
+
   function fillHost(d) {
     var el = document.getElementById("aos-v2-appbar-host");
     if (el) el.textContent = (d && d.hostname) ? d.hostname : "";
@@ -236,6 +244,7 @@
         showErr("");
         setOnline(true);
         fillHost(d);
+        fillCotTarget(d.cot_target);
         var gateways = window.aryaosPortalGateways(d, capabilityTiles);
         fillAircraft(gateways);
         fillUas(gateways);
@@ -245,6 +254,7 @@
         fillSystem(d.system || null);
       })
       .catch(function (e) {
+        fillCotTarget(null);
         var detail = e && e.message ? " Detail: " + e.message : "";
         showErr(
           "Status request failed for " + api +

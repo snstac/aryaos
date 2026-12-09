@@ -103,11 +103,11 @@ flowchart LR
     C[LINCOT + GPSCOT<br/>own position]
     A & M & D & C -->|udp+wo://127.0.0.1:28087| H[COTBridge hub]
     H --> O[site-output]
-    O -->|default: Mesh SA<br/>udp+wo://239.2.3.1:6969| E[ATAK / WinTAK / iTAK]
+    O -->|"ATAK Mesh SA (1-way)<br/>udp+wo://239.2.3.1:6969"| E[ATAK / WinTAK / iTAK]
     O -.->|or: TLS| S[TAK Server]
 ```
 
-Local feeders publish CoT to the COTBridge hub on `udp+wo://127.0.0.1:28087`. COTBridge owns egress. Its site-wide output multicasts to the **Mesh SA** group `udp+wo://239.2.3.1:6969` by default (which your EUD picks up automatically) and can instead point at a [TAK Server](./connect-tak-server.md). Advanced COTBridge lanes remain available for specialized routing.
+Local feeders publish CoT to the COTBridge hub on `udp+wo://127.0.0.1:28087`. COTBridge owns egress. The default site output is [ATAK Mesh SA (1-way)](../reference/glossary.md#mesh-sa) (`udp+wo://239.2.3.1:6969`). You can change the output to a [TAK Server](./connect-tak-server.md). Advanced COTBridge lanes remain available for specialized routing.
 
 ## Next steps
 

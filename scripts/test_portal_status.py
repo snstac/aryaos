@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import socket
+import sys
 import tempfile
 import unittest
 from contextlib import ExitStack
@@ -18,15 +19,28 @@ SCRIPT = Path(__file__).parents[1] / "shared_files/aryaos/cgi-bin/aryaos-portal-
 LOADER = importlib.machinery.SourceFileLoader("aryaos_portal_status", str(SCRIPT))
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 PORTAL = importlib.util.module_from_spec(SPEC)
-LOADER.exec_module(PORTAL)
+with mock.patch.object(sys, "path", [str(Path(__file__).parents[1] / "shared_files/aryaos"), *sys.path]):
+    LOADER.exec_module(PORTAL)
 
 
 class CapabilitiesResponseTestCase(unittest.TestCase):
-    def cgi_response(self, config):
+    def test_target_only_exposes_public_multicast(self):
+        mesh = "udp+wo://239.2.3.1:6969"
+        self.assertEqual(self.cgi_response(None, mesh).get("cot_target"), {
+            "url": mesh, "label": "ATAK Mesh SA (1-way)",
+        })
+        self.assertNotIn("cot_target", self.cgi_response(None, "tls://not-a-real-pass@tak.example:8089"))
+        self.assertNotIn("cot_target", self.cgi_response(None, mesh, enabled=False))
+
+    def cgi_response(self, config, target=None, enabled=True):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             config_path = Path(directory) / "aryaos-config.txt"
             if config is not None:
                 config_path.write_text(config, encoding="utf-8")
+            bridge = Path(directory) / "cotbridge.ini"
+            if target:
+                bridge.write_text(f"[lane:site-output]\nenabled={enabled}\negress_cot_url={target}\n")
+            stack.enter_context(mock.patch.object(PORTAL, "COTBRIDGE_INI", bridge, create=True))
             stack.enter_context(mock.patch.object(PORTAL, "SITE_CONFIG", config_path, create=True))
             stack.enter_context(mock.patch.dict(PORTAL.os.environ, {"REQUEST_METHOD": "GET"}))
             for name, value in {

@@ -12,7 +12,7 @@ and specific checks. Most checks use the web console and do not require a shell.
 Aircraft, vessels, or drones are not appearing on the TAK map.
 
 !!! warning "Most common cause: the TAK client is not on Mesh SA"
-    AryaOS sends tracks to the **Mesh SA** multicast group `239.2.3.1:6969` by default. Your ATAK/WinTAK/iTAK device must be joined to the AryaOS hotspot **and** have Mesh SA enabled to receive them.
+    The default site output is [ATAK Mesh SA (1-way)](reference/glossary.md#mesh-sa) (`udp+wo://239.2.3.1:6969`). Your ATAK/WinTAK/iTAK device must be joined to the AryaOS hotspot **and** have Mesh SA enabled to receive them.
 
 Check, in order:
 

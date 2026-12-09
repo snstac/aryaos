@@ -117,6 +117,9 @@ if command -v firewall-cmd >/dev/null 2>&1; then
 fi
 run "${NET}" ss -tulnp
 
+# The summary uses the same display labels without copying private URLs.
+run "${ROOT}/tak-target.txt" /usr/local/sbin/aryaos-site-output --support-summary
+
 # --- configs (redacted) ---
 copy_redacted "${SITE_CONFIG}" "${ROOT}/configs/aryaos-config.txt"
 copy_redacted /etc/cotbridge.ini "${ROOT}/configs/cotbridge.ini"

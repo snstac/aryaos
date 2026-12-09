@@ -27,7 +27,7 @@ Every port, multicast group, and network address AryaOS uses. What each is for. 
 
 | Group | Port | Proto | Purpose |
 |---|---|---|---|
-| `239.2.3.1` | 6969 | UDP | **TAK Mesh SA** - COTBridge egress/ingress and GutCheck rich neighbor discovery. `udp+wo://239.2.3.1:6969`. |
+| `239.2.3.1` | 6969 | UDP | **Mesh SA** multicast group. The default site output is [ATAK Mesh SA (1-way)](glossary.md#mesh-sa). |
 | `239.255.255.250` | 1900 | UDP | GutCheck SSDP identity discovery. link-local TTL and identity-only metadata. |
 
 Multicast source fanout is controlled by `PYTAK_MULTICAST_LOCAL_ADDRS` in the
@@ -51,7 +51,7 @@ AryaOS forwards CoT outward through COTBridge:
 
 | Destination | URL | When |
 |---|---|---|
-| Mesh SA multicast | `udp+wo://239.2.3.1:6969` | Default - phones on the hotspot see tracks with no server |
+| [ATAK Mesh SA (1-way)](glossary.md#mesh-sa) | `udp+wo://239.2.3.1:6969` | Default - phones on the hotspot see tracks with no server |
 | TAK Server | `tls://host:port` (or `tcp://`) | When a TAK connection is imported |
 
 Importing a connection data package or `tak://` enrollment link changes the

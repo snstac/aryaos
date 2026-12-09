@@ -661,9 +661,45 @@ def patch_js():
             raise RuntimeError(f"{JS}: neighbor watch marker not found")
         text = text.replace(marker, marker + "\n    refreshNeighbors();", 1)
         changed = True
+    upgraded = upgrade_target_js(text)
+    if upgraded != text:
+        text = upgraded
+        changed = True
     if changed:
         JS.write_text(text, encoding="utf-8")
     return changed
+
+
+def upgrade_target_js(text):
+    """Update both the packaged renderer and older overlay copies."""
+    start = text.index("function renderTakEnrollmentStatus(")
+    end = text.index("function refreshTakEnrollmentStatus(", start)
+    status = text[start:end]
+    old_row = '["TAK target", status.cot_url || "not set"],'
+    if old_row in status:
+        status = status.replace(
+            old_row,
+            '["TAK target", status.cot_url_label || status.cot_url || "not set",'
+            ' status.cot_url_label && status.cot_url],',
+        ).replace(
+            'rows.forEach(([name, value], idx) => {',
+            'rows.forEach(([name, value, secondary], idx) => {',
+        ).replace(
+            '        tdValue.textContent = value;\n        tr.appendChild(tdName);',
+            '        tdValue.textContent = value;\n'
+            '        if (secondary) {\n'
+            '            const raw = document.createElement("small");\n'
+            '            raw.textContent = " (" + secondary + ")";\n'
+            '            tdValue.appendChild(raw);\n'
+            '        }\n'
+            '        tr.appendChild(tdName);',
+        )
+    return (text[:start] + status + text[end:]).replace(
+        'const target = payload.cot_url || "TAK Server";',
+        'const target = payload.cot_url_label\n'
+        '                ? payload.cot_url_label + " (" + payload.cot_url + ")"\n'
+        '                : payload.cot_url || "TAK Server";',
+    )
 
 
 def upgrade_time_js(text):
