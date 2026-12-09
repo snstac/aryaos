@@ -638,7 +638,7 @@
     el.classList.toggle("aos-online--off", !ok);
     el.innerHTML = '<span class="aos-online-dot" aria-hidden="true"></span> ' + (ok ? "ONLINE" : "OFFLINE");
   }
-  function fillHero(d) {
+  function fillHero(d, tg) {
     var host = document.getElementById("aos-appbar-host");
     if (host) host.textContent = d && d.hostname ? d.hostname : "";
     var g = d && d.gps;
@@ -651,7 +651,6 @@
     else if (thr) setStat("aos-hero-power", "ok", "OK");
     else if (d && d.system) setStat("aos-hero-power", "warn", "UNKNOWN");
     else setStat("aos-hero-power", "pending", "…");
-    var tg = d && d.tak_gateways;
     if (tg && tg.items && tg.items.length) {
       var sensors = tg.items.filter(function (it) {
         return it && it.id !== "cotbridge" && it.id !== "lincot" &&
@@ -695,6 +694,13 @@
 
   var api = "/cgi-bin/aryaos-portal-status";
   var neighborsApi = "/cgi-bin/aryaos-neighbors";
+  var capabilityChips = {
+    adsbcot: "aos-tak-chip-adsbcot",
+    dronecot: "aos-tak-chip-dronecot",
+    aiscot: "aos-tak-chip-aiscot",
+    acarscot: "aos-tak-chip-acarscot",
+    sikw00fcot: "aos-tak-chip-sikw00fcot",
+  };
   function loadStatus() {
     fetch(api, { credentials: "same-origin", cache: "no-store" })
       .then(function (r) {
@@ -704,11 +710,12 @@
       .then(function (d) {
         errEl && errEl.classList.add("uk-hidden");
         setOnline(true);
-        fillHero(d);
+        var gateways = window.aryaosPortalGateways(d, capabilityChips);
+        fillHero(d, gateways);
         fillHost(d);
         fillGps(d.gps || null);
         fillRadios(d.radios != null ? d.radios : { ok: true, devices: [], error: null });
-        fillTakGateways(d.tak_gateways != null ? d.tak_gateways : null);
+        fillTakGateways(gateways);
         fillSdrChip(d.radios != null ? d.radios : { ok: true, devices: [], error: null });
         fillSystem(d.system != null ? d.system : null);
       })

@@ -27,9 +27,11 @@ flowchart LR
 | `www-data` + gpsd / video | `gpsd` + `video` groups (gpspipe, vcgencmd) | pi-gen stage-aryaos + sync script |
 | Cockpit `/admin/` branding | `/usr/share/cockpit/branding/{debian,default}/` | `shared_files/aryaos/cockpit/branding.css` + canonical `docs/brand/logo/mark-aryaos-rev.svg` via the overlay package |
 
-**Client:** [`portal-landing.js`](https://github.com/snstac/aryaos/blob/main/shared_files/aryaos/html/js/portal-landing.js) polls **`GET /cgi-bin/aryaos-portal-status`** every **8s** (`cache: no-store`).
+**Client:** Both views poll **`GET /cgi-bin/aryaos-portal-status`** every **8s** (`cache: no-store`).
 
 The HTTPS root serves `index-v2.html` by default. The detailed dashboard remains available at `index.html`.
+Both views show gateway indicators for the configured capabilities. An in-role gateway still shows its state when it is down or unavailable.
+If capabilities are missing, empty, or unknown, both views show all gateway indicators.
 
 The Cockpit login and shell at **`/admin/`** use the canonical reverse AryaOS Signal Block from the
 brand guide. The overlay installs the stylesheet and SVG into Cockpit's `debian` and `default`
@@ -38,7 +40,7 @@ before login.
 
 ## Landing page features (current)
 
-- **Hero - TAK gateways:** Shows gateway state from `tak_gateways` in JSON. The UAS tile combines DJI, Wi-Fi, BLE, DroneScout, and SAPIENT units. The SENSORS count includes active sensor gateways only.
+- **Sensors & Gateways:** AIRCRAFT requires ADS-B (`adsb`). UAS requires Remote ID (`rid`) or DJI (`dji`). MARITIME requires AIS (`ais`). The detailed view also shows ACARS (`acars`) and SiK (`sik`) when configured. SENSORS excludes gateways that are disabled, absent, unavailable, or outside the configured capabilities.
 - **Hero - system health:** Shows CPU temperature, load, and power state from `system` in JSON. The sandbox exposes only `/dev/vcio_gencmd` for Pi telemetry. Unavailable telemetry appears as **UNKNOWN**.
 - **Connection & status:** Shows hostname, FQDN, primary IP, IPv4 addresses, and uptime in grouped rows.
 - **GNSS:** Shows the gpsd position, altitude, accuracy, grid, satellites, motion, and fix-quality status.
@@ -51,11 +53,12 @@ before login.
 |-----|---------|
 | `hostname`, `fqdn`, `primary_ip`, `ipv4_text`, `uptime` | Host |
 | `gps` | GNSS (`alt_m`, `alt_hae_m`, `ce_m`, `le_m`, `epx_m`, ...) |
-| `tak_gateways` | `{ ok, items[] }` per displayed gateway capability. Aggregate items include member `units[]` with live systemd state. |
-
-Node-RED is **not** on the configuration critical path. Use Cockpit and Comitup for writes (see [node-red.md](node-red.md)).
+| `capabilities` | List of recognized tokens from `ARYAOS_CAPABILITIES`. An empty list means the portal cannot scope the display. |
+| `tak_gateways` | `{ ok, items[] }` for all gateways, including those outside the configured capabilities. Aggregate items include member `units[]` with live systemd state. |
 | `system` | `{ ok, cpu_temp_c, load{1,5,15}, mem{total_mb,available_mb,used_pct}, throttle{raw,state,current[],history[]} }` |
 | `radios` | `{ ok, devices[] }` RF inventory. Known SDRs include structured `frequency_range_mhz` coverage. |
+
+Node-RED is **not** on the configuration critical path. Use Cockpit and Comitup for writes (see [node-red.md](node-red.md)).
 
 ## AryaOS Neighbor Discovery
 
@@ -84,7 +87,7 @@ Full tree mirror (optional): `./scripts/sync-to-dev-pi.sh` then portal script ab
 
 ## Image / pi-gen
 
-Installed in **stage-aryaos** [`00-run.sh`](https://github.com/snstac/aryaos/blob/main/stages/stage-aryaos/00-install/00-run.sh) (HTML + CGI). Ansible mirror: [`stages/stage-aryaos/tasks/cockpit-proxy.yml`](https://github.com/snstac/aryaos/blob/main/stages/stage-aryaos/tasks/cockpit-proxy.yml).
+Installed in **stage-aryaos** [`00-run.sh`](https://github.com/snstac/aryaos/blob/main/stages/stage-aryaos/00-install/00-run.sh) (HTML + CGI). Ansible uses [`portal.yml`](https://github.com/snstac/aryaos/blob/main/stages/stage-aryaos/tasks/portal.yml) for static files and [`cockpit-proxy.yml`](https://github.com/snstac/aryaos/blob/main/stages/stage-aryaos/tasks/cockpit-proxy.yml) for the status CGI.
 
 After portal/CGI edits on **`main`**, CI builds a new image. Local lab can use **sync-portal-review** without waiting for CI.
 

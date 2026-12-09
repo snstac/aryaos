@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """Unit tests for the landing portal status CGI."""
 
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
+import json
 import socket
 import tempfile
 import unittest
+from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
 
@@ -15,6 +19,45 @@ LOADER = importlib.machinery.SourceFileLoader("aryaos_portal_status", str(SCRIPT
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 PORTAL = importlib.util.module_from_spec(SPEC)
 LOADER.exec_module(PORTAL)
+
+
+class CapabilitiesResponseTestCase(unittest.TestCase):
+    def cgi_response(self, config):
+        with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+            config_path = Path(directory) / "aryaos-config.txt"
+            if config is not None:
+                config_path.write_text(config, encoding="utf-8")
+            stack.enter_context(mock.patch.object(PORTAL, "SITE_CONFIG", config_path, create=True))
+            stack.enter_context(mock.patch.dict(PORTAL.os.environ, {"REQUEST_METHOD": "GET"}))
+            for name, value in {
+                "gather_gps": {}, "gather_radios": {}, "gather_system": {},
+                "gather_tac_gateways": {"ok": True, "items": [{"id": "aiscot", "state": "disabled"}]},
+                "_probe_uptime": "1 hour", "primary_ip": "", "_probe_ipv4_block": "",
+            }.items():
+                stack.enter_context(mock.patch.object(PORTAL, name, return_value=value))
+            stack.enter_context(mock.patch.object(PORTAL.socket, "getfqdn", return_value="example-node.local"))
+            output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            PORTAL.main()
+            headers, body = output.getvalue().split("\r\n\r\n", 1)
+            self.assertIn("Content-Type: application/json", headers)
+            self.assertNotIn("not-a-real-pass", body)
+            return json.loads(body)
+
+    def test_only_capability_tokens_are_added_to_status(self):
+        data = self.cgi_response(
+            'ARYAOS_ROLE="maritime"\nARYAOS_CAPABILITIES=ais\n'
+            '#ARYAOS_CAPABILITIES=acars\nUNRELATED_PASSWORD=not-a-real-pass\n'
+            'ARYAOS_CAPABILITIES="adsb  rid"\n'
+        )
+        self.assertEqual(data["capabilities"], ["adsb", "rid"])
+        self.assertNotIn("role", data)
+        self.assertEqual(data["tak_gateways"]["items"], [{"id": "aiscot", "state": "disabled"}])
+
+    def test_empty_missing_or_unknown_capabilities_return_empty_list(self):
+        for config in (None, '#ARYAOS_CAPABILITIES=adsb\n', 'ARYAOS_CAPABILITIES=""\n',
+                       'ARYAOS_CAPABILITIES="adsb not-a-real-pass"\n'):
+            with self.subTest(config=config):
+                self.assertEqual(self.cgi_response(config)["capabilities"], [])
 
 
 class FakeSocket:

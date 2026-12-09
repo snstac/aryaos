@@ -226,6 +226,11 @@
 
   /* ── Main poll loop ──────────────────────────────────────────────────── */
   var api = "/cgi-bin/aryaos-portal-status";
+  var capabilityTiles = {
+    adsbcot: "aos-v2-tile-aircraft",
+    dronecot: "aos-v2-tile-uas",
+    aiscot: "aos-v2-tile-maritime",
+  };
 
   function loadStatus() {
     fetch(api, { credentials: "same-origin", cache: "no-store" })
@@ -237,10 +242,11 @@
         showErr("");
         setOnline(true);
         fillHost(d);
-        fillAircraft(d.tak_gateways || null);
-        fillUas(d.tak_gateways || null);
-        fillMaritime(d.tak_gateways || null);
-        fillSensors(d.tak_gateways || null);
+        var gateways = window.aryaosPortalGateways(d, capabilityTiles);
+        fillAircraft(gateways);
+        fillUas(gateways);
+        fillMaritime(gateways);
+        fillSensors(gateways);
         fillGnss(d.gps || null);
         fillSystem(d.system || null);
       })

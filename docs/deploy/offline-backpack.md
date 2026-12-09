@@ -29,7 +29,7 @@ Everything happens on the box: sensors decode locally, COTBridge multicasts the 
 
 <a id="onboarding-wi-fi"></a>
 
-![The AryaOS portal on a phone joined to the onboarding hotspot](../media/screenshots/portal-landing-mobile.png){ width="300" }
+![The AryaOS detailed portal on a phone, with ADS-B and UAS indicators for the Air configuration](../media/screenshots/portal-landing-mobile.png){ width="300" }
 
 AryaOS runs a **comitup** onboarding hotspot on `wlan0`:
 

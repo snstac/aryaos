@@ -24,6 +24,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 IP = "/usr/sbin/ip"
 UPTIME = "/usr/bin/uptime"
+SITE_CONFIG = "/etc/aryaos/aryaos-config.txt"
+KNOWN_CAPABILITIES = {"adsb", "ais", "acars", "dji", "wifi-rid", "ble-rid", "rid", "sik", "sapient"}
 GPSD_HOST = "127.0.0.1"
 GPSD_PORT = 2947
 SYSTEMCTL = "/usr/bin/systemctl"
@@ -1070,6 +1072,24 @@ def gather_gps():
     return out
 
 
+def read_capabilities():
+    """Read the last literal assignment as aryaos-role does; never source the file."""
+    key = "ARYAOS_CAPABILITIES="
+    value = ""
+    try:
+        with open(SITE_CONFIG, encoding="utf-8", errors="replace") as config:
+            for line in config:
+                if line.startswith(key):
+                    value = line[len(key):].rstrip("\n")
+    except OSError:
+        return []
+    if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
+        value = value[1:-1]
+    caps = value.split()
+    # Publish only recognized public tokens, not arbitrary config text.
+    return caps if all(cap in KNOWN_CAPABILITIES for cap in caps) else []
+
+
 def main():
     method = os.environ.get("REQUEST_METHOD", "GET").upper()
     if method != "GET":
@@ -1136,6 +1156,7 @@ def main():
         "uptime": uptime,
         "gps": gps_out,
         "radios": radios_out,
+        "capabilities": read_capabilities(),
         "tak_gateways": tac_out,
         "system": system_out,
     }
