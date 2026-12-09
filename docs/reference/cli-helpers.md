@@ -11,7 +11,7 @@ AryaOS installs a small set of `aryaos-*` helper commands in `/usr/local/sbin`. 
 |---|---|---|---|
 | [`aryaos-update {check\|apply\|status}`](#aryaos-update) | Check for and apply package updates | check/apply: yes | Software updates |
 | [`aryaos-support-bundle`](#aryaos-support-bundle) | Collect redacted diagnostics into a tarball | yes | Support bundle |
-| [`aryaos-set-nodered-password`](#aryaos-set-nodered-password) | Rotate the Node-RED admin password (stdin) | yes | Node-RED admin password |
+| [`aryaos-set-nodered-password`](#aryaos-set-nodered-password) | Rotate the Node-RED admin password (stdin) | yes | Cockpit > Node-RED |
 | [`aryaos-sdr {list\|set-serial}`](#aryaos-sdr) | List RTL-SDR dongles / rewrite EEPROM serials | set-serial: yes | Radios |
 | [`aryaos-role {list\|set}`](#aryaos-role) | Switch the device's sensor role | set: yes | Device role |
 | [`aryaos-import-tak-dp`](#aryaos-import-tak-dp) | Import a TAK connection data package / enrollment | yes | TAK connection |
@@ -59,10 +59,10 @@ Rotates the Node-RED editor admin password. Reads the new password from **stdin*
 echo 'a-strong-password' | sudo aryaos-set-nodered-password
 ```
 
-- Minimum length **8** characters. The password is bcrypt-hashed with Node-RED's own bundled `bcryptjs`, written into `settings.js`, and Node-RED is restarted.
+- Minimum length **8** characters. The password is bcrypt-hashed with Node-RED's own bundled `bcryptjs`, written into `settings.js`. The helper requests a restart only if Node-RED is running.
 
 !!! danger "Rotate this before fielding a unit"
-    AryaOS ships Node-RED with a publicly known default admin password. The Node-RED editor can run arbitrary code as the `node-red` user. See [Node-RED dashboard](../node-red.md) and [Security posture](../security.md).
+    The editor can run code on this device. Set a unique password before you turn Node-RED on. See [Node-RED](../node-red.md) and [Security posture](../security.md).
 
 ## aryaos-sdr {#aryaos-sdr}
 

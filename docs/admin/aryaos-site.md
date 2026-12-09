@@ -2,8 +2,6 @@
 
 The **AryaOS Site** page is the single most important admin surface on the device. It edits the site configuration in `/etc/aryaos/aryaos-config.txt`. Every PyTAK gateway inherits this file. The page also controls onboarding, radios, updates, VPN, and support tools. Open it from Cockpit's menu, or directly at `https://aryaos-xxxx.local/admin/` > **AryaOS Site**.
 
-![The AryaOS Site page in Cockpit - TAK destination, device role, radios, TLS, sensor services, updates, backup, and decommission cards](../media/screenshots/aryaos-site-cockpit.png)
-
 !!! info "How saving works"
     The page edits known keys **in place** and preserves everything else in the file. This includes comments. Most cards apply immediately. But the **TAK destination** and TLS fields at the top only take effect when you press **Save & restart sensors** (or **Save only**) at the bottom of the page. See [Save & restart](#save-restart). Cards with their own buttons act on their own.
 
@@ -222,19 +220,6 @@ The bundle contains system, package and service state, recent journals, network/
     Passwords, tokens, and enrollment credentials are redacted, and **TLS keys are never included**, so a bundle is safe to share with support. See [Support bundles](../operations/support-bundles.md).
 
 **Backend:** the `aryaos-support-bundle` helper.
-
----
-
-## Node-RED admin password
-
-**What it does.** Sets the Node-RED editor's admin password.
-
-Enter and confirm a password of **at least 8 characters** and press **Set Node-RED password**. Node-RED restarts after the change.
-
-!!! danger "Rotate this before fielding a unit"
-    Node-RED ships with a **publicly known default admin password** (`aryaos415`), and its editor can **run code on this device**. Set a unique password before deploying. See [Security posture](../security.md) and [Node-RED dashboard](../node-red.md).
-
-**Backend:** the `aryaos-set-nodered-password` helper (reads the new password on stdin).
 
 ---
 

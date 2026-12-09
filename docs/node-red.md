@@ -13,10 +13,22 @@ no longer opens the Node-RED port, so the editor (which can run code on the
 device) is not exposed as walk-up attack surface. For remote access, reach
 `/nr/` over the [VPN](networking/vpn-tailscale.md).
 
-!!! warning "Set a strong Node-RED admin password before fielding a unit"
-    The editor can run code on the device. Set a unique password from **AryaOS
-    Site > Node-RED admin password** (see [AryaOS Site](admin/aryaos-site.md)) or
-    with `sudo aryaos-set-nodered-password`.
+## Manage the service
+
+1. Open **Cockpit > Node-RED**.
+2. If Node-RED is off, expand its status line.
+3. Enter and confirm a unique admin password.
+4. Select **Set password and turn on** to start Node-RED and enable it at boot.
+
+To change the password without turning the service on, select **Set Node-RED password**.
+If the service is running, the password change requests a restart.
+To stop the service and disable it at boot, select **Turn off**.
+The page shows the editor and dashboard links only when the service is running.
+The dashboard needs a deployed dashboard flow.
+
+!!! warning "Set a unique editor password"
+    The editor can run code on the device. Leave the service off if you do not use it.
+    See [Security posture](security.md#node-red-admin-password) for first-boot behavior.
 
 ## Optional legacy flows
 

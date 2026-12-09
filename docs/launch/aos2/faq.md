@@ -144,7 +144,7 @@ as an unprivileged account, starts with empty flows, listens on loopback, and is
 served through the HTTPS proxy at `/nr/`. Legacy example flows can be imported
 manually.
 
-Rotate the Node-RED admin password before fielding a unit.
+Set a unique editor password in **Cockpit > Node-RED** before you turn it on.
 
 ## How do nearby AryaOS boxes find each other?
 
