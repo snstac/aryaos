@@ -282,20 +282,30 @@ persist_and_settle() {
 }
 
 set_caps() {
-	local caps
-	caps="$(echo "$1" | tr ',' ' ' | xargs || true)"
+	local caps cap supported="" mode="${2:-strict}"
+	if [[ "${mode}" == reapply ]]; then
+		caps="${1//,/ }"
+	else
+		caps="$(echo "$1" | tr ',' ' ' | xargs || true)"
+	fi
+	# Map the retired ds101 key to rid before validation.
+	caps="$(normalize_caps "${caps}")"
 	# "none"/"off" is the explicit way to run a bare CoT node — clearer than
 	# passing a quoted empty string, and it is what the image ships as.
 	case "${caps}" in
 		none | off) caps="" ;;
 	esac
-	# Map retired keys (ds101 -> rid) before validation, so deployed boxes and
-	# existing muscle memory keep working.
-	caps="$(normalize_caps "${caps}")"
-	local cap
 	for cap in ${caps}; do
-		cap_units "${cap}" >/dev/null 2>&1 || { echo "aryaos-role: unknown capability '${cap}' (caps: ${CAPS})" >&2; exit 2; }
+		if cap_units "${cap}" >/dev/null 2>&1; then
+			supported="${supported}${supported:+ }${cap}"
+		elif [[ "${mode}" == reapply ]]; then
+			printf 'aryaos-role: warning: dropping unsupported stored capability %q\n' "${cap}" >&2
+		else
+			echo "aryaos-role: unknown capability '${cap}' (caps: ${CAPS})" >&2
+			exit 2
+		fi
 	done
+	caps="${supported}"
 	local wanted
 	wanted="$(units_for_caps "${caps}" | xargs || true)"
 	prepare_serial_ais "${wanted}"
@@ -485,6 +495,13 @@ case "${cmd}" in
 		[[ $# -ge 2 ]] || usage
 		shift
 		set_caps "$*"
+		;;
+	reapply-caps)
+		# Package configuration only. Treat stored tokens as data, not globs.
+		require_root
+		[[ $# -eq 2 ]] || usage
+		set -f
+		set_caps "$2" reapply
 		;;
 	apply-detected)
 		require_root

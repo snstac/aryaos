@@ -208,7 +208,8 @@ case "$1" in
         if [ -n "$aryaos_caps_migration" ]; then
           /usr/local/sbin/aryaos-role caps "$aryaos_caps_migration" >/dev/null 2>&1 || true
         else
-          /usr/local/sbin/aryaos-role caps "${configured_caps:-none}" >/dev/null 2>&1 || true
+          /usr/local/sbin/aryaos-role reapply-caps "${configured_caps:-none}" >/dev/null ||
+            printf '%s\n' 'aryaos-overlay: warning: failed to reapply stored capabilities.' >&2
           if [ -n "$configured_sdr_tasks" ]; then
             printf '%s\n' "$configured_sdr_tasks" > /etc/aryaos/sdr-tasks
             chmod 0644 /etc/aryaos/sdr-tasks

@@ -32,7 +32,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         )
         self.assertNotIn('aryaos-role set "$aryaos_role_migration"', postinst)
         self.assertNotIn("aryaos_role_migration", postinst)
-        self.assertIn('aryaos-role caps "${configured_caps:-none}"', postinst)
+        self.assertIn('aryaos-role reapply-caps "${configured_caps:-none}"', postinst)
         self.assertIn('configured_sdr_tasks="$(cat /etc/aryaos/sdr-tasks)"', postinst)
         self.assertIn("systemctl enable --now aryaos-sdr-tasks.service", postinst)
 
