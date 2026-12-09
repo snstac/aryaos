@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Behavioural tests for postinst's one-time legacy-role migration.
+"""Behavioural tests for postinst's legacy-role migration and reapply.
 
 Review finding B1 (PR #302, "manned/unmanned presets; air = union"): this
 migration used to call `aryaos-role set <role>`, which re-derives a role's
@@ -16,7 +16,9 @@ reintroduces re-derivation (or silently changes the frozen literal) fails
 here even if the text patterns still look superficially right.
 """
 
+import os
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -74,6 +76,112 @@ def _live_role_caps(role):
     )
     assert result.returncode == 0, result.stderr
     return result.stdout.strip()
+
+
+class ConfigureCapabilitiesTestCase(unittest.TestCase):
+    def setUp(self):
+        temp = self.enterContext(tempfile.TemporaryDirectory())
+        self.root = root = Path(temp)
+        self.config = root / "etc/aryaos/aryaos-config.txt"
+        self.config.parent.mkdir(parents=True)
+        self.tasks = self.config.with_name("sdr-tasks")
+        self.nm_marker = root / "etc/NetworkManager/conf.d/99-aryaos-wifi-rid-unmanaged.conf"
+        self.log = root / "systemctl.log"
+        fake_bin = root / "usr/local/sbin"
+        fake_bin.mkdir(parents=True)
+        self.role = fake_bin / "aryaos-role"
+        # Run the real role logic, with all system paths under the fixture.
+        role_src = ROLE.read_text(encoding="utf-8")
+        self.role.write_text(role_src.replace("/etc/", f"{root}/etc/").replace(
+            "/usr/local/sbin/", f"{fake_bin}/"
+        ), encoding="utf-8")
+        (fake_bin / "id").write_text("#!/bin/sh\nprintf '0\\n'\n", encoding="utf-8")
+        (fake_bin / "systemctl").write_text(
+            '#!/bin/sh\nprintf "%s\\n" "$*" >> "$SYSTEMCTL_LOG"\n'
+            'if [ "$1" = list-unit-files ]; then printf "%s disabled\\n" "$3"; fi\n',
+            encoding="utf-8",
+        )
+        for helper in fake_bin.iterdir():
+            helper.chmod(0o755)
+        self.env = dict(os.environ, PATH=f"{fake_bin}:{os.defpath}",
+                        ARYAOS_SITE_CONFIG=str(self.config), SYSTEMCTL_LOG=str(self.log))
+
+        # Run the real stored-config read, migration decision and reapply arm.
+        # Skip unrelated package work (users, initramfs, other services).
+        postinst = POSTINST.read_text(encoding="utf-8")
+        start = postinst.index("      if [ -x /usr/local/sbin/aryaos-role ]; then")
+        end = postinst.index("      systemctl start NetworkManager-wait-online.service", start)
+        reapply = postinst[start:end].replace("/etc/", f"{root}/etc/").replace(
+            "/usr/local/sbin/", f"{fake_bin}/"
+        )
+        self.script = (
+            f"aryaos_config={shlex.quote(str(self.config))}\n"
+            'aryaos_caps_migration=""\nconfigured_sdr_tasks=""\n'
+            f'if [ -s {shlex.quote(str(self.tasks))} ]; then '
+            f'configured_sdr_tasks="$(cat {shlex.quote(str(self.tasks))})"; fi\n'
+            f"{_extract_migration_snippet()}\n{reapply}"
+        )
+
+    def run_configure(self):
+        result = subprocess.run(["sh", "-ec", self.script], env=self.env, cwd=self.root,
+                                text=True, capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stderr, self.log.read_text(encoding="utf-8") if self.log.exists() else ""
+
+    def test_configure_reapplies_supported_units_and_warns_for_removed_capability(self):
+        self.config.write_text('ARYAOS_ROLE="cuas"\nARYAOS_CAPABILITIES="dji sik sapient"\n'
+                               'SENSOR_BEACON=0\n', encoding="utf-8")
+        self.tasks.write_text("fixture-task\n", encoding="utf-8")
+        self.nm_marker.parent.mkdir(parents=True)
+        self.nm_marker.touch()
+
+        stderr, units = self.run_configure()
+
+        self.assertIn('ARYAOS_CAPABILITIES="dji sik"', self.config.read_text())
+        self.assertIn('SENSOR_BEACON=0', self.config.read_text())
+        self.assertIn("sapient", stderr)
+        self.assertIn("enable --now dronecot-dji\n", units)
+        self.assertIn("enable --now sikw00fcot\n", units)
+        self.assertIn("disable --now dronecot-dronescout\n", units)
+        self.assertFalse(self.nm_marker.exists())
+        self.assertEqual(self.tasks.read_text(), "fixture-task\n")
+        self.assertIn("enable --now aryaos-sdr-tasks.service\n", units)
+        self.assertNotIn("sapient", self.run_configure()[0])
+
+    def test_configure_with_only_unsupported_caps_applies_empty_set(self):
+        self.config.write_text('ARYAOS_CAPABILITIES="acars"\n', encoding="utf-8")
+        stderr, units = self.run_configure()
+        self.assertIn('ARYAOS_CAPABILITIES=""', self.config.read_text())
+        self.assertIn("acars", stderr)
+        self.assertIn("disable --now dronecot-dji\n", units)
+        self.assertNotIn("enable --now", units)
+
+    def test_manual_caps_still_rejects_unknown_tokens(self):
+        original = 'ARYAOS_CAPABILITIES="dji"\n'
+        self.config.write_text(original, encoding="utf-8")
+        result = subprocess.run([str(self.role), "caps", "dji", "acars"], env=self.env,
+                                text=True, capture_output=True, timeout=10)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertEqual(self.config.read_text(), original)
+        self.assertFalse(self.log.exists())
+
+    def test_configure_keeps_legacy_alias_and_does_not_expand_globs(self):
+        (self.root / "adsb").touch()
+        self.config.write_text('ARYAOS_CAPABILITIES="ds101,*"\n', encoding="utf-8")
+        stderr, units = self.run_configure()
+        self.assertIn('ARYAOS_CAPABILITIES="rid"', self.config.read_text())
+        self.assertIn("*", stderr)
+        self.assertIn("enable --now dronecot-dronescout\n", units)
+        self.assertIn("disable --now readsb\n", units)
+
+    def test_configure_preserves_frozen_air_migration(self):
+        self.config.write_text('ARYAOS_ROLE="air"\nARYAOS_CAPABILITIES="adsb"\n',
+                               encoding="utf-8")
+        stderr, units = self.run_configure()
+        self.assertEqual(stderr, "")
+        self.assertIn('ARYAOS_CAPABILITIES="adsb rid"', self.config.read_text())
+        self.assertIn("enable --now dronecot-dronescout\n", units)
+        self.assertIn("disable --now dronecot-dji\n", units)
 
 
 class LegacyMigrationCapsTestCase(unittest.TestCase):
