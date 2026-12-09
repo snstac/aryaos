@@ -317,6 +317,14 @@ def _parse_throttled():
     }, None
 
 
+def _input_voltage_v():
+    out, code, _ = run([VCGENCMD, "pmic_read_adc", "EXT5V_V"], timeout=1)
+    if code != 0:
+        return None
+    match = re.search(r"^[ \t]*EXT5V_V[ \t]+volt\(\d+\)\s*=\s*(\d{1,2}(?:\.\d+)?)\s*V[ \t]*$", out, re.M)
+    return (float(match.group(1)) or None) if match else None
+
+
 def gather_system():
     out = {
         "ok": True,
@@ -325,6 +333,7 @@ def gather_system():
         "load": None,
         "mem": None,
         "throttle": None,
+        "input_voltage_v": _input_voltage_v(),
     }
     errors = []
 
@@ -1134,6 +1143,7 @@ def main():
                 "load": None,
                 "mem": None,
                 "throttle": None,
+                "input_voltage_v": None,
             }
         try:
             uptime = f_uptime.result()

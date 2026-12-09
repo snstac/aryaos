@@ -174,16 +174,10 @@
 
   /* ── Fill SYSTEM tile ────────────────────────────────────────────────── */
   function fillSystem(s) {
-    if (!s) { setTile("aos-v2-tile-system", "pending", "…"); return; }
-    var thr = s.throttle;
-    if (!thr) { setTile("aos-v2-tile-system", "warn", "UNKNOWN"); return; }
-    var state = thr.state === "bad" ? "bad" : thr.state === "warn" ? "warn" : "ok";
-    var label = thr.state === "bad" ? "UNDER-VOLT" : thr.state === "warn" ? "CAUTION" : "OK";
-    if (s.cpu_temp_c != null) {
-      var t = Number(s.cpu_temp_c);
-      if (isFinite(t)) label += " · " + t.toFixed(1) + "°C";
-    }
-    setTile("aos-v2-tile-system", state, label);
+    var power = window.aryaosPortalPower(s);
+    var label = power.short;
+    if (s && Number.isFinite(s.cpu_temp_c)) label += " · " + s.cpu_temp_c.toFixed(1) + "°C";
+    setTile("aos-v2-tile-system", power.state, label);
   }
 
   /* ── Fill hostname ────────────────────────────────────────────────────── */

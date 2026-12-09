@@ -1108,6 +1108,9 @@
 .aos-stat--warn { --sc: var(--aos-warn); }
 .aos-stat--bad { --sc: var(--aos-bad); }
 .aos-stat--pending { --sc: var(--aos-muted); }
+a.aos-stat .aos-stat-k { text-decoration: underline; }
+a.aos-stat:hover, a.aos-stat:focus-visible { text-decoration: none; }
+a.aos-stat:focus-visible { outline: 2px solid var(--aos-accent); outline-offset: 2px; }
 
 /* --- Banners --- */
 .aos-banner {
@@ -1244,6 +1247,7 @@
 .aos-drawer-hint { font-weight: 500; font-size: 0.82rem; color: var(--aos-muted); margin-left: auto; }
 .aos-drawer-body { padding: 0 1rem 1rem; }
 .aos-drawer-note { color: var(--aos-muted); font-size: 0.9rem; }
+.aos-power-title { margin: 0; padding: 0.8rem 1rem 0; color: var(--aos-text); font-size: 1.05rem; font-weight: 800; }
 
 /* --- Footer / legal --- */
 .aos-foot {

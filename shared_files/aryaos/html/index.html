@@ -25,7 +25,7 @@
     <meta name="theme-color" content="#0b0f0e" media="(prefers-color-scheme: dark)">
     <meta name="theme-color" content="#eef1ef" media="(prefers-color-scheme: light)">
     <link rel="stylesheet" href="css/uikit.min.css"/>
-    <link href="css/styles.css" rel="stylesheet">
+    <link href="css/styles.css?v=power-detail" rel="stylesheet">
     <script>
       /* Set the theme before first paint to avoid a flash. */
       (function () {
@@ -65,18 +65,18 @@
 
       <!-- Big colorblind-safe status pills -->
       <section class="aos-statusrow" aria-label="System status">
-        <div class="aos-stat aos-stat--pending" id="aos-hero-gps">
+        <a class="aos-stat aos-stat--pending" id="aos-hero-gps" href="#aos-gps-section">
           <span class="aos-stat-ico" aria-hidden="true">&#128752;</span>
           <span class="aos-stat-body"><span class="aos-stat-k">GPS</span><span class="aos-stat-v" id="aos-hero-gps-v">…</span></span>
-        </div>
-        <div class="aos-stat aos-stat--pending" id="aos-hero-power">
+        </a>
+        <a class="aos-stat aos-stat--pending" id="aos-hero-power" href="#aos-power-detail">
           <span class="aos-stat-ico" aria-hidden="true">&#9889;</span>
           <span class="aos-stat-body"><span class="aos-stat-k">POWER</span><span class="aos-stat-v" id="aos-hero-power-v">…</span></span>
-        </div>
-        <div class="aos-stat aos-stat--pending" id="aos-hero-sensors">
+        </a>
+        <a class="aos-stat aos-stat--pending" id="aos-hero-sensors" href="#aos-sensor-detail">
           <span class="aos-stat-ico" aria-hidden="true">&#128225;</span>
           <span class="aos-stat-body"><span class="aos-stat-k">SENSORS</span><span class="aos-stat-v" id="aos-hero-sensors-v">…</span></span>
-        </div>
+        </a>
       </section>
 
       <div id="aos-status-error" class="aos-banner aos-banner--bad uk-hidden" role="alert"></div>
@@ -106,7 +106,7 @@
       </nav>
 
       <!-- Sensor hardware and CoT gateway chips -->
-      <section class="aos-takrow" aria-label="Sensor hardware and CoT gateway services">
+      <section class="aos-takrow" id="aos-sensor-detail" tabindex="-1" aria-label="Sensor hardware and CoT gateway services">
         <div id="aos-tak-error" class="aos-banner aos-banner--bad uk-hidden" role="alert"></div>
         <div class="aos-tak-chips" role="list">
           <div class="aos-tak-chip aos-tak--pending uk-hidden" role="listitem" id="aos-tak-chip-adsbcot" title="adsbcot">
@@ -134,6 +134,21 @@
             <span class="aos-tak-chip-label">SiK</span>
           </div>
           <span class="aos-tak-hint">Sensor hardware and CoT gateways. Open <a href="/admin/">Admin</a> to configure TAK connectivity or inspect a gateway.</span>
+        </div>
+      </section>
+
+      <section class="aos-drawer" id="aos-power-detail" tabindex="-1" aria-labelledby="aos-power-title">
+        <h2 class="aos-power-title" id="aos-power-title">Power details</h2>
+        <div class="aos-drawer-body">
+          <dl>
+            <dt>Active now</dt><dd id="aos-power-current">Unavailable</dd>
+            <dt>Recorded since power-on</dt><dd id="aos-power-history">Unavailable</dd>
+            <dt>Input voltage now</dt><dd id="aos-power-voltage">Unavailable</dd>
+            <dt>CPU temperature</dt><dd id="aos-sys-temp">Unavailable</dd>
+          </dl>
+          <p>Under-voltage means the input voltage fell too low. The supply or cable can fail to hold 5 V under load. The voltage shown now cannot rule out an earlier dip.</p>
+          <p>For under-voltage on a USB-C powered unit, shut it down. Use the supplied 27 W USB-C power supply and cable. Turn the unit back on. Check this page again.</p>
+          <p>History clears only when you power-cycle the unit.</p>
         </div>
       </section>
 
@@ -178,7 +193,7 @@
 
       <details class="aos-drawer">
         <summary class="aos-drawer-sum">GNSS <span class="aos-drawer-hint">position · fix · satellites</span></summary>
-        <div class="aos-drawer-body">
+        <div class="aos-drawer-body" id="aos-gps-section" tabindex="-1" role="region" aria-label="GNSS details">
           <div id="aos-gps-error" class="aos-banner aos-banner--warn uk-hidden" role="alert"></div>
           <dl class="uk-description-list uk-text-small aos-status-dl">
             <div class="aos-status-group aos-status-group--gps">
@@ -297,6 +312,7 @@
     </main>
 
     <script src="js/portal-capabilities.js?v=1" defer></script>
-    <script src="js/portal-landing.js?v=2.1.17-role" defer></script>
+    <script src="js/portal-power.js?v=1" defer></script>
+    <script src="js/portal-landing.js?v=2.1.18-power" defer></script>
   </body>
 </html>
