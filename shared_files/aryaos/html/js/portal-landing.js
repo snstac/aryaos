@@ -379,7 +379,12 @@
         setTakChipState(chip, "unavailable", id + " (no data)");
         return;
       }
-      setTakChipState(chip, it.state, it.title || id);
+      if (chip && id === "adsbcot") {
+        var caption = chip.querySelector(".aos-tak-chip-label");
+        if (caption) caption.textContent = it.label_short || "ADS-B";
+      }
+      var title = [it.label, it.title].filter(Boolean).join(" · ");
+      setTakChipState(chip, it.state, title || id);
     });
   }
 

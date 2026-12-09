@@ -22,7 +22,7 @@
 #                        it supports; --apply enables them.
 #   set ROLE             Back-compat: apply a legacy role as a capability preset.
 #
-# Capability keys: adsb ais dji wifi-rid ble-rid rid sik
+# Capability keys are listed in CAPS below.
 # The ADS-B decoder unit follows ARYAOS_ADSB_DECODER (readsb | dump1090_fa).
 # Units missing from the image are skipped, not errors.
 #
@@ -38,13 +38,13 @@ SITE_CONFIG="${ARYAOS_SITE_CONFIG:-/etc/aryaos/aryaos-config.txt}"
 # derived from anything, so every box claimed the same one no matter what was
 # attached. Capabilities are what differ between boxes, and unlike the product
 # they are measured -- see aryaos-capability-scan.
-CAPS="adsb ais dji wifi-rid ble-rid rid sik"
-LEGACY_ROLES="multi air manned unmanned maritime cuas relay"
+CAPS="adsb uat ais dji wifi-rid ble-rid rid sik"
+PRESETS="multi maritime cuas relay air air-manned air-unmanned"
 
 usage() {
 	echo "usage: aryaos-role {list | discover [--apply] | caps CAP... | apply-detected CAP... | set ROLE}" >&2
 	echo "  caps:     ${CAPS}  (or 'none' for a bare CoT node)" >&2
-	echo "  roles:    ${LEGACY_ROLES}  (legacy presets)" >&2
+	echo "  roles:    ${PRESETS}  (aliases: manned unmanned)" >&2
 	exit 2
 }
 
@@ -94,6 +94,7 @@ cap_units() {
 				echo "$(adsb_decoder_unit) dump978-fa adsbcot gdlcot"
 			fi
 			;;
+		uat)      echo "dump978-fa" ;;
 		ais)      echo "ais-catcher aiscot" ;;
 		dji)      echo "dronecot-dji" ;;
 		wifi-rid) echo "dronecot-wifi" ;;
@@ -108,6 +109,7 @@ cap_units() {
 cap_label() {
 	case "$1" in
 		adsb)     echo "ADS-B / UAT" ;;
+	uat)      echo "UAT 978 MHz" ;;
 		ais)      echo "AIS" ;;
 		dji)      echo "DJI DroneID" ;;
 		wifi-rid) echo "Wi-Fi Remote ID" ;;
@@ -155,12 +157,47 @@ role_caps() {
 			done
 			echo "${out% }"
 			;;
-		manned)    echo "${manned}" ;;
-		unmanned)  echo "${unmanned}" ;;
+		air-manned | manned)     echo "${manned}" ;;
+		air-unmanned | unmanned) echo "${unmanned}" ;;
 		maritime)  echo "ais" ;;
 		cuas)      echo "dji rid sik" ;;
 		relay)     echo "" ;;
 		*)         return 1 ;;
+	esac
+}
+
+# Canonicalize for matching without changing the configured token string.
+cap_set_key() {
+	local cap
+	for cap in ${CAPS}; do
+		if [[ " $1 " == *" ${cap} "* ]]; then printf '%s ' "${cap}"; fi
+	done
+}
+
+preset_for_caps() {
+	local r key
+	key="$(cap_set_key "$1")"
+	for r in ${PRESETS}; do
+		if [[ "$(cap_set_key "$(role_caps "${r}")")" == "${key}" ]]; then
+			echo "${r}"
+			return
+		fi
+	done
+}
+
+# Classify public sources without letting exact preset matches override Air.
+operating_class() {
+	local cap manned=0 unmanned=0
+	for cap in $1; do
+		case "${cap}" in
+			adsb | uat) manned=1 ;;
+			rid | wifi-rid | ble-rid | dji) unmanned=1 ;;
+		esac
+	done
+	case "${manned}${unmanned}" in
+		11) echo air ;;
+		10) echo air-manned ;;
+		01) echo air-unmanned ;;
 	esac
 }
 
@@ -267,17 +304,18 @@ prepare_serial_ais() {
 	/usr/local/sbin/aryaos-serial-assign || true
 }
 
-# Persist caps + a nearest-legacy-role alias and clear SDR re-tasks.
+# Persist caps and an exact legacy preset alias; never persist the class.
 persist_and_settle() {
-	local caps="$1"
+	local caps="$1" preset
 	systemctl stop aryaos-ais-sdr.service 'ais-catcher-rtl@*.service' \
 		'aryaos-direwolf@*.service' >/dev/null 2>&1 || true
 	config_set ARYAOS_CAPABILITIES "${caps}"
-	local r
-	config_set ARYAOS_ROLE ""
-	for r in ${LEGACY_ROLES}; do
-		[[ "$(role_caps "${r}")" == "${caps}" ]] && { config_set ARYAOS_ROLE "${r}"; break; }
-	done
+	preset="$(preset_for_caps "${caps}")"
+	case "${preset}" in
+		air-manned) preset=manned ;;
+		air-unmanned) preset=unmanned ;;
+	esac
+	config_set ARYAOS_ROLE "${preset}"
 	rm -f /etc/aryaos/sdr-tasks 2>/dev/null || true
 }
 
@@ -442,7 +480,7 @@ discover() {
 set_role() {
 	local role="$1" caps
 	if ! caps="$(role_caps "${role}")"; then
-		echo "aryaos-role: unknown role '${role}' (roles: ${LEGACY_ROLES})" >&2
+		echo "aryaos-role: unknown role '${role}' (roles: ${PRESETS})" >&2
 		exit 2
 	fi
 	set_caps "${caps}"
@@ -451,7 +489,7 @@ set_role() {
 
 public_caps() {
 	local cap out=""
-	for cap in $(normalize_caps "$1"); do
+	for cap in $(normalize_caps "${1//,/ }"); do
 		[[ " ${CAPS} " == *" ${cap} "* ]] || continue
 		out="${out}${out:+ }${cap}"
 	done
@@ -459,8 +497,18 @@ public_caps() {
 }
 
 list_json() {
-	local caps
-	caps="$(public_caps "$(config_get ARYAOS_CAPABILITIES)")"
+	local caps="" current="" preset="" p
+	if grep -q '^ARYAOS_CAPABILITIES=' "${SITE_CONFIG}" 2>/dev/null; then
+		caps="$(public_caps "$(config_get ARYAOS_CAPABILITIES)")"
+		preset="$(preset_for_caps "${caps}")"
+	elif caps="$(role_caps "$(config_get ARYAOS_ROLE)")"; then
+		# Old configs may have only a preset name. Unknown names stay private.
+		preset="$(preset_for_caps "${caps}")"
+	fi
+	current="$(operating_class "${caps}")"
+	if [[ -z "${current}" ]]; then
+		case "${preset}" in maritime | relay) current="${preset}" ;; esac
+	fi
 	printf '{"capabilities": "%s", "caps": {' "${caps}"
 	local c first=1
 	for c in ${CAPS}; do
@@ -471,13 +519,14 @@ list_json() {
 		for u in $(cap_units "${c}"); do printf '%s"%s"' "${csep}" "${u}"; csep=", "; done
 		printf ']}'
 	done
-	# Legacy roles block so the existing Cockpit role card keeps working.
-	printf '}, "current": "%s", "roles": {' "$(config_get ARYAOS_ROLE)"
+	# Keep old keys for older Cockpit clients. New clients prefer the
+	# canonical keys and use preset caps rather than reverse-mapping units.
+	printf '}, "current": "%s", "current_preset": "%s", "roles": {' "${current}" "${preset}"
 	local rfirst=1
-	for p in ${LEGACY_ROLES}; do
+	for p in ${PRESETS} manned unmanned; do
 		[[ "${rfirst}" == "1" ]] || printf ', '
 		rfirst=0
-		printf '"%s": {"units": [' "${p}"
+		printf '"%s": {"capabilities": "%s", "units": [' "${p}" "$(role_caps "${p}")"
 		local u rsep=""
 		for u in $(units_for_caps "$(public_caps "$(role_caps "${p}")")"); do printf '%s"%s"' "${rsep}" "${u}"; rsep=", "; done
 		printf ']}'

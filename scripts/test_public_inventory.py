@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLE = ROOT / 'shared_files/aryaos/aryaos-role'
-PUBLIC = {'adsb', 'ais', 'dji', 'wifi-rid', 'ble-rid', 'rid', 'sik'}
+PUBLIC = {'adsb', 'uat', 'ais', 'dji', 'wifi-rid', 'ble-rid', 'rid', 'sik'}
 
 
 class PublicInventoryTests(unittest.TestCase):

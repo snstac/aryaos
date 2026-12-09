@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 IP = "/usr/sbin/ip"
 UPTIME = "/usr/bin/uptime"
 SITE_CONFIG = "/etc/aryaos/aryaos-config.txt"
-KNOWN_CAPABILITIES = {"adsb", "ais", "dji", "wifi-rid", "ble-rid", "rid", "sik"}
+KNOWN_CAPABILITIES = {"adsb", "uat", "ais", "dji", "wifi-rid", "ble-rid", "rid", "sik"}
 GPSD_HOST = "127.0.0.1"
 GPSD_PORT = 2947
 SYSTEMCTL = "/usr/bin/systemctl"
@@ -822,7 +822,7 @@ def _gateway_unit(unit_id):
     }
 
 
-def _gateway_item(unit_id, label, label_short, member_ids):
+def _gateway_item(unit_id, label, label_short, member_ids, *, require_all_active=False):
     """Aggregate every service that can implement one displayed capability.
 
     Remote ID has several independent DroneCOT instances.  Treating only the
@@ -831,7 +831,9 @@ def _gateway_item(unit_id, label, label_short, member_ids):
     """
     units = [_gateway_unit(member_id) for member_id in member_ids]
     states = {unit["state"] for unit in units}
-    if "degraded" in states or ("up" in states and "down" in states):
+    if "degraded" in states or ("up" in states and (
+        "down" in states or (require_all_active and states != {"up"})
+    )):
         state = "degraded"
     elif "up" in states:
         state = "up"
@@ -886,10 +888,19 @@ def gather_tac_gateways():
         out["error"] = "systemctl not available"
         return out
 
+    caps = read_capabilities()
+    aircraft_units = ("adsbcot",)
+    aircraft_label, aircraft_short = "ADS-B→TAK", "ADS-B"
+    if "uat" in caps:
+        aircraft_units = ("dump978-fa",)
+        aircraft_label, aircraft_short = "UAT 978 MHz receiver", "UAT"
+        if "adsb" in caps:
+            aircraft_units = ("adsbcot",) + aircraft_units
+            aircraft_label, aircraft_short = "ADS-B→TAK / UAT receiver", "ADS-B / UAT"
     specs = (
         ("cotbridge", "CoT bridge", "Bridge", ("cotbridge",)),
         ("lincot", "GNSS→TAK", "GNSS", ("lincot",)),
-        ("adsbcot", "ADS-B→TAK", "ADS-B", ("adsbcot",)),
+        ("adsbcot", aircraft_label, aircraft_short, aircraft_units),
         ("aiscot", "AIS→TAK", "AIS", ("aiscot",)),
         (
             "dronecot",
@@ -900,7 +911,11 @@ def gather_tac_gateways():
         ("sikw00fcot", "SiK→TAK", "SiK", ("sikw00fcot",)),
     )
     for unit_id, label, label_short, member_ids in specs:
-        out["items"].append(_gateway_item(unit_id, label, label_short, member_ids))
+        if unit_id == "adsbcot" and len(member_ids) > 1:
+            item = _gateway_item(unit_id, label, label_short, member_ids, require_all_active=True)
+        else:
+            item = _gateway_item(unit_id, label, label_short, member_ids)
+        out["items"].append(item)
     return out
 
 
@@ -1093,7 +1108,7 @@ def read_capabilities():
         return []
     if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
         value = value[1:-1]
-    caps = value.split()
+    caps = ["rid" if cap == "ds101" else cap for cap in value.replace(",", " ").split()]
     # Publish only recognized public tokens, not arbitrary config text.
     return caps if all(cap in KNOWN_CAPABILITIES for cap in caps) else []
 

@@ -32,10 +32,12 @@ function page(name, prefix, ids, data) {
     const attributes = new Map();
     const classes = new Set(tag.match(/class="([^"]+)"/)?.[1].split(/\s+/));
     const value = {textContent: ''};
-    elements.set(key, {classes, value, classList: {
+    const caption = {textContent: html.slice(html.indexOf(tag) + tag.length)
+      .match(/^\s*<span[^>]*><\/span>\s*<span class="aos-tak-chip-label">([^<]*)<\/span>/)?.[1] || ''};
+    elements.set(key, {classes, value, caption, attributes, classList: {
       add: (c) => classes.add(c), remove: (c) => classes.delete(c),
       toggle: (c, force) => force ? classes.add(c) : classes.delete(c),
-    }, querySelector: (sel) => sel === '.aos-tile-value' ? value : null,
+    }, querySelector: (sel) => sel === '.aos-tile-value' ? value : sel === '.aos-tak-chip-label' ? caption : null,
     setAttribute: (key, value) => attributes.set(key, value)});
   }
   const timers = [];
@@ -65,7 +67,10 @@ const detailed = (data) => page('index.html', 'aos-tak-chip-', chips, data);
 for (const [label, capabilities, wantTiles, wantChips] of [
   ['Air', ['adsb', 'rid'], ['aircraft', 'uas'], ['adsbcot', 'dronecot', 'sdr']],
   ['Manned', ['adsb'], ['aircraft'], ['adsbcot', 'sdr']],
+  ['UAT only', ['uat'], ['aircraft'], ['adsbcot', 'sdr']],
   ['Unmanned', ['dji', 'rid'], ['uas'], ['dronecot', 'sdr']],
+  ['Wi-Fi only', ['wifi-rid'], ['uas'], ['dronecot', 'sdr']],
+  ['Bluetooth only', ['ble-rid'], ['uas'], ['dronecot', 'sdr']],
   ['DJI only', ['dji'], ['uas'], ['dronecot', 'sdr']],
   ['Maritime', ['ais'], ['maritime'], ['aiscot', 'sdr']],
   ['Air and Maritime', ['adsb', 'dji', 'rid', 'ais'], ['aircraft', 'uas', 'maritime'], ['adsbcot', 'dronecot', 'aiscot', 'sdr']],
@@ -85,6 +90,22 @@ for (const [label, capabilities, wantTiles, wantChips] of [
     assert.ok(detail.element('sdr').classes.has('aos-tak--absent'), 'detailed view applied status');
   });
 }
+
+test('detailed aircraft caption follows the service across polls', async () => {
+  const fixture = (capabilities, state, label, label_short) => ({...status, capabilities,
+    tak_gateways: {ok: true, items: [{id: 'adsbcot', state, label, label_short}]}});
+  const detail = detailed(fixture(['uat'], 'up', 'UAT 978 MHz receiver', 'UAT'));
+  await settled();
+  const chip = detail.element('adsbcot');
+  assert.equal(chip.caption.textContent, 'UAT');
+  assert.ok(chip.classes.has('aos-tak--up'));
+  assert.match(chip.attributes.get('title'), /UAT 978 MHz receiver/);
+  await detail.poll(fixture(['adsb', 'uat'], 'degraded', 'ADS-B→TAK / UAT receiver', 'ADS-B / UAT'));
+  assert.equal(chip.caption.textContent, 'ADS-B / UAT');
+  assert.ok(chip.classes.has('aos-tak--degraded'));
+  await detail.poll({...status, capabilities: ['adsb']});
+  assert.equal(chip.caption.textContent, 'ADS-B');
+});
 
 test('role-controlled labels are not shown before the first status response', () => {
   assert.deepEqual(dashboard(status).visible(), ['sensors', 'gnss', 'system']);

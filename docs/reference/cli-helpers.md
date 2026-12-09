@@ -91,17 +91,25 @@ sudo aryaos-role set air    # enable this role's units, disable the rest, persis
 | Role | Sensor pipelines |
 |---|---|
 | `multi` | All: ADS-B + UAT, AIS, drones |
-| `air` | Manned + unmanned (`adsb`, `dji`, `rid`) |
-| `manned` | ADS-B / UAT (`readsb` or `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot`) |
-| `unmanned` | Passive drone detection (`dronecot-dji`, `dronecot-dronescout`) |
+| `air` | Preset: `adsb dji rid` |
+| `air-manned` | Preset: `adsb` |
+| `air-unmanned` | Preset: `dji rid` |
 | `maritime` | AIS (`ais-catcher`, `aiscot`) |
-| `cuas` | Drones (`dronecot-dji`, other `dronecot-*`, `sikw00fcot`) |
-| `relay` | CoT routing only - no sensors |
+| `cuas` | Legacy drone sensor preset |
+| `relay` | CoT routing only (no sensors) |
 
-`air` is computed, not stored: it is the union of `manned` and `unmanned`, so it tracks any future change to either one. The ADS-B decoder unit follows `ARYAOS_ADSB_DECODER` (`readsb` or `dump1090_fa`). Units missing from the image are skipped, not errors. See [Device roles](../config/device-roles.md).
+`manned` and `unmanned` are still accepted as preset inputs.
+`aryaos-role list` derives the Air label from the configured source classes, not an exact preset match.
+Use `sudo aryaos-role caps uat` for 978 MHz without a 1090 MHz decoder.
+Boot and package upgrades reapply the stored capability set.
+See [Device roles](../config/device-roles.md).
 
 !!! note "The Cockpit select lives in a companion package"
-    This file's `aryaos-role list` JSON is what the Cockpit "Device role" card reads to build and preselect its drop-down. The card markup itself ships in `cockpit-aryaos`, a separate repository and package from this one. Adding matching `<select>` options and labels for `manned`/`unmanned`/`air` needs a companion change there.
+    The `current` field reports the operating class. It retains `maritime` and `relay` for those non-Air selections.
+    The `current_preset` field reports an exact match of the public capability set, independent of order.
+    An empty `current_preset` means no preset matches. Show **Custom** in that case, even if `current` is `air`.
+    Each `roles` entry supplies explicit `capabilities`. Do not infer these tokens from units that presets can share.
+    If an older config has no capability entry, `list` uses a recognized legacy preset as a fallback.
 
 ## aryaos-import-tak-dp {#aryaos-import-tak-dp}
 

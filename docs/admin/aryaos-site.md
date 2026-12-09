@@ -70,7 +70,9 @@ The **UAT serial** must differ from the 1090 MHz serial. See [Radios (RTL-SDR)](
 
 The card lists the exact sensor services the selected role will enable ("Sensor services for this role. ..."). Press **Apply role**. You will be asked to confirm. This is because services outside the chosen role are **stopped and disabled at boot**.
 
-**Config key:** the choice is persisted as `ARYAOS_ROLE` in the site config and applied by the `aryaos-role set` helper. Full unit-by-unit detail is in [Device roles](../config/device-roles.md).
+**Config key:** the helper persists the selected capabilities as `ARYAOS_CAPABILITIES`.
+It stores a legacy preset alias in `ARYAOS_ROLE` when the capability set matches a preset.
+The operating class does not select or apply a preset. Full unit-by-unit detail is in [Device roles](../config/device-roles.md).
 
 !!! note "Applies immediately"
     Unlike the TAK destination fields, applying a role runs right away and does not wait for **Save & restart sensors**.
