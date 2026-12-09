@@ -57,11 +57,9 @@ flowchart LR
     operate this page with gloves. The pages in this section
     explain what each card does under the hood.
 
-!!! warning "Rotate the Node-RED password before fielding"
-    Node-RED ships with a publicly known default admin password and its editor
-    Can run code on the device. Rotate it from the **Node-RED admin password**
-    control on the [AryaOS Site](../admin/aryaos-site.md) page before a unit
-    leaves the bench - see [Security posture](../security.md).
+!!! warning "Set a password before enabling Node-RED"
+    The editor can run code on the device. Set a unique password from the
+    **Node-RED admin password** control on the [AryaOS Site](../admin/aryaos-site.md) page.
 
 ## Remote and disconnected operations
 

@@ -227,12 +227,12 @@ The bundle contains system, package and service state, recent journals, network/
 
 ## Node-RED admin password
 
-**What it does.** Sets the Node-RED password. The same password protects the editor and the dashboard (user name `admin`).
+**What it does.** Sets the stock Node-RED password. The same password protects the editor and dashboard (user name `admin`).
 
-Enter and confirm a password of **at least 8 characters** and press **Set Node-RED password**. Node-RED restarts after the change.
+Enter and confirm a password of **at least 8 characters**. Press **Set Node-RED password**. Node-RED restarts only if it was running.
 
-!!! danger "Rotate this before fielding a unit"
-    Node-RED ships with a **publicly known default admin password** (`aryaos415`), and its editor can **run code on this device**. Set a unique password before deploying. See [Security posture](../security.md) and [Node-RED dashboard](../node-red.md).
+!!! warning "Set a password before enabling Node-RED"
+    The editor can run code on this device. Fresh images ship Node-RED disabled without a shared password. See [Node-RED](../node-red.md).
 
 **Backend:** the `aryaos-set-nodered-password` helper (reads the new password on stdin).
 

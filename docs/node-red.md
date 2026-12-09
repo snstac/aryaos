@@ -2,7 +2,7 @@
 
 AryaOS ships [Node-RED](https://nodered.org/) as an **optional** low-code
 automation surface - it is **not required for any AryaOS functionality**. It
-boots with **empty flows** and is **not the admin surface** (that's Cockpit).
+ships **disabled** with **empty flows** and is **not the admin surface**.
 
 ## Accessing it
 
@@ -13,16 +13,17 @@ no longer opens the Node-RED port, so the editor (which can run code on the
 device) is not exposed as walk-up attack surface. For remote access, reach
 `/nr/` over the [VPN](networking/vpn-tailscale.md).
 
-One login covers every Node-RED page: the editor, the admin API, the
-dashboard at `/nr/ui/` and its live socket, and every `http in` endpoint under
-`/nr/`. The user name is `admin`. The browser asks for it with a sign-in prompt
-on the dashboard and endpoints.
+On stock settings, one password protects the editor API, dashboard, dashboard
+socket, and HTTP flow endpoints. `/nr/` displays the editor sign-in page.
+The stock user name is `admin`.
 
-!!! warning "Set a strong Node-RED admin password before fielding a unit"
-    The editor can run code on the device. Set a unique password from **AryaOS
-    Site > Node-RED admin password** (see [AryaOS Site](admin/aryaos-site.md)) or
-    with `sudo aryaos-set-nodered-password`. The same password then protects
-    the editor and the dashboard.
+1. Set a unique password in **Cockpit > AryaOS Site > Node-RED admin password**.
+2. Enable and start Node-RED in **Cockpit > Services**.
+
+Fresh images, including lab images, have no shared password. If provisioning
+fails, stock Node-RED cannot start until you set its password. Upgrades do not
+change boot enablement. If an upgrade reports custom settings, verify its
+editor, dashboard and Socket.IO authentication before you expose Node-RED.
 
 ## Optional legacy flows
 

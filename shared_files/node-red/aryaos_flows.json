@@ -122,8 +122,6 @@
             "color": "#000000"
         },
         "nodes": [
-            "24d11b12327e6147",
-            "b36b3af7a720fa09",
             "c694287e0ecfdb11",
             "ab8919275dc5a1bb",
             "65b80260e6a12016"
@@ -1114,50 +1112,6 @@
         "wires": [
             [
                 "43958e20b7e848a3"
-            ]
-        ]
-    },
-    {
-        "id": "24d11b12327e6147",
-        "type": "exec",
-        "z": "94cf869050128770",
-        "g": "75d810e2c34e3c4f",
-        "command": "rtl_test",
-        "addpay": false,
-        "append": "",
-        "useSpawn": "false",
-        "timer": "5",
-        "winHide": false,
-        "name": "rtl_test",
-        "x": 230,
-        "y": 300,
-        "wires": [
-            [
-                "c694287e0ecfdb11"
-            ],
-            [
-                "c694287e0ecfdb11"
-            ],
-            []
-        ]
-    },
-    {
-        "id": "b36b3af7a720fa09",
-        "type": "inject",
-        "z": "94cf869050128770",
-        "g": "75d810e2c34e3c4f",
-        "name": "30s",
-        "props": [],
-        "repeat": "30",
-        "crontab": "",
-        "once": true,
-        "onceDelay": "",
-        "topic": "",
-        "x": 110,
-        "y": 300,
-        "wires": [
-            [
-                "24d11b12327e6147"
             ]
         ]
     },

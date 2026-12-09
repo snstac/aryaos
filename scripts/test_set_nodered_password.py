@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Node-RED behind one login, and no worldmap in the palette.
 
-Drives the real shipped `aryaos-set-nodered-password` (stubs only for `id`,
-`systemctl` and `chown`, all first on PATH; nothing runs as root) against a
+Drives the real shipped `aryaos-set-nodered-password` (stubs for `id` and
+`systemctl`, first on PATH; nothing runs as root) against a
 copy of the real shipped settings.js, then loads the result with node the way
 Node-RED does (`require(settings.js)`) and checks that adminAuth and
 httpNodeAuth carry the same user and hash.
@@ -19,10 +19,15 @@ import json
 import os
 import re
 import shutil
+import socket
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).parents[1]
@@ -34,8 +39,8 @@ VERIFY = ROOT / "scripts/verify-image.sh"
 NR = ROOT / "shared_files/node-red"
 NODE = shutil.which("node") or ""
 
-OPERATOR_HASH = "$2b$08$Q0perat0rHashQ0perat0rHashQ0perat0rHashQ0perat0rHa"
-STALE_HASH = "$2a$08$StaleNodeAuthStaleNodeAuthStaleNodeAuthStaleNodeAut"
+OPERATOR_HASH = "$2b$08$" + "Q" * 53
+STALE_HASH = "$2a$08$" + "S" * 53
 LEGACY_LINE = (
     '    //httpNodeAuth: {user:"user",pass:"$2a$08$zZWtXTja0fB1pzD4sHCMyOC'
     'MYz2Z6dNbM6tl8sJogENOMcxWV9DN."},'
@@ -102,9 +107,9 @@ def legacy_settings(admin_hash=OPERATOR_HASH, node_line=LEGACY_LINE,
     """settings.js as an image before this change shipped it: httpNodeAuth
     commented out (node_line), the stock commented ui line (ui_line), and
     the operator's own adminAuth hash."""
-    text = SETTINGS.read_text()
-    text = ACTIVE_RE.sub(lambda m: node_line, text, count=1)
-    text = UI_BLOCK_RE.sub(lambda m: ui_line, text, count=1)
+    text = SETTINGS.read_text().split("\n// AryaOS stock startup gate:", 1)[0]
+    text = re.sub(ACTIVE_RE.pattern + r"\n", lambda _: node_line + "\n" if node_line else "", text, count=1, flags=re.M)
+    text = re.sub(UI_BLOCK_RE.pattern + r"\n", lambda _: ui_line + "\n" if ui_line else "", text, count=1, flags=re.M | re.S)
     return re.sub(
         r'(adminAuth:.*?password:\s*")[^"]*(")',
         lambda m: m.group(1) + admin_hash + m.group(2),
@@ -126,7 +131,7 @@ class SetNodeRedPasswordTest(unittest.TestCase):
         self.uid.write_text("0\n")
         self._stub("id", f'cat "{self.uid}"')
         self._stub("systemctl", f'echo "systemctl $*" >> "{self.calls}"')
-        self._stub("chown", f'echo "chown $*" >> "{self.calls}"')
+
         self.modules = self.tmp / "nm"
         (self.modules / "bcryptjs").mkdir(parents=True)
         (self.modules / "bcryptjs/index.js").write_text(FAKE_BCRYPT)
@@ -176,6 +181,140 @@ class SetNodeRedPasswordTest(unittest.TestCase):
 
     def active_node_auth_lines(self):
         return ACTIVE_RE.findall(self.settings.read_text())
+
+    def assert_startup_blocked(self):
+        r = subprocess.run([NODE, "-e", "require(process.argv[1])", str(self.settings)],
+                           text=True, capture_output=True, timeout=10)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Node-RED credentials are not provisioned", r.stderr)
+
+    def test_stock_cannot_load_before_provisioning(self):
+        self.assert_startup_blocked()
+
+    @unittest.skipUnless(os.environ.get("ARYAOS_TEST_NODE_RED_CLI"), "Node-RED CLI fixture not available")
+    def test_node_red_login_html_is_not_protected_editor_api(self):
+        cli = os.environ["ARYAOS_TEST_NODE_RED_CLI"]
+        modules = _real_bcrypt_dir()
+        self.assertIsNotNone(modules, "Node-RED CLI fixture requires real bcryptjs")
+        self.tmp.joinpath("flows.json").write_text("[]\n")
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        cmd = [NODE, cli, "--safe", "--port", str(port), "--userDir", str(self.tmp),
+               "--settings", str(self.settings)]
+        closed = subprocess.run(cmd, text=True, capture_output=True, timeout=15)
+        self.assertNotEqual(closed.returncode, 0)
+        self.assertIn("Node-RED credentials are not provisioned", closed.stdout + closed.stderr)
+
+        password = "fixture-only-editor-password"
+        r = self.run_script(stdin=password + "\n", modules=modules)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+        def request(path, data=None, headers=None):
+            url = f"http://127.0.0.1:{port}/nr/{path}"
+            try:
+                with urlopen(Request(url, data, headers or {}), timeout=2) as response:
+                    return response.status, response.read()
+            except HTTPError as exc:
+                with exc:
+                    return exc.code, exc.read()
+
+        with tempfile.TemporaryFile() as log, subprocess.Popen(cmd, stdout=log, stderr=log) as proc:
+            try:
+                deadline = time.monotonic() + 15
+                while True:
+                    try:
+                        code, body = request("")
+                        break
+                    except (URLError, TimeoutError):
+                        if proc.poll() is not None or time.monotonic() >= deadline:
+                            log.seek(0)
+                            self.fail(log.read().decode())
+                        time.sleep(0.1)
+                self.assertEqual(code, 200)
+                self.assertIn(b"<title>Node-RED</title>", body)
+                self.assertEqual(request("flows")[0], 401)
+                code, body = request("auth/token", urlencode({
+                    "client_id": "node-red-editor", "grant_type": "password", "scope": "*",
+                    "username": "admin", "password": password,
+                }).encode())
+                self.assertEqual(code, 200)
+                token = json.loads(body)["access_token"]
+                self.assertEqual(request("flows", headers={"Authorization": "Bearer " + token})[0], 200)
+            finally:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+
+    def test_failed_provisioning_keeps_stock_locked(self):
+        before = self.settings.read_bytes()
+        r = self.run_script("--provision", modules=self.tmp / "absent")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("bcryptjs not found", r.stderr)
+        self.assertEqual(self.settings.read_bytes(), before)
+        self.assert_startup_blocked()
+        self.assertEqual(self.calls_log(), "")
+
+    def test_sync_locks_legacy_blank_credential_without_bcrypt(self):
+        self.settings.write_text(legacy_settings(admin_hash=""))
+        r = self.run_script("--sync-node-auth", modules=self.tmp / "absent")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), "locked")
+        self.assert_startup_blocked()
+        self.assertEqual(self.calls_log(), "systemctl stop nodered.service\n")
+
+    def test_sync_retires_blank_custom_credential_without_rewriting_custom_behavior(self):
+        custom = legacy_settings(
+            admin_hash="",
+            node_line=f'    httpNodeAuth: {{user:"separate", pass:"{STALE_HASH}"}},',
+            ui_line='    ui: { path: "custom", ioMiddleware: (socket, next) => next() },',
+        )
+        self.settings.write_text(custom)
+        r = self.run_script("--sync-node-auth", modules=self.tmp / "absent")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), "locked-custom")
+        self.assertIn("Socket.IO protection not verified", r.stderr)
+        self.assertEqual(self.settings.read_text(), custom.replace('password: ""', 'password: "ARYAOS_UNPROVISIONED"', 1))
+        self.assertEqual(self.calls_log(), "systemctl stop nodered.service\n")
+
+    def test_manual_set_rejects_whitespace_password(self):
+        before = self.settings.read_bytes()
+        r = self.run_script(stdin="        \n")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.settings.read_bytes(), before)
+        self.assert_startup_blocked()
+
+    def test_provision_is_unique_and_does_not_replace_operator_password(self):
+        before = self.settings.read_bytes()
+        first = self.run_script("--provision")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        hash1 = self.load()["n"]["pass"]
+        self.assert_same_credential(hash1)
+        self.assertNotIn("systemctl", self.calls_log())
+        self.settings.write_bytes(before)
+        second = self.run_script("--provision")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertNotEqual(hash1, self.load()["n"]["pass"])
+        self.assertEqual(self.run_script(stdin="owned-credential\n").returncode, 0)
+        owned = self.settings.read_bytes()
+        self.assertEqual(self.run_script("--provision").returncode, 0)
+        self.assertEqual(owned, self.settings.read_bytes())
+
+    def test_sync_preserves_custom_ui_and_existing_http_auth(self):
+        text = legacy_settings(
+            node_line=f'    httpNodeAuth: {{user:"separate", pass:"{STALE_HASH}"}},',
+            ui_line='    ["u" + "i"]: { path: "custom", ioMiddleware: custom },',
+        )
+        self.settings.write_text('const custom = (socket, next) => next();\n' + text)
+        before = self.settings.read_bytes()
+        r = self.run_script("--sync-node-auth")
+        self.assertIn("Socket.IO protection not verified", r.stderr)
+        self.assertEqual(r.stdout.strip(), "custom-settings")
+        self.assertEqual(before, self.settings.read_bytes())
+        self.assertEqual(self.calls_log(), "")
 
     def assert_same_credential(self, expected_hash):
         s = self.load()
@@ -334,14 +473,15 @@ class SetNodeRedPasswordTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assert_same_credential(OPERATOR_HASH)
 
-    def test_sync_replaces_stale_active_node_auth(self):
+    def test_sync_preserves_independent_active_node_auth(self):
         stale = f'    httpNodeAuth: {{user:"old", pass:"{STALE_HASH}"}},'
         self.settings.write_text(legacy_settings(node_line=stale))
         r = self.run_script("--sync-node-auth")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(r.stdout.strip(), "changed")
-        self.assert_same_credential(OPERATOR_HASH)
-        self.assertNotIn(STALE_HASH, self.settings.read_text())
+        self.assertEqual(r.stdout.strip(), "custom-settings")
+        self.assertIn(stale, self.settings.read_text())
+        self.assertIn("Socket.IO protection not verified", r.stderr)
+        self.assertEqual(self.calls_log(), "")
 
     def test_sync_needs_no_stdin_or_bcrypt(self):
         self.settings.write_text(legacy_settings())
@@ -371,11 +511,11 @@ class SetNodeRedPasswordTest(unittest.TestCase):
         self.settings.write_text(legacy_settings(ui_line=custom))
         r = self.run_script("--sync-node-auth")
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("dashboard socket auth NOT added", r.stderr)
+        self.assertIn("Socket.IO protection not verified", r.stderr)
         text = self.settings.read_text()
         self.assertIn(custom, text)
         self.assertNotIn("aryaos-ui-io-auth", text)
-        self.assertEqual(len(self.active_node_auth_lines()), 1)
+        self.assertEqual(len(self.active_node_auth_lines()), 0)
 
     def test_sync_fails_without_admin_auth_and_leaves_file(self):
         self.settings.write_text("module.exports = {\n    uiPort: 1880,\n};\n")
@@ -387,14 +527,44 @@ class SetNodeRedPasswordTest(unittest.TestCase):
 
 
 class NodeRedShippedConfigTest(unittest.TestCase):
-    def test_shipped_settings_node_auth_matches_admin_default(self):
+    def test_only_rtl_poll_nodes_and_group_references_are_removed(self):
+        text = (NR / "aryaos_flows.json").read_text()
+        for gone in ("24d11b12327e6147", "b36b3af7a720fa09"):
+            self.assertNotIn(gone, text)
+        nodes = {n["id"]: n for n in json.loads(text)}
+        self.assertEqual(nodes["c694287e0ecfdb11"]["wires"], [["ab8919275dc5a1bb", "65b80260e6a12016"]])
+
+    def test_image_only_disables_node_red_and_live_copy_keeps_settings(self):
+        stage = ROOT / "stages/stage-node-red"
+        image = (stage / "00-install/01-run-chroot.sh").read_text()
+        live = (stage / "tasks/main.yml").read_text()
+        self.assertRegex(image, r"(?m)^systemctl disable nodered\.service$")
+        self.assertNotRegex(live, r"(?m)^    enabled:")
+        self.assertIn('force: false', live.split('- name: Copy settings.js', 1)[1].split('\n\n', 1)[0])
+
+    @unittest.skipUnless(shutil.which("systemctl"), "systemctl not installed")
+    def test_image_command_disables_installable_unit_in_fake_root(self):
+        image = ROOT / "stages/stage-node-red/00-install/01-run-chroot.sh"
+        action = next(line.split()[1:] for line in image.read_text().splitlines() if line.startswith("systemctl "))
+        with tempfile.TemporaryDirectory() as root:
+            unit = Path(root) / "usr/lib/systemd/system/nodered.service"
+            unit.parent.mkdir(parents=True)
+            unit.write_text("[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=multi-user.target\n")
+            cmd = ["systemctl", "--root", root]
+            subprocess.run(cmd + ["enable", unit.name], check=True, capture_output=True)
+            subprocess.run(cmd + action, check=True, capture_output=True)
+            result = subprocess.run(cmd + ["is-enabled", unit.name], text=True, capture_output=True)
+            self.assertEqual(result.stdout.strip(), "disabled", result.stderr)
+
+    def test_shipped_settings_node_auth_matches_admin_lock_sentinel(self):
         text = SETTINGS.read_text()
         admin = re.search(
             r'adminAuth:.*?username:\s*"([^"]*)".*?password:\s*"([^"]*)"', text, re.S
         )
         node = ACTIVE_RE.findall(text)
         self.assertEqual(len(node), 1, node)
-        self.assertIsNotNone(admin)
+        assert admin is not None
+        self.assertEqual(admin.group(2), "ARYAOS_UNPROVISIONED")
         self.assertEqual(
             node[0].strip(),
             'httpNodeAuth: {user: "%s", pass: "%s"},' % admin.groups(),  # type: ignore[union-attr]
@@ -410,16 +580,12 @@ class NodeRedShippedConfigTest(unittest.TestCase):
 
     def test_postinst_syncs_node_auth_on_upgrade(self):
         text = POSTINST.read_text()
-        self.assertIn(
-            "/usr/local/sbin/aryaos-set-nodered-password --sync-node-auth "
-            ">/dev/null 2>&1 || true",
-            text,
-        )
+        self.assertIn("if ! /usr/local/sbin/aryaos-set-nodered-password --sync-node-auth; then", text)
 
     def test_firstboot_randomizes_through_the_same_script(self):
-        self.assertIn(
-            "| /usr/local/sbin/aryaos-set-nodered-password", FIRSTBOOT.read_text()
-        )
+        text = FIRSTBOOT.read_text().split("# Stock settings refuse to load", 1)[-1].split("# Auto-configure", 1)[0]
+        self.assertIn("/usr/local/sbin/aryaos-set-nodered-password --provision", text)
+        self.assertNotIn("aryaos-lab", text)
 
     def test_verify_image_checks_node_auth_and_no_worldmap(self):
         text = VERIFY.read_text()

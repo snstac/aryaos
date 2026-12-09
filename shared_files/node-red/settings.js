@@ -77,7 +77,7 @@ module.exports = {
         type: "credentials",
         users: [{
             username: "admin",
-            password: "$2y$08$0X5zK55MLmyS7/PweuyFb.tb3e3xIiU2OtUQN.re2j1PaKjHyJBqC",
+            password: "ARYAOS_UNPROVISIONED",
             permissions: "*"
         }]
     },
@@ -130,7 +130,7 @@ module.exports = {
      * socket.io endpoint is covered by ui.ioMiddleware below (same login).
      * httpStatic is not used, so httpStaticAuth stays unset.
      */
-    httpNodeAuth: {user: "admin", pass: "$2y$08$0X5zK55MLmyS7/PweuyFb.tb3e3xIiU2OtUQN.re2j1PaKjHyJBqC"},
+    httpNodeAuth: {user: "admin", pass: "ARYAOS_UNPROVISIONED"},
     //httpStaticAuth: {user:"user",pass:"$2a$08$zZWtXTja0fB1pzD4sHCMyOCMYz2Z6dNbM6tl8sJogENOMcxWV9DN."},
 
 /*******************************************************************************
@@ -626,4 +626,14 @@ module.exports = {
     //    *   - reason: if result is false, the HTTP reason string to return
     //    */
     //},
+}
+
+// AryaOS stock startup gate: do not open a listener before provisioning.
+{
+    const user = module.exports.adminAuth?.users?.[0];
+    const auth = module.exports.httpNodeAuth;
+    if (!user?.username || user.username !== auth?.user || user.password !== auth.pass
+        || !/^\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$/.test(user.password)) {
+        throw new Error("Node-RED credentials are not provisioned. Set its password in Cockpit > AryaOS Site.");
+    }
 }

@@ -59,11 +59,9 @@ Rotates the Node-RED password. One password covers the editor (`adminAuth`) and 
 echo 'a-strong-password' | sudo aryaos-set-nodered-password
 ```
 
-- Minimum length **8** characters. The password is bcrypt-hashed with Node-RED's own bundled `bcryptjs`, written into `settings.js`, and Node-RED is restarted.
-- `sudo aryaos-set-nodered-password --sync-node-auth` copies the current `adminAuth` hash into `httpNodeAuth` and adds the dashboard socket check. The overlay package runs it on upgrade, so an upgraded unit keeps its password. It reads no stdin and restarts Node-RED only when `settings.js` changes.
-
-!!! danger "Rotate this before fielding a unit"
-    AryaOS ships Node-RED with a publicly known default admin password. The Node-RED editor can run arbitrary code as the `node-red` user. See [Node-RED dashboard](../node-red.md) and [Security posture](../security.md).
+- Use at least **8** characters. The helper writes a bcrypt hash into stock `settings.js`. It restarts Node-RED only if it was running.
+- On upgrade, `--sync-node-auth` retains stock operator credentials and adds the dashboard socket check. It locks stock settings that contain a retired or invalid credential.
+- With custom settings, manage the password and Socket.IO protection in `settings.js`. The helper does not migrate custom settings. It retires recognizable shared or blank credentials and warns that Socket.IO protection is unverified.
 
 ## aryaos-sdr {#aryaos-sdr}
 

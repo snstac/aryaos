@@ -19,7 +19,7 @@
 Description=AryaOS first boot — device suffix and hostname.
 Documentation=https://aryaos.rtfd.io/en/stable/
 After=local-fs.target
-Before=avahi-daemon.service comitup.service
+Before=avahi-daemon.service comitup.service nodered.service
 Wants=local-fs.target
 
 [Service]

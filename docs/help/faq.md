@@ -56,7 +56,7 @@ Short answers to the questions we hear most, each linking to the page with the f
     No. Everything is available from the Cockpit web admin. SSH is optional and hardened (no root login, `fail2ban`). See [CLI helpers](../reference/cli-helpers.md).
 
 ??? question "How do I secure the Node-RED editor?"
-    Rotate its default admin password immediately - the editor can run arbitrary code. Use **Cockpit > AryaOS Site > Node-RED admin password** or `aryaos-set-nodered-password`. See [Node-RED dashboard](../node-red.md).
+    Set a unique password before you enable Node-RED. Use **Cockpit > AryaOS Site > Node-RED admin password**. See [Node-RED](../node-red.md).
 
 ??? question "How do I reach the device remotely?"
     Join it to Tailscale from **Cockpit > AryaOS Site > VPN**. See [VPN (Tailscale)](../networking/vpn-tailscale.md).
