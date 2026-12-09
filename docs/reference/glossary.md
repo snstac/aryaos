@@ -70,7 +70,13 @@ See [First boot & first login](../get-started/first-boot.md).
 
 ## Mesh SA {#mesh-sa}
 
-**Mesh Situational Awareness.** TAK's serverless, peer-to-peer mode: clients and gateways exchange CoT over a UDP multicast group without a central server. AryaOS's default egress is Mesh SA on multicast `239.2.3.1:6969` (`udp+wo://239.2.3.1:6969`). This lets phones on the hotspot see tracks with no TAK Server required. See [Relay & routing](../deploy/relay-routing.md).
+**Mesh Situational Awareness.** TAK clients can exchange CoT on a local multicast group without a TAK Server.
+
+**ATAK Mesh SA (1-way)** is the default AryaOS output (`udp+wo://239.2.3.1:6969`).
+**1-way** means AryaOS sends CoT to the group and does not read CoT from it on that connection.
+
+For the same group, `udp+ro://` displays **ATAK Mesh SA (receive-only)**. Plain `udp://` displays **ATAK Mesh SA (2-way)**.
+These labels do not change the saved URL.
 
 ## PyTAK {#pytak}
 

@@ -76,6 +76,14 @@
     dest: /usr/local/sbin/aryaos-tak-dp-importd
     mode: "0755"
 
+- name: Install CoT target display labels
+  ansible.builtin.copy:
+    src: "{{ shared_files }}/aryaos/aryaos_cot_target.py"
+    dest: /usr/lib/python3/dist-packages/aryaos_cot_target.py
+    owner: root
+    group: root
+    mode: '0644'
+
 - name: Upload site output helper
   ansible.builtin.copy:
     src: "{{ shared_files }}/aryaos/aryaos-site-output"

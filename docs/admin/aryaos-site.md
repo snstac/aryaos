@@ -168,7 +168,7 @@ The status table at the top of the card reports:
 
 - **Enrollment** - configured or not
 - **Import service** - ready or not
-- **TAK target** - the resulting `COT_URL`
+- **TAK target** - the primary site output, such as [ATAK Mesh SA (1-way)](../reference/glossary.md#mesh-sa). The URL appears next to the label.
 - **TLS material** - whether cert, key, and CA are present
 - **Last updated** / **Detail** when available
 

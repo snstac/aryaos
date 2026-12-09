@@ -23,7 +23,8 @@ def load_importer():
     loader = importlib.machinery.SourceFileLoader("aryaos_import_tak_dp", str(IMPORTER_PATH))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
+    with mock.patch.object(sys, "path", [str(Path(__file__).parents[1] / "shared_files/aryaos"), *sys.path]):
+        loader.exec_module(module)
     return module
 
 
@@ -31,7 +32,8 @@ def load_frontend():
     loader = importlib.machinery.SourceFileLoader("aryaos_tak_dp_import", str(FRONTEND_PATH))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
+    with mock.patch.object(sys, "path", [str(Path(__file__).parents[1] / "shared_files/aryaos"), *sys.path]):
+        loader.exec_module(module)
     return module
 
 

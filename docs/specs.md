@@ -33,7 +33,7 @@ See [Hardware & requirements](get-started/hardware.md).
 | Wi-Fi hotspot | `10.41.0.1/24`, SSID `AryaOS-xxxx` | comitup portal on 9080 |
 | Bluetooth PAN | `10.44.0.1/24` (`pan0`) | Local NAP, DHCP, no NAT |
 | Local CoT hub | `udp://127.0.0.1:28087` | COTBridge ingress |
-| Mesh SA | multicast `239.2.3.1:6969` | Default egress |
+| [ATAK Mesh SA (1-way)](reference/glossary.md#mesh-sa) | `udp+wo://239.2.3.1:6969` | Default site output |
 
 Full list: [Ports & protocols](reference/ports.md).
 

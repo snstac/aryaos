@@ -76,6 +76,7 @@ install_file 0755 "${SHARED}/aryaos/aryaos-web-tls-init" "/usr/local/sbin/aryaos
 install_file 0755 "${SHARED}/aryaos/aryaos-lincot-remarks" "/usr/local/sbin/aryaos-lincot-remarks"
 install_file 0755 "${SHARED}/aryaos/aryaos-cot-detail" "/usr/local/sbin/aryaos-cot-detail"
 install_file 0755 "${SHARED}/aryaos/aryaos-health" "/usr/local/sbin/aryaos-health"
+install_file 0644 "${SHARED}/aryaos/aryaos_cot_target.py" "/usr/lib/python3/dist-packages/aryaos_cot_target.py"
 install_file 0755 "${SHARED}/aryaos/aryaos-site-output" "/usr/local/sbin/aryaos-site-output"
 install_file 0755 "${SHARED}/aryaos/aryaos-ipv4ll" "/usr/local/sbin/aryaos-ipv4ll"
 install_file 0755 "${SHARED}/dronecot/aryaos-dronecot-ready" "/usr/local/sbin/aryaos-dronecot-ready"
