@@ -41,11 +41,13 @@ Log in as the **`pi`** user with the device password.
 
 Browsing to `https://aryaos-xxxx.local/` shows the **landing portal**. This lightweight status page runs independently of Cockpit and Node-RED. It is the fastest way to confirm a unit is healthy before you dig into administration.
 
-![The AryaOS landing portal - TAK gateway status, connection and GNSS panels, radios, nearby nodes, and links to the on-device docs](../media/screenshots/portal-landing.png)
+![The AryaOS dashboard on an Air configuration, with Aircraft and UAS tiles and no Maritime tile](../media/screenshots/portal-landing.png)
 
-The portal polls a JSON status endpoint (`/cgi-bin/aryaos-portal-status`) every 8 seconds and shows:
+The portal polls `/cgi-bin/aryaos-portal-status` every 8 seconds. It shows only the gateway indicators that match the configured capabilities.
+If the capabilities are missing or unknown, it shows all gateway indicators.
+The dashboard includes a **Switch to detailed view** link. The detailed view shows:
 
-- **TAK gateway strip** - live up/down/degraded state of `cotbridge`, `adsbcot`, `aiscot`, `lincot`, the DroneCOT family, and `sikw00fcot`.
+- **TAK gateway strip** - the status of gateways for the configured capabilities. An unavailable or stopped gateway in the device role still appears.
 - **System health** - CPU temperature, load average, memory, and Raspberry Pi power/throttle state.
 - **Connection & status** - hostname, FQDN, primary IP, the full IPv4 address block, and uptime.
 - **GNSS** - the gpsd position fix: latitude/longitude, MSL and HAE altitude, CE/LE accuracy, Maidenhead grid, and satellites in view/used.

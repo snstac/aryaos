@@ -44,12 +44,13 @@ PORTAL_STATUS = {
     "primary_ip": "10.41.0.1",
     "ipv4_text": "wlan0        10.41.0.1/24\neth0         192.168.1.42/24\ntailscale0   100.72.14.3/32",
     "uptime": "3 days, 4:12",
+    "capabilities": ["adsb", "rid"],
     "tak_gateways": {"ok": True, "items": [
         {"id": "adsbcot", "state": "up", "title": "adsbcot — active"},
-        {"id": "aiscot", "state": "up", "title": "aiscot — active"},
-        {"id": "acarscot", "state": "up", "title": "acarscot — active"},
+        {"id": "aiscot", "state": "disabled", "title": "aiscot — disabled"},
+        {"id": "acarscot", "state": "disabled", "title": "acarscot — disabled"},
         {"id": "dronecot", "state": "up", "title": "dronecot — active"},
-        {"id": "sikw00fcot", "state": "up", "title": "sikw00fcot — active"}]},
+        {"id": "sikw00fcot", "state": "disabled", "title": "sikw00fcot — disabled"}]},
     "system": {"cpu_temp_c": 47.8, "load": {"1": 0.42, "5": 0.55, "15": 0.48},
                "throttle": {"state": "ok", "current": [], "history": []}, "mem": None},
     "gps": {"ok": True, "error": None, "fix_type": "3D fix", "mode": 3,
@@ -86,12 +87,15 @@ def shoot_portal(browser) -> None:
     html = os.path.join(REPO, "shared_files", "aryaos", "html")
     httpd = serve(html, 8760)
     try:
-        for name, width in [("portal-landing", 1280), ("portal-landing-mobile", 414)]:
+        for name, width, entry, visible in [
+            ("portal-landing", 1280, "index-v2.html", "#aos-v2-tile-aircraft"),
+            ("portal-landing-mobile", 414, "index.html", "#aos-tak-chip-adsbcot"),
+        ]:
             page = browser.new_page(viewport={"width": width, "height": 900}, device_scale_factor=2)
             route_json(page, "**/cgi-bin/aryaos-portal-status*", PORTAL_STATUS)
             route_json(page, "**/cgi-bin/aryaos-neighbors*", PORTAL_NEIGHBORS)
-            page.goto("http://127.0.0.1:8760/index.html", wait_until="networkidle")
-            page.wait_for_timeout(1200)
+            page.goto(f"http://127.0.0.1:8760/{entry}", wait_until="networkidle")
+            page.locator(visible).wait_for(state="visible")
             page.screenshot(path=os.path.join(OUT, f"{name}.png"), full_page=True)
             page.close()
             print("wrote", name)
