@@ -20,7 +20,7 @@ than every intermediate development image.
 - Added fleet discovery, normalized gateway health, resilient transport
   reconnects, support bundles, updates, backup/restore, factory reset, and
   best-effort zeroize.
-- Added hotspot and Bluetooth PAN isolation, Tailscale, persistent EMCON,
+- Added hotspot isolation, Tailscale, radio silence,
   per-device web TLS, firewall/fail2ban/SSH hardening, security updates, safe
   mode, and media-longevity controls.
 - Added signed package delivery, mounted-image verification, SPDX/CycloneDX

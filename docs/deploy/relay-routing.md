@@ -2,7 +2,7 @@
 
 Run an AryaOS box purely as a Cursor on Target (CoT) router. Select the **`relay`** role and the device stops all sensors, dedicating itself to moving CoT between networks and TAK Servers through the **COTBridge** hub.
 
-Use a relay when you need to *carry the picture*, not *make* it. Bridge a Mesh SA group to a TAK Server, join two networks, or place a forwarding node at the edge of a MANET.
+Use a relay when you need to *carry the picture*, not *make* it. Bridge a Mesh SA group to a TAK Server, join two networks, or place a forwarding node at the edge of a local network.
 
 ## What COTBridge is
 
@@ -96,7 +96,7 @@ For a pure relay you typically change the **ingress** to a network source rather
 ## When to use a relay
 
 - **Uplink node.** A box with backhaul (Ethernet/LTE/satellite) bridges a disconnected team's Mesh SA to a distant TAK Server.
-- **Network bridge.** Join two segments - for example a MANET and a command LAN - passing CoT between them.
+- **Network bridge.** Join two segments - for example two separate local networks - passing CoT between them.
 - **Fan-out / consolidation.** Collect CoT from several feeders and forward one consolidated stream upstream.
 
 ```mermaid

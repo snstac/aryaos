@@ -47,7 +47,7 @@ See [Radios & SDRs](./radios-sdr.md) for the serial conventions and decoder-swit
 |-----|---------|---------|
 | `PYTAK_MULTICAST_LOCAL_ADDRS` | `auto` | Mesh SA source addresses. `auto` fans out over active physical Ethernet/Wi-Fi links and `pan0`. An explicit comma-separated list restricts output. |
 | `PYTAK_MULTICAST_LOCAL_ADDR` | `10.41.0.1` | Legacy single-interface setting, used only when the plural setting is absent. `0.0.0.0` lets Linux select one route. It does not mean all interfaces. |
-| `ARYAOS_IPV4LL_FALLBACK` | `1` | Enable DHCP-compatible RFC 3927 fallback on ordinary Ethernet profiles. Manage with the AryaOS Site card or `aryaos-ipv4ll`. |
+| `ARYAOS_IPV4LL_FALLBACK` | `1` | Enable Ethernet without DHCP on profiles that use automatic addressing. Manage with the AryaOS Site card or `aryaos-ipv4ll`. |
 | `WIFI_AP_IP` | `10.41.0.1` | **Deprecated** legacy setting. |
 | `AOS_SERVICES` | `"cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot"` | Network-facing gateways restarted after network or site changes. Keep local decoders, GPS, UI, and the Bluetooth bridge out of this list. |
 
@@ -56,8 +56,8 @@ See [Radios & SDRs](./radios-sdr.md) for the serial conventions and decoder-swit
 
     The restart list excludes decoders, `gpsd`, and the PAN bridge. Restarting those units can interrupt radio ingest or Bluetooth pairing.
 
-See [DHCP-less Ethernet and MANET fallback](../networking/manet-ipv4ll.md)
-for IPv4LL behavior, multicast fanout, and operational checks.
+See [Ethernet without DHCP](../networking/manet-ipv4ll.md)
+for local addressing, map output, and checks.
 
 ## Time synchronization
 
@@ -75,15 +75,14 @@ default. They then start in a visible degraded state. Runtime state appears in
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `ARYAOS_TIME_PEER_MODE` | `validated` | Allow qualified, directly connected GutCheck peers as fallback Chrony NTP sources. Set to `off` to disable only tactical peer fallback. |
+| `ARYAOS_TIME_PEER_MODE` | `validated` | Use time from qualified devices on the same network when other time sources are unavailable. Set to `off` to disable this backup. |
 | `ARYAOS_TIME_BOOT_TIMEOUT` | `60` | Maximum boot-time clock acquisition wait in seconds (accepted range 10-300). |
 
-!!! warning "MANET peer trust"
-    A peer is checked for freshness, route locality, advertised clock quality,
-    and a corresponding NTP response, but same-MANET NTP is not
-    cryptographically authenticated. Treat this as tactical availability and
-    spoofing resistance, not identity proof. Disable peer fallback on networks
-    where every time source must be authenticated.
+!!! warning "Trust when using time from nearby devices"
+    AryaOS checks whether the device is nearby and recently seen, its reported clock quality,
+    and whether it responds to a time request. This time is not cryptographically authenticated.
+    The checks do not prove the device's identity.
+    If your network requires authenticated time sources, set `ARYAOS_TIME_PEER_MODE` to `off`.
 
 ## Bluetooth PAN
 

@@ -118,11 +118,11 @@ nav:
       - ADSBee radio lockdown: config/adsbee.md
   - Network:
       - Wi-Fi & onboarding hotspot: networking/wifi-hotspot.md
-      - DHCP-less MANET fallback: networking/manet-ipv4ll.md
+      - Ethernet without DHCP: networking/manet-ipv4ll.md
       - Bluetooth PAN: bluetooth-pan.md
       - VPN (Tailscale): networking/vpn-tailscale.md
       - Firewall: networking/firewall.md
-      - EMCON & radio control: networking/emcon.md
+      - Radio control: networking/emcon.md
   - Operate:
       - operations/index.md
       - Updates: operations/updates.md

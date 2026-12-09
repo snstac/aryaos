@@ -89,7 +89,7 @@ See [COTBridge lanes](../admin/cotbridge-lanes.md) for the complete lane editor 
 |--|-------------------|-----------------|
 | Transport | UDP multicast `239.2.3.1:6969` | TLS to your server (e.g. `:8089`) |
 | Discovery | EUDs auto-join, no config | Server-side federation/COP |
-| Network | Same L2 segment / MANET | Any routable network |
+| Network | Same local network | Any routable network |
 | Auth | None | Client certificate |
 | Use when | Local team, disconnected ops | Enterprise COP, wide-area sharing |
 

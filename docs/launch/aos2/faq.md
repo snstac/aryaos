@@ -151,12 +151,10 @@ local listener caches those Mesh SA beacons, and the web console shows each
 neighbor's hostname, roles, capabilities, health, position, age, and admin link.
 No cloud inventory service is required.
 
-## What is EMCON mode?
+## What is radio silence?
 
-EMCON persistently rfkill-blocks onboard Wi-Fi and Bluetooth before the network
-stack starts. Wired Ethernet remains available. Receive-only SDR sensor services
-continue because they are not RF emitters. stop or unplug them if the mission
-also requires removing receiver power.
+Radio silence turns off Wi-Fi and Bluetooth. Ethernet stays on. Receivers keep running.
+Radio silence stays on after a restart.
 
 ## Is Bluetooth PAN a route to the upstream network?
 

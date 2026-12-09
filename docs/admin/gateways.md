@@ -18,7 +18,6 @@ Open any gateway page from Cockpit's left menu.
 | DroneCOT Bluetooth Remote ID | `dronecot-ble` | `/etc/default/dronecot-ble` | Bluetooth Remote ID > CoT |
 | GDL90 | `gdlcot` | `/etc/default/gdlcot` | CoT > EFB traffic |
 | SiK telemetry | `sikw00fcot` | `/etc/default/sikw00fcot` | MAVLink > CoT |
-| GutCheck | `gutcheck` | `/etc/default/gutcheck` | Tactical discovery and health |
 | aprscot | `aprscot` | `/etc/default/aprscot` | APRS (KISS TNC / APRS-IS) > CoT |
 | lincot | `lincot` | `/etc/default/lincot` | This host's position/beacon > CoT |
 | gps | *(gpsd)* | - | On-board GNSS receiver |

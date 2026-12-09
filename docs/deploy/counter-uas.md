@@ -47,7 +47,7 @@ An AirTAK C-UAS can run in one of three connectivity modes:
 ![AirTAK CONOP modes](../media/conop_modes.png){ width="640" }
 
 1. **Standalone.** One or more EUDs connect directly to the AirTAK Wi-Fi hotspot or Ethernet. This is the default, off-the-shelf configuration and needs **no** extra setup.
-2. **LAN / MANET.** AirTAK's Wi-Fi or Ethernet connects to an existing LAN or MANET, extending coverage across the team.
+2. **Local network.** Connect AirTAK to the existing network by Wi-Fi or Ethernet.
 3. **TAK Server.** AirTAK connects to a network and forwards CoT to a [TAK Server](./connect-tak-server.md).
 
 ### Standalone using Wi-Fi

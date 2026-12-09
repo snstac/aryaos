@@ -100,7 +100,7 @@ surface for:
 - TAK destinations, enrollment, and shared TLS credentials;
 - COTBridge lanes and individual gateway configuration;
 - Wi-Fi, hotspot protection, Bluetooth PAN, and Tailscale;
-- radio assignment, EMCON, and safe-mode recovery;
+- radio assignment, radio silence, and safe-mode recovery;
 - software updates, backups, support bundles, reset, and zeroize; and
 - nearby AryaOS nodes, including their health, roles, position, and admin link.
 
@@ -115,7 +115,7 @@ AryaOS 2 carries its own network and its own operating information.
 When no known Wi-Fi is available, it broadcasts a uniquely named onboarding
 hotspot. A paired device can also reach the box over a local-only Bluetooth PAN.
 Neither onboarding path routes a user onto the wired network. Tailscale provides
-the remote path when backhaul is available, and persistent EMCON can block both
+the remote path when backhaul is available, and radio silence can block both
 onboard transmitting radios before the network stack comes up.
 
 GNSS can discipline the box's clock and make it a local time source. GPSCOT can

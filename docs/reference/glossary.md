@@ -64,6 +64,11 @@ Used for:
 
 See [First boot & first login](../get-started/first-boot.md).
 
+## Ethernet without DHCP {#ethernet-without-dhcp}
+
+If no DHCP server provides an address, AryaOS uses a local `169.254.x.x` address on Ethernet.
+See [Ethernet without DHCP](../networking/manet-ipv4ll.md).
+
 ## GDL90 {#gdl90}
 
 **GDL90** is the datalink format that electronic flight bags (EFBs) such as ForeFlight consume for traffic and weather. AryaOS's [GDLCOT](../reference/software-suite.md) converts CoT into GDL90 (default UDP port 4000) so aircraft tracks appear directly in an EFB. See [ForeFlight & EFBs (GDL90)](../deploy/foreflight-gdl90.md).
@@ -81,6 +86,11 @@ These labels do not change the saved URL.
 ## PyTAK {#pytak}
 
 **Python Team Awareness Kit.** The Python framework that every AryaOS gateway is built on. It handles CoT construction, TAK Server TLS. CoT transport URLs like `udp+wo://` and `tls://`. See [PyTAK docs](https://pytak.readthedocs.io/) and [Software suite](software-suite.md#pytak).
+
+## Radio silence {#radio-silence}
+
+Turns off Wi-Fi and Bluetooth. Ethernet stays on. Receivers keep running.
+Radio silence stays on after a restart. See [Radio control](../networking/emcon.md).
 
 ## Remote ID {#remote-id}
 
