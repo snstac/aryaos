@@ -132,7 +132,7 @@ Backups are the fast path when hardware fails or you are swapping a fielded unit
 <div class="grid cards" markdown>
 
 - :material-backup-restore: **Factory reset** - clear config back to defaults (back up first). [Factory reset](./factory-reset.md)
-- :material-nuke: **Zeroize** - securely sanitize a box for decommission. [Zeroize](./zeroize.md)
+- :material-nuke: **Zeroize** - attempts to remove selected data and credentials. Do not rely on it to sanitize media for transfer. [Zeroize](./zeroize.md)
 - :material-console: **CLI helpers** - the full `aryaos-config-backup` reference. [CLI helpers](../reference/cli-helpers.md#aryaos-config-backup)
 - :material-tune: **AryaOS Site** - the admin page hosting the backup card. [AryaOS Site](../admin/aryaos-site.md)
 

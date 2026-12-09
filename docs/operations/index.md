@@ -46,8 +46,8 @@ flowchart LR
 
 - :material-sd: **Install media longevity** - the write-avoidance tuning that keeps SD/NVMe media alive. On by default, nothing to configure. [Install media longevity](media-longevity.md)
 - :material-content-save: **Back up & restore** - snapshot the full config set and migrate it to a replacement box. [Back up & restore](backup-restore.md)
-- :material-backup-restore: **Factory reset** - return a box to its just-flashed state without re-flashing. [Factory reset](factory-reset.md)
-- :material-nuke: **Zeroize** - best-effort secure sanitize for decommission or capture. [Zeroize](zeroize.md)
+- :material-backup-restore: **Factory reset** - restore selected defaults without re-flashing. [Factory reset](factory-reset.md)
+- :material-nuke: **Zeroize** - attempts to remove selected data and credentials. It does not guarantee secure erasure. [Zeroize](zeroize.md)
 
 </div>
 

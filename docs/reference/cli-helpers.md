@@ -16,8 +16,8 @@ AryaOS installs a small set of `aryaos-*` helper commands in `/usr/local/sbin`. 
 | [`aryaos-role {list\|set}`](#aryaos-role) | Switch the device's sensor role | set: yes | Device role |
 | [`aryaos-import-tak-dp`](#aryaos-import-tak-dp) | Import a TAK connection data package / enrollment | yes | TAK connection |
 | [`aryaos-config-backup {backup\|restore\|list}`](#aryaos-config-backup) | Back up / restore the full config set | yes | Backup & restore |
-| [`aryaos-factory-reset`](#aryaos-factory-reset) | Return the box to its just-flashed state | yes | Factory reset |
-| [`aryaos-zeroize`](#aryaos-zeroize) | Best-effort secure sanitize (decommission) | yes | Zeroize |
+| [`aryaos-factory-reset`](#aryaos-factory-reset) | Restore selected defaults without re-flashing | yes | Factory reset |
+| [`aryaos-zeroize`](#aryaos-zeroize) | Attempts to remove selected data and credentials | yes | Zeroize |
 | [`aryaos-firstboot.sh`](#aryaos-firstboot) | One-time first-boot personalization | yes | - (runs automatically) |
 
 Commands print JSON where a machine (Cockpit) consumes the output, and require `sudo` for anything that changes the system.
@@ -138,7 +138,10 @@ aryaos-config-backup list                         # list existing backups (JSON)
 
 ## aryaos-factory-reset {#aryaos-factory-reset}
 
-Returns the box to its just-flashed, pre-first-boot state **without re-flashing**. Restores AryaOS config from `/usr/share/aryaos/defaults`, deletes uploaded TAK certs, clears device identity (so `aryaos-firstboot` re-runs and picks a new suffix/hostname), re-expires the login password, then reboots. Keeps the OS, packages, and - by default - the network.
+Restores selected defaults without re-flashing. It restores AryaOS config from
+`/usr/share/aryaos/defaults`, deletes uploaded TAK certificates, and clears device identity and
+first-boot markers. The helper requests a restart for first-boot setup unless you pass
+`--no-reboot`. It keeps the OS, packages, and, by default, saved network settings.
 
 ```bash
 sudo aryaos-factory-reset                  # keep network; type the hostname to confirm; reboot
@@ -147,28 +150,39 @@ sudo aryaos-factory-reset --service        # non-interactive (Cockpit card)
 sudo aryaos-factory-reset --no-reboot      # reset but don't reboot (testing)
 ```
 
-- **Not a secure erase** - it restores/clears config but does not sanitize the media. For decommission use [`aryaos-zeroize`](#aryaos-zeroize).
+- **Not a secure erase** - neither factory reset nor [`aryaos-zeroize`](#aryaos-zeroize) guarantees media sanitization.
 - Per-gateway `/etc/default/<svc>` files are reset via `apt-get --reinstall` **only when online**. Offline they are left as-is.
-- Sensor services are stopped, hardware autodetection is re-armed, and safe-mode/crash-counter state is cleared so the intentional reboot returns with attached hardware freshly detected.
+- The reset attempts to stop sensor services and clear safe-mode state and the crash counter.
+  It clears the hardware autodetection marker so first-boot setup can check attached hardware again.
 - Same action as the **Factory reset** card. See [Factory reset](../operations/factory-reset.md).
 
 ## aryaos-zeroize {#aryaos-zeroize}
 
-**Best-effort** sanitization for decommission or capture. It removes keys, credentials, logs,
-recorded tracks, and device identity. It restores the default site and COTBridge targets.
-It also replaces and expires the `pi` password, removes authorized keys, overwrites free space,
-and issues TRIM. The device then reboots to a clean first-boot state. Prior passwords and SSH keys
-no longer work.
+Zeroize attempts to delete selected files and credentials and clear device identity.
+These targets include selected keys, logs, and recorded tracks. Zeroize requests a restart
+unless you pass `--no-reboot`. A Cockpit start request does not confirm completion.
+
+!!! danger "Data loss and flash-media limitation"
+    You cannot undo Zeroize. Back up any data or configuration that you must keep.
+    Zeroize does not guarantee secure erasure. Flash media can retain old data.
+    Data and credentials can remain even with the default settings.
+    With `--keep-network`, saved network passwords can remain.
+    Do not rely on Zeroize alone before the media leaves your control.
+    If your organization requires media sanitization, follow its approved procedure.
+
+Direct shell use of `--service` skips the interactive warning and confirmation prompt.
+Cockpit asks for confirmation separately. That protection does not apply to shell commands.
+A failed request to keep networks can leave that option set for a later Zeroize service run in the same boot.
+Saved connections and the hotspot password can remain without `--keep-network` in service mode.
 
 ```bash
-sudo aryaos-zeroize                  # wipe everything incl. saved networks; type "ERASE <hostname>" to confirm; reboot
-sudo aryaos-zeroize --keep-network   # preserve saved Wi-Fi/NetworkManager connections (they hold PSKs)
-sudo aryaos-zeroize --service        # non-interactive (Cockpit card, which required a confirmation phrase)
-sudo aryaos-zeroize --no-reboot      # wipe but don't reboot (testing)
+sudo aryaos-zeroize                  # type "ERASE <hostname>" to confirm; attempts network removal and requests restart
+sudo aryaos-zeroize --keep-network   # skip removal of saved connections and the hotspot password
+sudo aryaos-zeroize --service        # no interactive warning or confirmation prompt
+sudo aryaos-zeroize --no-reboot      # skip the restart request
 ```
 
-!!! danger "Flash-media limitation"
-    On flash (microSD/eMMC/NVMe), wear-leveling means overwrite + TRIM are **best-effort, not a guarantee** that prior contents are unrecoverable. For a hard guarantee use full-disk encryption + crypto-erase (roadmap) or physically destroy the media. Same action as the **Zeroize** card. This requires a typed confirmation phrase. See [Zeroize](../operations/zeroize.md).
+See [Zeroize](../operations/zeroize.md) for the targets and confirmation steps.
 
 ## aryaos-firstboot.sh {#aryaos-firstboot}
 
