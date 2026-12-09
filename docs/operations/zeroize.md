@@ -1,86 +1,75 @@
-# Zeroize (secure sanitize)
+# Zeroize
 
-**Zeroize** removes secrets, credentials, keys, logs, recorded tracks, and device identity.
-It then issues TRIM, overwrites free space, and reboots to a clean first-boot state.
-Use it when you decommission a unit or when a unit is at risk of capture.
+!!! caution "Data loss"
+    Before you start, back up any data or configuration that you must keep.
+    You cannot undo Zeroize.
 
-The device is **not bricked.** After zeroize, it reboots into a clean first-boot
-state. The device remains usable, but it contains no operator secrets.
-The prior `pi` password and every SSH authorized key stop working. AryaOS
-restores the published bootstrap password and expires it, so the next local or
-SSH login must replace it before administering the unit.
+!!! danger "Flash-media limitation"
+    Do not rely on Zeroize alone before the media leaves your control.
+    Zeroize does not guarantee secure erasure. Flash media can retain old data.
+    Data and credentials can remain even with the default settings.
+    If you keep saved networks, saved passwords can remain.
+    If your organization requires media sanitization, follow its approved procedure.
 
-!!! danger "Flash-media limitation - read this before you rely on zeroize"
-    On flash media (microSD, eMMC, NVMe) **wear-leveling means overwriting a
-    file or free space does *not* guarantee the prior contents are
-    unrecoverable.** The controller can have written your data elsewhere, and
-    Old physical blocks can persist beyond the reach of software.
+**Zeroize** attempts to delete selected files and credentials and clear device identity.
+It requests a restart for first-boot setup. It does not reinstall the operating system.
+On flash media (microSD, eMMC, NVMe), wear leveling can leave old data in blocks that software cannot reach.
 
-    Zeroize removes secrets, shreds their current blocks, issues TRIM, and
-    overwrites free space as a **best effort** - nothing more. It is honest
-    hygiene, not a hardware guarantee.
+## What Zeroize targets {#what-gets-erased}
 
-    **For a hard guarantee, you need one of:**
+Zeroize (`/usr/local/sbin/aryaos-zeroize`) attempts to overwrite and remove the files it targets.
+Where the overwrite and removal fail, the helper can fall back to deletion alone.
+These operations are best effort.
 
-    - **Full-disk encryption with key destruction (crypto-erase)** - if the data
-      was only ever written in encrypted form, erase the key. The data becomes
-      unrecoverable, regardless of where the controller put the ciphertext. *(Full-disk
-      encryption is on the AryaOS roadmap as the stronger sanitization path.)*
-    - **Physical destruction of the media** - the only unconditional guarantee.
-
-    Treat zeroize as the software best-effort layer, not a substitute for
-    crypto-erase or physical destruction when the threat model demands
-    certainty.
-
-## What gets erased
-
-Zeroize (`/usr/local/sbin/aryaos-zeroize`) shreds each file (single pass +
-zero - multi-pass is pointless on flash), then removes it. In order, it wipes:
-
-| Category | What is destroyed |
+| Category | What Zeroize targets |
 | --- | --- |
 | **TLS / TAK key material** | `/etc/aryaos/tls`, `/etc/cotbridge/tls`, the per-gateway `tls` trees, the snakeoil key, and `/etc/lighttpd/ssl`. |
-| **SSH host keys** | Wiped, then **regenerated** (`ssh-keygen -A`) so SSH still works after the reboot. |
-| **VPN state** | `tailscale logout`, then `/var/lib/tailscale` wiped. |
-| **Node-RED credentials** | `flows_cred.json` wiped. admin password reset to a **random, unrecorded** value (rotate it from the web console after reboot). |
-| **Recorded tracks & local files** | `/var/www/html/recorder` (recorded CoT), `/var/lib/aryaos/backups`, `/var/lib/aryaos/support`, and the state JSON files. |
-| **Saved networks** | `/etc/NetworkManager/system-connections` and the comitup hotspot password - **wiped by default** (they hold PSKs). `--keep-network` preserves them. |
-| **Site configuration** | Shreds the operator copies of `aryaos-config.txt` and `cotbridge.ini`, then restores both packaged defaults. This removes secrets and the prior TAK Server hostname. |
-| **Login credentials & shell history** | Replaces and expires the `pi` password, locks root and other interactive local accounts, removes every SSH authorized key and lab-only sudo grant, and wipes root/per-user `.bash_history`. |
-| **Logs** | Rotates and vacuums journald (already RAM-volatile), then shreds anything on disk under `/var/log`. |
-| **Device identity** | Removes machine-id and firstboot markers so a **new** [`DEVICE_SUFFIX`](../reference/glossary.md#device_suffix)/hostname is derived on next boot. |
-| **Free space** | Fills each writable filesystem with zeros until full, deletes the fill, then runs `fstrim -av` to return blocks to the controller. |
+| **SSH host keys** | Targets the SSH host keys for removal and attempts to regenerate them (`ssh-keygen -A`). |
+| **VPN state** | Attempts `tailscale logout` if available and targets `/var/lib/tailscale`. |
+| **Node-RED credentials** | Targets `flows_cred.json` and attempts to set a random admin password if the password helper is available. |
+| **Recorded tracks & local files** | `/var/lib/cotbridge/tracks`, `/var/www/html/recorder` (recorded CoT), `/var/lib/aryaos/backups`, `/var/lib/aryaos/support`, and the state JSON files. |
+| **Saved networks** | Zeroize targets `/etc/NetworkManager/system-connections` and the onboarding hotspot password unless it retains network settings. See the warning below for service runs. |
+| **Site configuration** | Targets the operator copies of `aryaos-config.txt` and `cotbridge.ini`. Restores their packaged defaults if available. |
+| **Login credentials & shell history** | Replaces and expires the `pi` password if the account exists. Attempts to lock root and other interactive local accounts. Targets the default `authorized_keys` files, lab-only sudo grant, and root/per-user `.bash_history`. |
+| **Logs** | Attempts to rotate and vacuum the system journal and overwrite and remove files under `/var/log`. |
+| **Device identity** | Clears the machine ID and selected first-boot markers. First-boot setup can derive [`DEVICE_SUFFIX`](../reference/glossary.md#device_suffix) and the hostname again. |
+| **Free space** | Attempts to overwrite free space on the filesystem that contains `/var/lib/aryaos`, leaving a reserve. Then attempts `fstrim -av` if available. |
 
 The free-space overwrite is the slow step - the command prints *"overwriting
-free space (this can take a while)..."* while it runs. When it finishes the box
-reboots into a clean first-boot state.
+free space (this can take a while)..."* while it runs. This message does not verify erasure.
 
 !!! note "First login after zeroize"
     Use the published AryaOS bootstrap password and immediately choose a new
-    password when prompted. Any password or SSH key that worked before the
-    zeroize is intentionally invalid. A lab image also loses its lab key and
-    passwordless-sudo exception. Zeroize returns it to the release access
-    posture.
+    password when prompted. Zeroize targets the local credentials and SSH key files listed above.
 
 ## How to run it
 
 === "In Cockpit (recommended)"
 
+    A failed request to keep networks can leave that option set for a later Zeroize service run in the same boot.
+    Saved connections and the hotspot password can remain even if you leave the checkbox clear.
+
     1. Open **Cockpit > AryaOS Site > Zeroize**.
-    2. The card requires you to **type a confirmation phrase** - this is
-       destructive and irreversible, so there is no single-click path.
-    3. Confirm. The card runs the wipe (`--service`), overwrites free space, and
-       The box reboots clean.
+    2. To retain saved connections and the hotspot password, select
+       **Keep saved Wi-Fi networks (default: wipe them)**.
+    3. Type `ERASE <hostname>` with the device's hostname in place of `<hostname>`.
+    4. Select **Zeroize & reboot**.
+    5. To start Zeroize, confirm in the dialog.
+
+    The card requests the Zeroize service (`--service`). The service requests a restart at the end.
+    An accepted start request does not confirm that Zeroize has completed.
 
 === "From the shell"
 
     ```bash
-    sudo aryaos-zeroize                  # wipe everything incl. saved networks, then reboot
-    sudo aryaos-zeroize --keep-network   # preserve saved Wi-Fi/NetworkManager connections
-    sudo aryaos-zeroize --no-reboot      # do the wipe but stay up (testing)
+    sudo aryaos-zeroize
+    sudo aryaos-zeroize --keep-network
+    sudo aryaos-zeroize --no-reboot
     ```
 
-    Interactively, zeroize requires you to type an explicit phrase to proceed:
+    In interactive mode, read the data loss and flash-media notices before you confirm.
+    The installed tool can show the warning below. It does not guarantee full erasure or a clean first boot.
+    The example hostname is `aryaos-1a2b`.
 
     ```text
     !!! ZEROIZE: this destroys all keys, credentials, logs, tracks, and
@@ -90,24 +79,23 @@ reboots into a clean first-boot state.
 
     | Flag | Effect |
     | --- | --- |
-    | *(none)* | Wipe everything, **including** saved networks, then reboot. |
-    | `--keep-network` | Preserve saved Wi-Fi/NetworkManager connections (they contain PSKs - only for a box you are keeping on your own network). |
-    | `--service` | Non-interactive (used by the Cockpit card, which required the confirmation phrase). |
-    | `--no-reboot` | Do the wipe but do not reboot - for testing. |
+    | *(none)* | Attempts to remove saved connections and the hotspot password along with the other Zeroize targets. Requests a restart. |
+    | `--keep-network` | Skips removal of saved connections and the hotspot password. Saved passwords can remain. |
+    | `--service` | Direct shell use skips the interactive warning and confirmation prompt. Cockpit confirms separately. The same retention warning applies to any service-mode run. |
+    | `--no-reboot` | Runs Zeroize without its final restart request. |
 
 ## Zeroize vs. factory reset
 
-Zeroize is the secure counterpart to a [factory reset](./factory-reset.md).
-Factory reset restores config to defaults for **re-use** and keeps the network
-by default. Zeroize **destroys** everything for **decommission** and wipes the
-network by default. If the box will leave your control, use zeroize. See the
-[comparison table](./factory-reset.md#factory-reset-vs-zeroize).
+[Factory reset](./factory-reset.md) restores selected configuration to defaults for reuse.
+It keeps saved networks by default. Zeroize also targets logs and shell history.
+Zeroize targets saved connections and the hotspot password unless it retains network settings.
+Neither action guarantees secure erasure. See the [comparison table](./factory-reset.md#factory-reset-vs-zeroize).
 
 ## Related
 
 <div class="grid cards" markdown>
 
-- :material-backup-restore: **Factory reset** - the non-destructive clean-slate counterpart. [Factory reset](./factory-reset.md)
+- :material-backup-restore: **Factory reset** - restore selected defaults for reuse. [Factory reset](./factory-reset.md)
 - :material-shield-lock: **Security posture** - where zeroize fits in decommissioning. [Security posture](../security.md#decommissioning)
 - :material-console: **CLI helpers** - the full `aryaos-zeroize` reference. [CLI helpers](../reference/cli-helpers.md#aryaos-zeroize)
 
