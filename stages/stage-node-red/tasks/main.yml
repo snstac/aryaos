@@ -53,6 +53,7 @@
     owner: node-red
     group: node-red
     mode: "0640"
+    force: false
 
 # - name: Copy flows_cred.json
 #   ansible.builtin.copy:
@@ -129,10 +130,9 @@
     group: root
     mode: "0755"
 
-- name: Enable node-red service
+- name: Reload units without changing Node-RED enablement or run state
   ansible.builtin.systemd_service:
     name: nodered.service
-    enabled: true
     daemon_reload: true
 
 # FIXME: Doesn't work in Docker?

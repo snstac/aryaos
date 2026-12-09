@@ -106,6 +106,33 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             (4, 2, 7),
         )
 
+    def test_node_red_engine_io_and_ws_advisory_fixes(self):
+        # engine.io GHSA-v775-f652-7rv6 / GHSA-c8pq-854x-25q2 (fixed 6.6.13)
+        # and ws GHSA-37g9-w4hg-h9qr. engine.io 6.6.13 needs ws ^8.23, so the
+        # old ws ^7 override must not pin the dashboard's socket.io to ws 7.
+        package = json.loads(
+            (ROOT / "shared_files/node-red/package.json").read_text()
+        )
+        lock = json.loads(
+            (ROOT / "shared_files/node-red/package-lock.json").read_text()
+        )
+        packages = lock["packages"]
+
+        def version(name):
+            return tuple(
+                int(part) for part in packages[name]["version"].split(".")
+            )
+
+        self.assertGreaterEqual(version("node_modules/engine.io"), (6, 6, 13))
+        self.assertGreaterEqual(version("node_modules/ws"), (8, 23, 0))
+        self.assertEqual(package["overrides"]["engine.io"], "6.6.13")
+        self.assertEqual(package["overrides"]["ws"], "^8.23.1")
+        nested_ws = [
+            key for key in packages
+            if key.endswith("/node_modules/ws") and "engine.io" in key
+        ]
+        self.assertEqual(nested_ws, [])
+
     def test_gateway_plugin_scroll_release_floor_is_enforced(self):
         image_check = (ROOT / "scripts/verify-image.sh").read_text()
         hil_check = (

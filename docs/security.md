@@ -75,13 +75,10 @@ expiry), never in posture.
 
 ## Node-RED admin password
 
-Node-RED ships with a publicly known default admin password (`aryaos415`).
-The editor can run arbitrary code as the `node-red` user. **Change the password before
-fielding a unit**. Cockpit > AryaOS Site > *Node-RED admin password* does
-this in the browser. The backend is
-`/usr/local/sbin/aryaos-set-nodered-password` (reads the new password on
-stdin, bcrypt-hashes it with Node-RED's bundled bcryptjs, rewrites the
-`adminAuth` entry in `settings.js`, restarts Node-RED).
+Fresh images ship Node-RED disabled without a shared password. The editor can
+run code as the `node-red` user. Set a unique password in **Cockpit > AryaOS
+Site > Node-RED admin password** before you enable it. See [Node-RED](node-red.md)
+for access, upgrade warnings and recovery.
 
 ## Support bundles
 

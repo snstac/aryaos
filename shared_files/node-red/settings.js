@@ -77,7 +77,7 @@ module.exports = {
         type: "credentials",
         users: [{
             username: "admin",
-            password: "$2y$08$0X5zK55MLmyS7/PweuyFb.tb3e3xIiU2OtUQN.re2j1PaKjHyJBqC",
+            password: "ARYAOS_UNPROVISIONED",
             permissions: "*"
         }]
     },
@@ -121,8 +121,16 @@ module.exports = {
      * following properties can be used.
      * The `pass` field is a bcrypt hash of the password.
      * See https://nodered.org/docs/security.html#generating-the-password-hash
+     *
+     * AryaOS: the dashboard (/nr/ui) and every other node-defined endpoint use
+     * the SAME login as the editor. aryaos-set-nodered-password writes one
+     * bcrypt hash into both adminAuth and httpNodeAuth (first boot randomizes
+     * it); an overlay upgrade adds httpNodeAuth from the existing adminAuth
+     * hash (aryaos-set-nodered-password --sync-node-auth). The dashboard's
+     * socket.io endpoint is covered by ui.ioMiddleware below (same login).
+     * httpStatic is not used, so httpStaticAuth stays unset.
      */
-    //httpNodeAuth: {user:"user",pass:"$2a$08$zZWtXTja0fB1pzD4sHCMyOCMYz2Z6dNbM6tl8sJogENOMcxWV9DN."},
+    httpNodeAuth: {user: "admin", pass: "ARYAOS_UNPROVISIONED"},
     //httpStaticAuth: {user:"user",pass:"$2a$08$zZWtXTja0fB1pzD4sHCMyOCMYz2Z6dNbM6tl8sJogENOMcxWV9DN."},
 
 /*******************************************************************************
@@ -531,7 +539,30 @@ module.exports = {
      *  middleware:{function or array}, (req,res,next) - http middleware
      *  ioMiddleware:{function or array}, (socket,next) - socket.io middleware
      */
-    //ui: { path: "ui" },
+    // aryaos-ui-io-auth: the dashboard's socket.io endpoint is attached to the
+    // HTTP server, not the node router, so httpNodeAuth does not cover it.
+    // Check the same Basic credential here; deny on any error. Added on
+    // upgrade by aryaos-set-nodered-password --sync-node-auth.
+    ui: {
+        path: "ui",
+        ioMiddleware: function (socket, next) {
+            try {
+                const auth = module.exports.httpNodeAuth;
+                const hdr = String((socket.request.headers || {}).authorization || "");
+                const m = /^Basic\s+(\S+)$/i.exec(hdr);
+                const cred = m ? Buffer.from(m[1], "base64").toString("utf8") : "";
+                const i = cred.indexOf(":");
+                const bcrypt = require(require.resolve("bcryptjs", {
+                    paths: [require("path").dirname(require.main.filename), __dirname],
+                }));
+                if (auth && i > 0 && cred.slice(0, i) === auth.user
+                    && bcrypt.compareSync(cred.slice(i + 1), auth.pass)) {
+                    return next();
+                }
+            } catch (e) { /* deny below */ }
+            next(new Error("Unauthorized"));
+        },
+    },
 
     /** Colourise the console output of the debug node */
     //debugUseColors: true,
@@ -595,4 +626,14 @@ module.exports = {
     //    *   - reason: if result is false, the HTTP reason string to return
     //    */
     //},
+}
+
+// AryaOS stock startup gate: do not open a listener before provisioning.
+{
+    const user = module.exports.adminAuth?.users?.[0];
+    const auth = module.exports.httpNodeAuth;
+    if (!user?.username || user.username !== auth?.user || user.password !== auth.pass
+        || !/^\$2[aby]\$(0[4-9]|[12][0-9]|3[01])\$[./A-Za-z0-9]{53}$/.test(user.password)) {
+        throw new Error("Node-RED credentials are not provisioned. Set its password in Cockpit > AryaOS Site.");
+    }
 }

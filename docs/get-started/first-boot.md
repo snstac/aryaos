@@ -50,7 +50,7 @@ Before you field a unit, walk this checklist. Each item links to the fuller page
 
 - [ ] **Change the `pi` login password.** Forced at first login on release images. Set a strong password.
 - [ ] **Set a Wi-Fi hotspot (WPA2) password.** The onboarding hotspot is open by default. In **Cockpit > AryaOS Site > Onboarding hotspot password**, set a WPA2 passphrase of 8-63 characters. See [Wi-Fi & onboarding hotspot](../networking/wifi-hotspot.md).
-- [ ] **Rotate the Node-RED admin password.** AryaOS ships Node-RED with a publicly known default admin password. The Node-RED editor can run arbitrary code. Rotate it in **Cockpit > AryaOS Site > Node-RED admin password** (or run [`aryaos-set-nodered-password`](../reference/cli-helpers.md#aryaos-set-nodered-password)). See [Node-RED dashboard](../node-red.md).
+- [ ] **Optional: Set a Node-RED password.** Set it in **Cockpit > AryaOS Site > Node-RED admin password** before you enable Node-RED. See [Node-RED](../node-red.md).
 - [ ] **(Optional) Join a VPN.** For remote management, join the device to Tailscale from **Cockpit > AryaOS Site > VPN**. See [VPN (Tailscale)](../networking/vpn-tailscale.md).
 
 !!! tip "Review the full security posture"
