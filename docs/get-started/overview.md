@@ -72,9 +72,9 @@ The same URL schemes, the same site-wide configuration file. See the full
 
 ## Managed from the browser
 
-AryaOS is designed so an operator **never needs to SSH in**. A hardened
-[Cockpit](https://cockpit-project.org/) web console on port 9090 (reachable over
-HTTPS) exposes:
+Open `https://aryaos-xxxx.local/admin/` to use [Cockpit](https://cockpit-project.org/).
+Before you log in, follow the [certificate instructions](first-boot.md#connect-to-the-device).
+Cockpit provides:
 
 - **The AryaOS Site page** - TAK destination, TLS certificates, TAK Server
   enrollment, device role, radios, updates, VPN, hotspot password, support
