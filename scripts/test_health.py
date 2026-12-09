@@ -82,9 +82,9 @@ class GatewayHealthTestCase(unittest.TestCase):
             HEALTH.APPS,
             (
                 "cotbridge", "gpscot", "lincot", "gutcheck", "adsbcot",
-                "aiscot", "acarscot", "aprscot", "gdlcot",
+                "aiscot", "aprscot", "gdlcot",
                 "dronecot-dji", "dronecot-wifi", "dronecot-ble",
-                "dronecot-dronescout", "sikw00fcot", "sapientcot",
+                "dronecot-dronescout", "sikw00fcot",
             ),
         )
 

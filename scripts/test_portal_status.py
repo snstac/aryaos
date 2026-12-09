@@ -293,13 +293,13 @@ class TakGatewayTestCase(unittest.TestCase):
         self.assertEqual(item["state"], "degraded")
         self.assertEqual(item["active_state"], "degraded")
 
-    def test_gateway_inventory_includes_acarscot(self):
+    def test_gateway_inventory_contains_only_public_items(self):
         with mock.patch.object(
             PORTAL, "_gateway_item", side_effect=lambda unit_id, *_args: {"id": unit_id}
         ):
             result = PORTAL.gather_tac_gateways()
 
-        self.assertIn("acarscot", {item["id"] for item in result["items"]})
+        self.assertEqual({item["id"] for item in result["items"]}, {"cotbridge", "lincot", "adsbcot", "aiscot", "dronecot", "sikw00fcot"})
 
 
 class HardwareAbsentExecConditionTestCase(unittest.TestCase):
@@ -391,15 +391,13 @@ class PortalMarkupTestCase(unittest.TestCase):
             'index-file.names = ( "index-v2.html", "index.html" )', config
         )
 
-    def test_sensor_strip_has_acars_and_sdr_chips(self):
+    def test_sensor_strip_has_sdr_chip(self):
         root = Path(__file__).parents[1] / "shared_files/aryaos/html"
         html = (root / "index.html").read_text(encoding="utf-8")
         javascript = (root / "js/portal-landing.js").read_text(encoding="utf-8")
 
-        self.assertIn('id="aos-tak-chip-acarscot"', html)
         self.assertIn('id="aos-tak-chip-sdr"', html)
         self.assertIn("function fillSdrChip(radios)", javascript)
-        self.assertIn('"acarscot"', javascript)
 
 
 if __name__ == "__main__":

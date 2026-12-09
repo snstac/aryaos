@@ -358,7 +358,7 @@
   }
 
   function fillTakGateways(tg) {
-    var ids = ["adsbcot", "aiscot", "acarscot", "dronecot", "sikw00fcot"];
+    var ids = ["adsbcot", "aiscot", "dronecot", "sikw00fcot"];
     if (!tg || tg.ok === false) {
       showTakErr(tg && tg.error ? tg.error : "TAK gateway status unavailable.");
       ids.forEach(function (id) {
@@ -641,7 +641,6 @@
     adsbcot: "aos-tak-chip-adsbcot",
     dronecot: "aos-tak-chip-dronecot",
     aiscot: "aos-tak-chip-aiscot",
-    acarscot: "aos-tak-chip-acarscot",
     sikw00fcot: "aos-tak-chip-sikw00fcot",
   };
   function loadStatus() {

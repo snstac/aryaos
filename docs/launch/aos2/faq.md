@@ -73,7 +73,7 @@ No. AOS2 ships optional sensor services disabled. The first-boot capability
 scan enables receivers it can identify safely. Operators can then choose exact
 capabilities or apply an air, maritime, C-UAS, multi-sensor, or relay role.
 
-Network-only sensors such as SAPIENT are not auto-detected. One SDR also cannot
+One SDR cannot
 decode several frequencies simultaneously. Add receivers or retask the one you
 have.
 
@@ -87,8 +87,6 @@ Depending on attached hardware and configuration:
 - Remote ID through a dedicated MAVLink receiver such as DroneScout.
 - DJI DroneID through a compatible AntSDR integration.
 - SiK/MAVLink telemetry.
-- SAPIENT BSI Flex 335 reports.
-- position-bearing ACARS messages.
 - APRS over local RF.
 - GNSS position and time.
 

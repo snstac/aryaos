@@ -98,7 +98,7 @@ sudo aryaos-role set air    # enable this role's units, disable the rest, persis
 | `cuas` | Drones (`dronecot-dji`, other `dronecot-*`, `sikw00fcot`) |
 | `relay` | CoT routing only - no sensors |
 
-`air` is computed, not stored: it is the union of `manned` and `unmanned`, so it tracks any future change to either one. ACARS has no preset. Add it on top of `manned` with `aryaos-role caps adsb acars` once a VHF antenna is attached. The ADS-B decoder unit follows `ARYAOS_ADSB_DECODER` (`readsb` or `dump1090_fa`). Units missing from the image are skipped, not errors. See [Device roles](../config/device-roles.md).
+`air` is computed, not stored: it is the union of `manned` and `unmanned`, so it tracks any future change to either one. The ADS-B decoder unit follows `ARYAOS_ADSB_DECODER` (`readsb` or `dump1090_fa`). Units missing from the image are skipped, not errors. See [Device roles](../config/device-roles.md).
 
 !!! note "The Cockpit select lives in a companion package"
     This file's `aryaos-role list` JSON is what the Cockpit "Device role" card reads to build and preselect its drop-down. The card markup itself ships in `cockpit-aryaos`, a separate repository and package from this one. Adding matching `<select>` options and labels for `manned`/`unmanned`/`air` needs a companion change there.

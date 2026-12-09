@@ -39,7 +39,7 @@ configuration set. Missing paths are skipped, not errors.
 | --- | --- |
 | **Site & CoT config** | `/etc/aryaos` (site config + TLS material), `/etc/cotbridge.ini`, `/etc/cotbridge` (lanes + TLS). |
 | **Onboarding / hotspot** | `/etc/comitup.conf`, `/etc/comitup.json`. |
-| **Gateway and decoder defaults** | `/etc/default/{acarsdec,adsbcot,aiscot,dronecot,lincot,gpscot,gdlcot,sikw00fcot,cotbridge,gpsd}` and the `/etc/{adsbcot,aiscot,dronecot,lincot}` config trees. |
+| **Gateway and decoder defaults** | `/etc/default/{adsbcot,aiscot,dronecot,lincot,gpscot,gdlcot,sikw00fcot,cotbridge,gpsd}` and the `/etc/{adsbcot,aiscot,dronecot,lincot}` config trees. |
 | **Secrets** *(full backup only)* | `/etc/NetworkManager/system-connections` (Wi-Fi PSKs), `/etc/default/gutcheck` (web token and runtime settings), Node-RED `settings.js` and `flows_cred.json`, and the TLS key material inside the config trees above. |
 
 Every archive carries a `MANIFEST.txt` with its time, hostname, AryaOS version,

@@ -16,12 +16,10 @@ Open any gateway page from Cockpit's left menu.
 | DroneCOT DroneScout | `dronecot-dronescout` | `/etc/default/dronecot-dronescout` | Open Drone ID > CoT |
 | DroneCOT Wi-Fi Remote ID | `dronecot-wifi` | `/etc/default/dronecot-wifi` | Wi-Fi Remote ID > CoT |
 | DroneCOT Bluetooth Remote ID | `dronecot-ble` | `/etc/default/dronecot-ble` | Bluetooth Remote ID > CoT |
-| ACARS | `acarscot` | `/etc/default/acarscot` | ACARS > CoT |
 | GDL90 | `gdlcot` | `/etc/default/gdlcot` | CoT > EFB traffic |
 | SiK telemetry | `sikw00fcot` | `/etc/default/sikw00fcot` | MAVLink > CoT |
 | GutCheck | `gutcheck` | `/etc/default/gutcheck` | Tactical discovery and health |
 | aprscot | `aprscot` | `/etc/default/aprscot` | APRS (KISS TNC / APRS-IS) > CoT |
-| sapientcot | `sapientcot` | `/etc/default/sapientcot` | SAPIENT (BSI Flex 335) C-UAS / ISR > CoT |
 | lincot | `lincot` | `/etc/default/lincot` | This host's position/beacon > CoT |
 | gps | *(gpsd)* | - | On-board GNSS receiver |
 | gpscot | `gpscot` | `/etc/default/gpscot` | Network GPS to ATAK/WinTAK |
@@ -64,7 +62,7 @@ A representative slice of the aiscot form:
 | `UNDERWAY_ONLY` | boolean | `false` | Drop anchored/moored vessels |
 | `COT_STALE` | number | `3600` | CoT stale timeout (seconds) |
 
-Dedicated gateway pages expose their own variables. ACARS, GDL90, SiK, and GutCheck use smaller management pages.
+Dedicated gateway pages expose their own variables. GDL90, SiK, and GutCheck use smaller management pages.
 
 ### Debug / logs card
 

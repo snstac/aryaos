@@ -40,8 +40,6 @@ Status terms:
 | Dedicated Remote ID receiver | New | Not explicitly integrated | Protocol-validated DroneScout MAVLink receiver support | Reliable integration without mistaking arbitrary serial adapters |
 | DJI DroneID | New | Not integrated as a managed capability | AntSDR/DJICOT path, console access, and feed health | Adds DJI aircraft and pilot/home information where broadcast |
 | SiK/MAVLink telemetry | New | Not integrated | SiKW00FCOT managed capability | Put local UAS telemetry into TAK |
-| SAPIENT | New | Not integrated | BSI Flex 335 DetectionReport gateway and Cockpit page | Bridge compatible C-UAS sensor/fusion systems into TAK |
-| ACARS | New | Not integrated | VHF decoder plus ACARSCOT for supported position reports | Add position-bearing aviation messages from wideband SDR builds |
 | APRS over RF | Improved | APRS listed as a bundled gateway | Offline RTL-SDR to Dire Wolf to APRSCOT path | Receive local amateur-radio position traffic without APRS-IS |
 | Own position | Improved | Static/GPS position support | LINCOT host beacon with gpsd position, HAE, CE/LE, motion, and health | The gateway is a visible, self-describing TAK node |
 | Network GPS | New | Not provided | GPSCOT sends CoT position and NMEA to ATAK/WinTAK clients | Share one receiver with connected end-user devices |
@@ -147,8 +145,8 @@ The launch uses these names as examples, not as separate AOS2 editions:
 |---|---|
 | **AryaAir / AirTAK** | ADS-B, UAT, GNSS, GDL90 |
 | **AryaSea** | AIS and GNSS |
-| **AryaUAS** | Wi-Fi/BLE/dedicated Remote ID, DJI DroneID, SiK/MAVLink, SAPIENT |
-| **DragonEgg** | LimeSDR, ACARS, broad SoapySDR analysis, and GNSS |
+| **AryaUAS** | Wi-Fi/BLE/dedicated Remote ID, DJI DroneID, SiK/MAVLink |
+| **DragonEgg** | LimeSDR, broad SoapySDR analysis, and GNSS |
 
 The exact receiver, antenna, power, and regulatory requirements still depend on
 The mission and jurisdiction. See [Hardware and requirements](../../get-started/hardware.md).

@@ -40,7 +40,7 @@ before login.
 
 ## Landing page features (current)
 
-- **Sensors & Gateways:** AIRCRAFT requires ADS-B (`adsb`). UAS requires Remote ID (`rid`) or DJI (`dji`). MARITIME requires AIS (`ais`). The detailed view also shows ACARS (`acars`) and SiK (`sik`) when configured. SENSORS excludes gateways that are disabled, absent, unavailable, or outside the configured capabilities.
+- **Sensors & Gateways:** AIRCRAFT requires ADS-B (`adsb`). UAS requires Remote ID (`rid`) or DJI (`dji`). MARITIME requires AIS (`ais`). The detailed view also shows SiK (`sik`) when configured. SENSORS excludes gateways that are disabled, absent, unavailable, or outside the configured capabilities.
 - **Hero - system health:** Shows CPU temperature, load, and power state from `system` in JSON. The sandbox exposes only `/dev/vcio_gencmd` for Pi telemetry. Unavailable telemetry appears as **UNKNOWN**.
 - **Connection & status:** Shows hostname, FQDN, primary IP, IPv4 addresses, and uptime in grouped rows.
 - **GNSS:** Shows the gpsd position, altitude, accuracy, grid, satellites, motion, and fix-quality status.

@@ -19,7 +19,7 @@ counts immediately before publication.
 | Broad SDR support | `aryaos-sdr`; `aryaos-capability-scan`; SDR docs | Name RTL-SDR, Airspy, HackRF, LimeSDR/SoapySDR; do not say every SDR/job combination works |
 | Network SDR sharing | `docs/config/network-sdr.md` and related units | Explicitly opt-in, unauthenticated, firewall-closed by default |
 | Spectrum/ZMeta and demod tools | `aryaos-spectrum-survey`; `aryaos-sdr-fm`; tests | Technical highlight; AM is experimental |
-| ADS-B/UAT, AIS, RID, DJI, SiK, SAPIENT, ACARS, APRS, GNSS | package manifest, stage installs, role/capability helpers, deployment docs | Distinguish installed/available from auto-detected; position-bearing ACARS only |
+| ADS-B/UAT, AIS, RID, DJI, SiK, APRS, GNSS | package manifest, stage installs, role/capability helpers, deployment docs | Distinguish installed/available from auto-detected |
 | GNSS integrity indicators | `cockpit-gps` package, image floor, and package history | Say indicators/warnings, not certified anti-spoof protection |
 | ForeFlight/GDL90 output | `gdlcot` manifest/role, `docs/deploy/foreflight-gdl90.md` | Converts CoT aircraft tracks; no claim of certified avionics |
 | COTBridge hub and lanes | `docs/reference/software-suite.md`; `docs/admin/cotbridge-lanes.md`; config templates | Feeders to loopback bus, lanes to external destinations |
@@ -39,7 +39,7 @@ counts immediately before publication.
 | Media longevity | zram/fstrim/tmpfs configs; media docs/HIL | “Reduces write amplification,” never “prevents media failure” |
 | Firewall/fail2ban/SSH/TLS hardening | `docs/security.md`; firewalld assets; verifier/HIL | “Hardened”; never “unhackable,” FIPS validated, or STIG compliant |
 | Signed packages and SBOMs | snstac sources/key; workflow SBOM steps; release assets | Every published image release should have both formats; verify stable asset list |
-| Four-node closing fleet | `docs/agent-handoff.md` 2026-08-16; lifecycle evidence directory | State lab fleet and covered roles; do not imply a production fleet size |
+| Four-node closing fleet | Lifecycle evidence directory | State lab fleet and covered roles; do not imply a production fleet size |
 | 165 local tests | handoff 2026-08-16 closing summary | Recheck against current HEAD if code changes before release |
 | 5,000 events/node at about 675/s, zero write errors | handoff 2026-08-13 load test | Test evidence, not a guaranteed sustained capacity |
 | Extended soak had no failed units/throttling/probe failures/restart growth | handoff 2026-08-13; burn-in summary | Say “during the measured window”; do not call it eight hours |

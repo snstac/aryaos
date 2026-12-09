@@ -9,7 +9,7 @@ decommissioning.
 ## Highlights
 
 - ADS-B/UAT, AIS, Wi-Fi and Bluetooth Remote ID, DroneScout, DJI DroneID,
-  SiK/MAVLink, SAPIENT, ACARS, offline APRS, and GNSS.
+  SiK/MAVLink, offline APRS, and GNSS.
 - Conservative hardware discovery and air, maritime, C-UAS, multi-sensor, and
   relay roles.
 - COTBridge routing to Mesh SA, TAK Server, other networks, and local recording.

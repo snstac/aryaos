@@ -84,7 +84,7 @@ Every gateway on AryaOS is managed from a browser UI built on [Cockpit](https://
 
 | Plugin | Manages |
 |---|---|
-| [cockpit-aryaos](https://github.com/snstac/cockpit-aryaos) | AryaOS Site plus ACARS, GDL90, SiK, and GutCheck management pages |
+| [cockpit-aryaos](https://github.com/snstac/cockpit-aryaos) | AryaOS Site plus GDL90, SiK, and GutCheck management pages |
 | [cockpit-adsbcot](https://github.com/snstac/cockpit-adsbcot) | ADSBCOT (aircraft) |
 | [cockpit-aiscot](https://github.com/snstac/cockpit-aiscot) | AISCOT (vessels) |
 | [cockpit-dronecot](https://github.com/snstac/cockpit-dronecot) | DJI, DroneScout, Wi-Fi, and Bluetooth DroneCOT services |

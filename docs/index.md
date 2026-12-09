@@ -74,7 +74,7 @@ own GPS position - on one box, in one picture.
 ## What it can hear
 
 Capabilities are named after the signal, not after a product - `adsb`, `ais`,
-`wifi-rid`, `ble-rid`, `rid`, `dji`, `sik`, `sapient`, `acars`. They are exactly the names
+`wifi-rid`, `ble-rid`, `rid`, `dji`, `sik`. They are exactly the names
 You type, the names the box reports, and the names on the map.
 
 The image ships with every sensor **switched off**. On first boot, AryaOS finds
@@ -91,8 +91,6 @@ freely - it will tell you when two capabilities want the same radio.
 | **Remote ID** - receiver | `rid` | Remote ID via a dedicated receiver, over **MAVLink** | BlueMark DroneScout DS110 |
 | **DJI DroneID** | `dji` | DJI aircraft and the pilot's position | AntSDR E200 |
 | **MAVLink telemetry** | `sik` | Drone telemetry from a SiK radio | SiK / SiKW00F radio |
-| **SAPIENT C-UAS** | `sapient` | Counter-UAS sensors speaking BSI Flex 335 | Networked sensor |
-| **ACARS** | `acars` | Position-bearing aircraft messages | VHF-capable SDR, such as LimeSDR |
 
 Two things are **not** capabilities, because they are not optional receivers:
 **GPS** (a USB receiver, shared with every connected device via gpsd) and **APRS**

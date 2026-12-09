@@ -39,7 +39,7 @@ works out what it can do.
   SDR and turn vessel traffic into native TAK tracks.
 - **Counter-UAS:** receive ASTM Remote ID over Wi-Fi, Bluetooth, or a dedicated
   DroneScout receiver; receive DJI DroneID through AntSDR; and ingest MAVLink
-  or SAPIENT sensor reports.
+  telemetry.
 - **Multi-sensor sites:** combine aircraft, vessel, drone, radio, and ownship
   data in one TAK picture.
 - **Relay nodes:** move CoT between local networks, Mesh SA, and TAK Server even
@@ -164,7 +164,7 @@ image and verifies its packages, units, files, permissions, security mode, and
 version floors before publication.
 
 The closing AOS2 candidate was then exercised on a four-node hardware fleet
-covering ADS-B, AIS, Remote ID, ACARS, GNSS, TAK enrollment, backup and restore,
+covering ADS-B, AIS, Remote ID, GNSS, TAK enrollment, backup and restore,
 support bundles, reset behavior, and real service health. Load testing delivered
 5,000 generated CoT events per node at roughly 675 events per second with zero
 COTBridge write errors. Longer soak testing recorded no failed units,

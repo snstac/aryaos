@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 IP = "/usr/sbin/ip"
 UPTIME = "/usr/bin/uptime"
 SITE_CONFIG = "/etc/aryaos/aryaos-config.txt"
-KNOWN_CAPABILITIES = {"adsb", "ais", "acars", "dji", "wifi-rid", "ble-rid", "rid", "sik", "sapient"}
+KNOWN_CAPABILITIES = {"adsb", "ais", "dji", "wifi-rid", "ble-rid", "rid", "sik"}
 GPSD_HOST = "127.0.0.1"
 GPSD_PORT = 2947
 SYSTEMCTL = "/usr/bin/systemctl"
@@ -891,12 +891,11 @@ def gather_tac_gateways():
         ("lincot", "GNSS→TAK", "GNSS", ("lincot",)),
         ("adsbcot", "ADS-B→TAK", "ADS-B", ("adsbcot",)),
         ("aiscot", "AIS→TAK", "AIS", ("aiscot",)),
-        ("acarscot", "ACARS→TAK", "ACARS", ("acarscot",)),
         (
             "dronecot",
             "UAS / Remote ID→TAK",
             "UAS",
-            ("dronecot-dji", "dronecot-wifi", "dronecot-ble", "dronecot-dronescout", "sapientcot"),
+            ("dronecot-dji", "dronecot-wifi", "dronecot-ble", "dronecot-dronescout"),
         ),
         ("sikw00fcot", "SiK→TAK", "SiK", ("sikw00fcot",)),
     )

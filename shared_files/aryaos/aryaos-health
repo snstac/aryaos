@@ -14,7 +14,6 @@ APPS = (
     "gutcheck",
     "adsbcot",
     "aiscot",
-    "acarscot",
     "aprscot",
     "gdlcot",
     "dronecot-dji",
@@ -22,7 +21,6 @@ APPS = (
     "dronecot-ble",
     "dronecot-dronescout",
     "sikw00fcot",
-    "sapientcot",
 )
 
 STATUS_ROOT = Path("/run")

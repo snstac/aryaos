@@ -61,12 +61,11 @@ df -h /tmp /var/tmp
 sudo -n true
 sudo -n grep '^Defaults maxseq=128$' /etc/sudoers.d/aryaos
 sudo -n find /var/log/sudo-io -mindepth 3 -maxdepth 3 -type d | wc -l
-sudo -n find /tmp /var/tmp -maxdepth 1 -type f -user acarscot -name 'tmp*.pem'
 ```
 
 A current image must accept passwordless sudo and report the `maxseq` line. It must keep
 no more than 128 completed I/O sessions, leave all three tmpfs mounts below 95%
-use, and produce no ACARSCOT PEM listing. The HIL service and security modules
+use. The HIL service and security modules
 check the configuration and capacity automatically:
 
 ```bash

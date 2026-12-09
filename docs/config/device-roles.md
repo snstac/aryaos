@@ -17,17 +17,17 @@ Roles only toggle the **sensor** units on top of that core. This means a unit al
 
 | Role | Purpose | Sensor units enabled |
 |------|---------|----------------------|
-| `multi` | All pipelines (default) | ADS-B + AIS + DJI + DroneScout + SiK + SAPIENT |
+| `multi` | All pipelines (default) | ADS-B + AIS + DJI + DroneScout + SiK |
 | `air` | Manned and unmanned air picture | Manned units + unmanned units (below) |
 | `manned` | Crewed aircraft only | `<decoder>`, `dump978-fa`, `adsbcot`, `gdlcot` |
 | `unmanned` | Passive drone detection only | `dronecot-dji`, `dronecot-dronescout` |
 | `maritime` | Vessels only (AIS) | `ais-catcher`, `aiscot` |
-| `cuas` | Counter-UAS (drones) | `dronecot-dji`, `dronecot-dronescout`, `sikw00fcot`, `sapientcot` |
+| `cuas` | Counter-UAS (drones) | `dronecot-dji`, `dronecot-dronescout`, `sikw00fcot` |
 | `relay` | CoT routing only | *(none)* |
 
 `<decoder>` is the 1090 MHz decoder chosen by [`ARYAOS_ADSB_DECODER`](./site-config.md#ads-b-radios): `readsb` (default) or `dump1090-fa`.
 
-`air` is not a separate unit list. `aryaos-role` computes it as the union of `manned` and `unmanned`. The two component roles stay the single source of truth for what an air picture means. `manned` does not include ACARS: ACARS needs a dedicated VHF antenna that discovery never assumes is present, so add it on top with `sudo aryaos-role caps adsb acars`. `unmanned` does not include SiK telemetry or SAPIENT: those are C-UAS sensor fusion, not drone detection, and stay in `cuas`. Both `dji` and `rid` skip cleanly with no attached receiver, the same property `multi` and `cuas` already use to enable both unconditionally.
+`air` is not a separate unit list. `aryaos-role` computes it as the union of `manned` and `unmanned`. The two component roles stay the single source of truth for what an air picture means. SiK telemetry is part of `cuas`, not `unmanned`. Both `dji` and `rid` skip cleanly with no attached receiver, the same property `multi` and `cuas` already use to enable both unconditionally.
 
 !!! warning "A behavior change for boxes already set to air"
     Before this split, `air` meant exactly `adsb rid`. It now means `adsb dji rid`: a crewed and uncrewed air picture gains passive DJI DroneID detection on top of ADS-B/UAT and Remote ID. This only changes a box on a deliberate re-apply (Cockpit **Apply role**, or `aryaos-role set air`). Routine boot and package-upgrade paths re-apply the stored `ARYAOS_CAPABILITIES` string as-is. A fielded box already on `air` keeps its current `adsb rid` set until an operator re-applies the role.
@@ -40,12 +40,10 @@ The exact unit sets, from `aryaos-role`:
 | AIS (`maritime`, `multi`) | `ais-catcher`, `aiscot` |
 | DroneScout Remote ID (`air`, `unmanned`, `cuas`, `multi`) | `dronecot-dronescout` |
 | DJI DroneID (`air`, `unmanned`, `cuas`, `multi`) | `dronecot-dji` |
-| Other C-UAS (`cuas`, `multi`) | `sikw00fcot`, `sapientcot` |
+| Other C-UAS (`cuas`, `multi`) | `sikw00fcot` |
 
 !!! note "Units missing from your image are skipped"
-    Applying a role enables the role's units and disables all other managed units. Missing optional units are skipped without error. The full managed set includes `readsb`, `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot`, `ais-catcher`, `aiscot`, the explicit `dronecot-*` instances, `sikw00fcot`, and `sapientcot`.
-
-    `sapientcot` bridges a [SAPIENT (BSI Flex 335)](https://github.com/snstac/sapientcot) C-UAS sensor/fusion network into TAK. Point `SAPIENT_HOST`/`SAPIENT_PORT` in `/etc/default/sapientcot` at your SAPIENT node. It retries while the node is unreachable.
+    Applying a role enables the role's units and disables all other managed units. Missing optional units are skipped without error. The full managed set includes `readsb`, `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot`, `ais-catcher`, `aiscot`, the explicit `dronecot-*` instances, and `sikw00fcot`.
 
 !!! tip "The unused ADS-B decoder is always disabled"
     Applying a role also disables whichever 1090 MHz decoder you are *not* using. That is why re-applying the role is the way to make a decoder change in the site config take effect - see [Radios & SDRs](./radios-sdr.md).
@@ -74,7 +72,7 @@ Because the units are *disabled*, the role sticks across reboots.
     The helper prints each `enable`/`disable` action it takes. See [CLI helpers](../reference/cli-helpers.md).
 
 !!! warning "Applying a role disables other sensors"
-    Switching to `air` keeps ADS-B, GDL90, DJI DroneID, and DroneScout active. It stops AIS and SiK/SAPIENT.
+    Switching to `air` keeps ADS-B, GDL90, DJI DroneID, and DroneScout active. It stops AIS and SiK.
 
     Switching to `relay` stops all sensor units. The CoT core keeps running.
 
@@ -97,7 +95,6 @@ Detected hardware capabilities: adsb
                        * shares a radio with 'adsb'; enable manually with
                          `aryaos-role caps ais` (or add a second receiver)
   wifi-rid  no         no external Wi-Fi adapter
-  sapient   manual     network sensor - configure deliberately, never auto-detected
 ```
 
 **This runs automatically once, at first boot.** The image ships every sensor
@@ -128,8 +125,6 @@ worse than enabling nothing:
   read-only ADSBee bias-tee query and requires the device-specific response.
   `discover --apply` then selects readsb's `modesbeast` serial input and does not
   start the independent 978 MHz decoder.
-- **SAPIENT.** A network sensor with no local hardware signature. Never
-  auto-detected.
 
 ### Beacons advertise availability
 

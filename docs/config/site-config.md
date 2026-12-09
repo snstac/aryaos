@@ -49,7 +49,7 @@ See [Radios & SDRs](./radios-sdr.md) for the serial conventions and decoder-swit
 | `PYTAK_MULTICAST_LOCAL_ADDR` | `10.41.0.1` | Legacy single-interface setting, used only when the plural setting is absent. `0.0.0.0` lets Linux select one route. It does not mean all interfaces. |
 | `ARYAOS_IPV4LL_FALLBACK` | `1` | Enable DHCP-compatible RFC 3927 fallback on ordinary Ethernet profiles. Manage with the AryaOS Site card or `aryaos-ipv4ll`. |
 | `WIFI_AP_IP` | `10.41.0.1` | **Deprecated** legacy setting. |
-| `AOS_SERVICES` | `"cotbridge gpscot lincot gutcheck adsbcot aiscot acarscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot sapientcot"` | Network-facing gateways restarted after network or site changes. Keep local decoders, GPS, UI, and the Bluetooth bridge out of this list. |
+| `AOS_SERVICES` | `"cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot"` | Network-facing gateways restarted after network or site changes. Keep local decoders, GPS, UI, and the Bluetooth bridge out of this list. |
 
 !!! note "AOS_SERVICES and the Site page"
     The **Save & restart sensors** button uses `AOS_SERVICES`. The Sensor services card uses the complete health inventory.

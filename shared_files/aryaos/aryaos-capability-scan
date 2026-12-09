@@ -15,8 +15,6 @@ Honesty rules, because guessing wrong is worse than saying "I don't know":
     streams as ambiguous.
   * ADSBee uses the generic Raspberry Pi Pico USB id. It must answer a read-only
     ADSBee-specific AT query before it is reported or selected for readsb.
-  * SAPIENT is a network sensor with no local hardware signature; it is never
-    auto-detected and must be configured deliberately.
 
 Usage:
   aryaos-capability-scan            # full JSON report
@@ -60,13 +58,11 @@ CONTENTION_PRIORITY = ("adsb", "ais")
 CAP_UNITS = {
     "adsb": "adsbcot",
     "ais": "aiscot",
-    "acars": "acarscot",
     "dji": "dronecot-dji",
     "wifi-rid": "dronecot-wifi",
     "ble-rid": "dronecot-ble",
     "rid": "dronecot-dronescout",
     "sik": "sikw00fcot",
-    "sapient": "sapientcot",
 }
 
 
@@ -592,7 +588,7 @@ def scan():
         # readsb crash-looped exactly as before.
         #
         # manual_only is the mechanism the pipeline already has for "available,
-        # but never turn it on by itself" -- ble-rid and sapient both use it --
+        # but never turn it on by itself"
         # and it survives that recomputation because it is an INPUT to it.
         caps["adsb"]["manual_only"] = True
         caps["adsb"]["deferred_reason"] = (
@@ -621,8 +617,7 @@ def scan():
         "evidence": "; ".join(ais_ev) or "no AIS receiver detected",
     }
     if ais_available and not ais_serial:
-        # SDR-backed AIS is manual_only for exactly the reason ACARS is: the
-        # antenna, not the radio.
+        # An SDR alone does not identify the antenna.
         #
         # A dedicated NMEA/dAISy receiver IS evidence of intent -- somebody
         # attached an AIS receiver, so AIS auto-applies. A bare SDR is not. AIS
@@ -711,13 +706,6 @@ def scan():
     caps["rid"] = rid
     caps["sik"] = sik
 
-    # SAPIENT: network sensor, no local signature.
-    caps["sapient"] = {
-        "available": False,
-        "evidence": "network sensor — configure deliberately, never auto-detected",
-        "manual_only": True,
-    }
-
     # Bluetooth Remote ID: the ONLY capability needing no add-on hardware, which
     # makes it the only one where "available" must not imply "switch it on".
     # Every box has a Bluetooth radio, so auto-applying would turn a sensor on
@@ -741,41 +729,13 @@ def scan():
         ),
     }
 
-    # ACARS: needs an SDR, and needs it pointed at VHF.
-    #
-    # manual_only, and the reason is the antenna rather than the radio. ACARS
-    # lives around 131 MHz; ADS-B is at 1090 and AIS at 162. A box can see which
-    # SDRs are attached but has NO WAY to know what antenna is on the end of the
-    # coax, and the antenna decides everything here. Measured on a dragonegg box
-    # this session: identical software and SDR went from 0 usable ADS-B messages
-    # on a short indoor whip to 5173 on an outdoor antenna, and the same antenna
-    # that hears 131 MHz well is the wrong one for 1090.
-    #
-    # So auto-enabling ACARS because an SDR exists would, on most boxes, start a
-    # decoder that hears nothing and claim the capability while doing it. It is
-    # reported as available so an operator can find it, and waits to be asked.
-    caps["acars"] = {
-        "available": bool(sdrs),
-        "evidence": (
-            f"{len(sdrs)} SDR(s): " + _labels(sdrs) if sdrs else "no SDR detected"
-        ),
-        "manual_only": True,
-        "deferred_reason": (
-            "ACARS is VHF (~131 MHz) and needs an antenna to match; a 1090 MHz "
-            "ADS-B antenna will hear almost nothing. The box cannot detect which "
-            "antenna is attached, so enable it deliberately with "
-            "`aryaos-role caps ... acars`."
-        ),
-    }
-
     # Auto-apply must be conflict-free. Two capabilities that share one radio
     # would otherwise both be switched on and fight over it — on a single-SDR
     # box that means adsbcot and aiscot each grabbing the same dongle. Keep the
     # higher-priority one and say plainly why the other was held back; the JSON
     # still reports both as available so an operator can choose differently.
     # 'manual_only' capabilities are never auto-applied even when available —
-    # ble-rid's radio is present on every board, and SAPIENT is a deliberate
-    # network configuration, not a discovery.
+    # the onboard Bluetooth radio is present on every board.
     for key, cap in caps.items():
         cap["auto_apply"] = bool(cap.get("available")) and not cap.get("manual_only")
     for key in CONTENTION_PRIORITY:

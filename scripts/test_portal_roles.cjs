@@ -8,14 +8,14 @@ const vm = require('node:vm');
 
 const htmlRoot = path.join(__dirname, '../shared_files/aryaos/html');
 const tiles = ['aircraft', 'uas', 'maritime', 'sensors', 'gnss', 'system'];
-const chips = ['adsbcot', 'dronecot', 'aiscot', 'acarscot', 'sikw00fcot', 'sdr'];
+const chips = ['adsbcot', 'dronecot', 'aiscot', 'sikw00fcot', 'sdr'];
 const status = {
   hostname: 'example-node', fqdn: 'example-node.local', primary_ip: '192.0.2.10',
   ipv4_text: '192.0.2.10', uptime: '1 hour', gps: {ok: true, mode: 1},
   radios: {ok: true, devices: []}, system: {throttle: {state: 'ok'}},
   tak_gateways: {ok: true, items: [
     {id: 'adsbcot', state: 'down'}, {id: 'aiscot', state: 'disabled'},
-    {id: 'dronecot', state: 'unavailable'}, {id: 'acarscot', state: 'up'},
+    {id: 'dronecot', state: 'unavailable'},
     {id: 'sikw00fcot', state: 'up'}, {id: 'cotbridge', state: 'up'},
   ]},
 };
@@ -69,7 +69,7 @@ for (const [label, capabilities, wantTiles, wantChips] of [
   ['DJI only', ['dji'], ['uas'], ['dronecot', 'sdr']],
   ['Maritime', ['ais'], ['maritime'], ['aiscot', 'sdr']],
   ['Air and Maritime', ['adsb', 'dji', 'rid', 'ais'], ['aircraft', 'uas', 'maritime'], ['adsbcot', 'dronecot', 'aiscot', 'sdr']],
-  ['ACARS and SiK', ['acars', 'sik'], [], ['acarscot', 'sikw00fcot', 'sdr']],
+  ['SiK', ['sik'], [], ['sikw00fcot', 'sdr']],
   ['empty', [], ['aircraft', 'uas', 'maritime'], chips],
   ['unknown', ['future-sensor'], ['aircraft', 'uas', 'maritime'], chips],
   ['mixed known and unknown', ['adsb', 'future-sensor'], ['aircraft', 'uas', 'maritime'], chips],

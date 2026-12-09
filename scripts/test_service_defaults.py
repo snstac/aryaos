@@ -48,9 +48,9 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         config = (ROOT / "shared_files/aryaos/aryaos-config.txt").read_text()
         postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
         expected = (
-            "cotbridge gpscot lincot gutcheck adsbcot aiscot acarscot aprscot "
+            "cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot "
             "gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble "
-            "sikw00fcot sapientcot"
+            "sikw00fcot"
         )
 
         self.assertIn(f'AOS_SERVICES="{expected}"', config)
@@ -965,9 +965,9 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn('not in ("disabled", "unavailable")', health)
         for service in (
             "cotbridge", "gpscot", "lincot", "gutcheck", "adsbcot",
-            "aiscot", "acarscot", "aprscot", "gdlcot", "dronecot-dji",
+            "aiscot", "aprscot", "gdlcot", "dronecot-dji",
             "dronecot-dronescout", "dronecot-wifi", "dronecot-ble",
-            "sikw00fcot", "sapientcot",
+            "sikw00fcot",
         ):
             self.assertIn(f'"{service}"', health)
 

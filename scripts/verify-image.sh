@@ -514,7 +514,6 @@ require_grep '^Environment="DISCOVERY_INTERVAL=10"$' /etc/systemd/system/gutchec
 require_grep 'UnitFileState' /usr/local/sbin/aryaos-health "gateway health records systemd enablement"
 require_grep 'not in.*disabled.*unavailable' /usr/local/sbin/aryaos-health "disabled or hardware-skipped gateways do not degrade aggregate health"
 require_grep '"unavailable"' /usr/local/sbin/aryaos-health "hardware-skipped gateways do not report a fault"
-require_grep '"sapientcot"' /usr/local/sbin/aryaos-health "gateway health includes every installed gateway"
 require_grep 'name="https"' /etc/firewalld/zones/public.xml "firewall zone allows HTTPS"
 require_path /etc/systemd/system/multi-user.target.wants/firewalld.service
 require_path /etc/systemd/system/multi-user.target.wants/fail2ban.service

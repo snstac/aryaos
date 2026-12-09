@@ -102,7 +102,7 @@ case "$1" in
           [ -n "$default_line" ] && printf '\n%s\n' "$default_line" >> "$aryaos_config"
         fi
       done
-      new_aos_services="cotbridge gpscot lincot gutcheck adsbcot aiscot acarscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot sapientcot"
+      new_aos_services="cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot"
       configured_aos_services="$(sed -n 's/^AOS_SERVICES=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
       managed_aos_services="$new_aos_services dronecot adsbxcot spotcot readsb dump1090-fa dump978-fa gpsd nodered tar1090"
       custom_aos_services=""

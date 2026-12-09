@@ -8,11 +8,10 @@ window.aryaosPortalGateways = (function () {
     adsbcot: ["adsb"],
     dronecot: ["rid", "dji"],
     aiscot: ["ais"],
-    acarscot: ["acars"],
     sikw00fcot: ["sik"],
   };
   // Match aryaos-role's capability vocabulary, including custom selections.
-  var known = ["adsb", "ais", "acars", "dji", "wifi-rid", "ble-rid", "rid", "sik", "sapient"];
+  var known = ["adsb", "ais", "dji", "wifi-rid", "ble-rid", "rid", "sik"];
 
   return function (status, elements) {
     var caps = status.capabilities;

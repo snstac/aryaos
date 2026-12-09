@@ -57,10 +57,6 @@ ARYAOS_SSH=pi@192.168.0.199 ARYAOS_TEST_PROFILE=air \
   ARYAOS_TEST_TIER=strict \
   ./scripts/aryaos-test/run.sh
 
-# DragonEgg: LimeSDR, ACARS, and GNSS
-ARYAOS_SSH=pi@192.168.0.149 ARYAOS_EXPECT_CAPABILITIES="acars" \
-  ARYAOS_TEST_TIER=strict \
-  ./scripts/aryaos-test/run.sh
 ```
 
 The `air` profile requires `adsb` and `rid`. It tests ADSBee and DroneScout without running AntSDR checks.
@@ -173,7 +169,6 @@ scripts/aryaos-test/
     11-wifi-rid.sh     # enabled Wi-Fi RID adapter/service/data-path health
     12-gutcheck.sh     # enabled capability API/dashboard/auth/runtime health
     13-ais.sh          # enabled AIS serial isolation, ports, privacy, live NMEA
-    14-acars.sh        # enabled ACARS SDR, listener, channels, and live activity
     15-lifecycle.sh    # installed helpers, backup inventory/modes, redaction guard
 ```
 
@@ -204,9 +199,6 @@ Expectations live in **`expectations.yml`**. Update that file when image default
 - When the AIS capability is enabled: AIS-catcher/AISCOT are stable, the
   receiver uses a present by-id path distinct from GPS, local ports are open,
   and AIS-catcher explicitly disables its internet community feed
-- When ACARS is enabled: ACARSDEC/ACARSCOT are stable, the configured SDR is
-  present and opened, the decoder path is loopback-only, and the expected UDP
-  listener and channel count are valid
 
 ### Warn / skip (exit 0)
 

@@ -39,11 +39,12 @@ SITE_CONFIG="${ARYAOS_SITE_CONFIG:-/etc/aryaos/aryaos-config.txt}"
 # attached. Capabilities are what differ between boxes, and unlike the product
 # they are measured -- see aryaos-capability-scan.
 CAPS="adsb ais acars dji wifi-rid ble-rid rid sik sapient"
+PUBLIC_CAPS="adsb ais dji wifi-rid ble-rid rid sik"
 LEGACY_ROLES="multi air manned unmanned maritime cuas relay"
 
 usage() {
 	echo "usage: aryaos-role {list | discover [--apply] | caps CAP... | apply-detected CAP... | set ROLE}" >&2
-	echo "  caps:     ${CAPS}  (or 'none' for a bare CoT node)" >&2
+	echo "  caps:     ${PUBLIC_CAPS}  (or 'none' for a bare CoT node)" >&2
 	echo "  roles:    ${LEGACY_ROLES}  (legacy presets)" >&2
 	exit 2
 }
@@ -303,7 +304,7 @@ set_caps() {
 	caps="$(normalize_caps "${caps}")"
 	local cap
 	for cap in ${caps}; do
-		cap_units "${cap}" >/dev/null 2>&1 || { echo "aryaos-role: unknown capability '${cap}' (caps: ${CAPS})" >&2; exit 2; }
+		cap_units "${cap}" >/dev/null 2>&1 || { echo "aryaos-role: unknown capability '${cap}' (caps: ${PUBLIC_CAPS})" >&2; exit 2; }
 	done
 	local wanted
 	wanted="$(units_for_caps "${caps}" | xargs || true)"
@@ -311,7 +312,9 @@ set_caps() {
 	apply_units "${wanted}"
 	if [[ " ${caps} " == *" wifi-rid "* ]]; then wifi_rid_nm_unmanage 1; else wifi_rid_nm_unmanage 0; fi
 	persist_and_settle "${caps}"
-	echo "Capabilities set to: ${caps:-<none>}"
+	local shown
+	shown="$(public_caps "${caps}")"
+	echo "Capabilities set to: ${shown:-<none>}"
 }
 
 CAP_SCAN="/usr/local/sbin/aryaos-capability-scan"
@@ -398,7 +401,7 @@ apply_detected_caps() {
 	caps="$(normalize_caps "${caps}")"
 	for cap in ${caps}; do
 		cap_units "${cap}" >/dev/null 2>&1 || {
-			echo "aryaos-role: unknown capability '${cap}' (caps: ${CAPS})" >&2
+			echo "aryaos-role: unknown capability '${cap}' (caps: ${PUBLIC_CAPS})" >&2
 			exit 2
 		}
 	done
@@ -446,12 +449,21 @@ set_role() {
 	echo "Device role set to '${role}'."
 }
 
+public_caps() {
+	local cap out=""
+	for cap in $(normalize_caps "$1"); do
+		[[ " ${PUBLIC_CAPS} " == *" ${cap} "* ]] || continue
+		out="${out}${out:+ }${cap}"
+	done
+	printf '%s' "${out}"
+}
+
 list_json() {
 	local caps
-	caps="$(config_get ARYAOS_CAPABILITIES)"
+	caps="$(public_caps "$(config_get ARYAOS_CAPABILITIES)")"
 	printf '{"capabilities": "%s", "caps": {' "${caps}"
 	local c first=1
-	for c in ${CAPS}; do
+	for c in ${PUBLIC_CAPS}; do
 		[[ "${first}" == "1" ]] || printf ', '
 		first=0
 		printf '"%s": {"label": "%s", "units": [' "${c}" "$(cap_label "${c}")"
@@ -467,7 +479,7 @@ list_json() {
 		rfirst=0
 		printf '"%s": {"units": [' "${p}"
 		local u rsep=""
-		for u in $(units_for_caps "$(role_caps "${p}")"); do printf '%s"%s"' "${rsep}" "${u}"; rsep=", "; done
+		for u in $(units_for_caps "$(public_caps "$(role_caps "${p}")")"); do printf '%s"%s"' "${rsep}" "${u}"; rsep=", "; done
 		printf ']}'
 	done
 	printf '}}\n'

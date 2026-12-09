@@ -10,7 +10,7 @@ than every intermediate development image.
 - Added conservative first-boot hardware discovery, signal capabilities, and
   air, maritime, C-UAS, multi-sensor, and relay roles.
 - Expanded sensor support to ADSBee and broad SoapySDR receivers, Wi-Fi and BLE
-  Remote ID, DroneScout, DJI DroneID, SiK/MAVLink, SAPIENT, ACARS, and offline
+  Remote ID, DroneScout, DJI DroneID, SiK/MAVLink, and offline
   APRS in addition to ADS-B/UAT, AIS, and GNSS.
 - Added GDLCOT output for ForeFlight and other GDL90 electronic flight bags.
 - Routed local CoT through COTBridge with structured lanes, shared TLS, data
@@ -59,7 +59,7 @@ than every intermediate development image.
 - All 165 local unit tests, shell checks, and Ansible syntax validation passed
   for the closing implementation.
 - Strict hardware integration tests passed on four lab nodes covering ADS-B,
-  AIS, Remote ID, ACARS, GNSS, TAK enrollment, and lifecycle operations.
+  AIS, Remote ID, GNSS, TAK enrollment, and lifecycle operations.
 - A paced test delivered 5,000 generated CoT events per node at approximately
   675 events per second with zero COTBridge write errors.
 - Extended sampling recorded no probe failures, failed units, throttling, or

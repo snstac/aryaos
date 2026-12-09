@@ -116,5 +116,5 @@ lanes. See [Connect a TAK Server](./connect-tak-server.md).
 - [Connect a TAK Server](./connect-tak-server.md) · [Offline backpack](./offline-backpack.md)
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
 
-!!! note "Unmanned is C-UAS without SiK and SAPIENT"
-    The `unmanned` role covers the same `dronecot-dji` and `dronecot-dronescout` detection this page describes, without SiK telemetry or SAPIENT fusion. Use `unmanned` on its own, or `air` for the combined manned-plus-unmanned picture (see [ADS-B & UAT](./air-adsb.md)). Stay on `cuas` to keep SiK and SAPIENT active.
+!!! note "Unmanned is C-UAS without SiK"
+    The `unmanned` role covers the same `dronecot-dji` and `dronecot-dronescout` detection this page describes, without SiK telemetry. Use `unmanned` on its own, or `air` for the combined manned-plus-unmanned picture (see [ADS-B & UAT](./air-adsb.md)). Stay on `cuas` to keep SiK active.

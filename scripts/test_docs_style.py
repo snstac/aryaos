@@ -15,7 +15,6 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 EXCLUDED_DOCS = {
-    Path("docs/agent-handoff.md"),
     Path("docs/brand/VENDORED.md"),
     Path("docs/brand/fonts/THIRD_PARTY_NOTICES.md"),
     Path("docs/launch/aos2/announcement.md"),

@@ -18,7 +18,7 @@ offline-first foundation and adds:
 - automatic hardware and capability discovery;
 - air, maritime, C-UAS, multi-sensor, and relay roles;
 - Wi-Fi and Bluetooth Remote ID, DroneScout, DJI DroneID, SiK/MAVLink,
-  SAPIENT, ACARS, and broader SDR support;
+  and broader SDR support;
 - COTBridge routing to Mesh SA, TAK Server, and additional lanes;
 - one-step TAK data-package import and `tak://` enrollment;
 - a complete HTTPS field console instead of Node-RED-based administration;
@@ -64,7 +64,7 @@ the sensor, the network, and the local picture.
 AryaOS 2 keeps that field-first idea and expands it:
 
 • ADS-B/UAT, AIS, Wi-Fi and Bluetooth Remote ID, DroneScout, DJI DroneID,
-SiK/MAVLink, SAPIENT, ACARS, APRS, and GNSS
+SiK/MAVLink, APRS, and GNSS
 
 • automatic hardware discovery and mission roles
 
@@ -115,7 +115,7 @@ picture into TAK with no internet connection.
 ### Post 3
 
 AOS2 now covers ADS-B/UAT, AIS, Wi-Fi + Bluetooth Remote ID, dedicated RID
-receivers, DJI DroneID, SiK/MAVLink, SAPIENT, ACARS, APRS, and GNSS. One image,
+receivers, DJI DroneID, SiK/MAVLink, APRS, and GNSS. One image,
 configured by the hardware and mission.
 
 ### Post 4
@@ -139,7 +139,7 @@ discovery, persistent EMCON, Tailscale, and brownout safe mode.
 ### Post 7
 
 Every release publishes SPDX + CycloneDX SBOMs and passes mounted-image checks.
-The closing fleet covered ADS-B, AIS, RID, ACARS, GNSS, TAK enrollment, and
+The closing fleet covered ADS-B, AIS, RID, GNSS, TAK enrollment, and
 lifecycle paths on real hardware.
 
 ### Post 8
