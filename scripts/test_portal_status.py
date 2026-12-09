@@ -85,6 +85,29 @@ class FakeSocket:
         return result
 
 
+class PowerInputTestCase(unittest.TestCase):
+    def test_voltage_uses_existing_unprivileged_firmware_command(self):
+        with mock.patch.object(PORTAL, "run", return_value=("EXT5V_V volt(24)=5.17V", 0, "")) as run:
+            self.assertEqual(PORTAL._input_voltage_v(), 5.17)
+            run.assert_called_once_with([PORTAL.VCGENCMD, "pmic_read_adc", "EXT5V_V"], timeout=1)
+
+    def test_voltage_unavailable_on_error_or_missing_channel(self):
+        for result in [("", -1, "denied"), ("VDD_CORE_V volt(7)=0.81V", 0, ""),
+                       ("EXT5V_V volt(24)=5.17mV", 0, ""), ("EXT5V_V volt(24)=0V", 0, "")]:
+            with self.subTest(result=result), mock.patch.object(PORTAL, "run", return_value=result):
+                self.assertIsNone(PORTAL._input_voltage_v())
+
+    def test_gather_system_includes_voltage_independently_of_throttle(self):
+        with (mock.patch.object(PORTAL, "_input_voltage_v", return_value=5.17, create=True),
+              mock.patch.object(PORTAL, "_parse_throttled", return_value=(None, "unreadable")),
+              mock.patch.object(PORTAL, "_cpu_temp_c", return_value=42),
+              mock.patch.object(PORTAL, "_read_loadavg", return_value={}),
+              mock.patch.object(PORTAL, "_read_meminfo", return_value={})):
+            system = PORTAL.gather_system()
+        self.assertIsNone(system["throttle"])
+        self.assertEqual(system.get("input_voltage_v"), 5.17)
+
+
 class GpsdReadTestCase(unittest.TestCase):
     def test_stops_at_requested_report_count(self):
         fake = FakeSocket([b'{"class":"VERSION"}\n{"class":"TPV","mode":1}\n'])

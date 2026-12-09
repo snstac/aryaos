@@ -91,13 +91,12 @@
       <!-- ── Sensor & gateway tiles ─────────────────────────────────────── -->
       <h2 class="aos-v2-section-heading">Sensors &amp; Gateways</h2>
 
-      <div class="aos-tile-grid" role="list">
+      <div class="aos-tile-grid">
 
         <!-- AIRCRAFT — adsbcot / ADS-B -->
         <a id="aos-v2-tile-aircraft"
            class="aos-tile aos-tile--pending uk-hidden"
            href="/admin/"
-           role="listitem"
            aria-label="AIRCRAFT: …"
            title="ADS-B aircraft tracking (adsbcot) — opens Cockpit admin">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
@@ -110,7 +109,6 @@
         <a id="aos-v2-tile-uas"
            class="aos-tile aos-tile--pending uk-hidden"
            href="/admin/"
-           role="listitem"
            aria-label="UAS: …"
            title="UAS / drone detection (dronecot) — opens Cockpit admin">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
@@ -123,7 +121,6 @@
         <a id="aos-v2-tile-maritime"
            class="aos-tile aos-tile--pending uk-hidden"
            href="/admin/"
-           role="listitem"
            aria-label="MARITIME: …"
            title="AIS maritime tracking (aiscot) — opens Cockpit admin">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
@@ -135,10 +132,9 @@
         <!-- SENSORS — active gateway count -->
         <a id="aos-v2-tile-sensors"
            class="aos-tile aos-tile--pending"
-           href="/admin/"
-           role="listitem"
+           href="index.html#aos-sensor-detail"
            aria-label="SENSORS: …"
-           title="Active sensor gateways — opens Cockpit admin">
+           title="Active sensor gateways — opens gateway status">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
           <span class="aos-tile-glyph" aria-hidden="true">📡</span>
           <span class="aos-tile-name">SENSORS</span>
@@ -150,13 +146,12 @@
       <!-- ── System tiles ───────────────────────────────────────────────── -->
       <h2 class="aos-v2-section-heading">System</h2>
 
-      <div class="aos-tile-grid" role="list">
+      <div class="aos-tile-grid">
 
         <!-- GNSS — GPS fix quality -->
         <a id="aos-v2-tile-gnss"
            class="aos-tile aos-tile--pending"
            href="index.html#aos-gps-section"
-           role="listitem"
            aria-label="GNSS: …"
            title="GNSS / GPS fix quality — opens detailed status">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
@@ -168,8 +163,7 @@
         <!-- SYSTEM — power / temperature -->
         <a id="aos-v2-tile-system"
            class="aos-tile aos-tile--pending"
-           href="index.html#aos-sys-section"
-           role="listitem"
+           href="index.html#aos-power-detail"
            aria-label="SYSTEM: …"
            title="CPU temperature and power state — opens detailed status">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
@@ -195,6 +189,7 @@
     </main><!-- /.aos-v2-deck -->
 
     <script src="js/portal-capabilities.js?v=1" defer></script>
-    <script src="js/portal-v2.js?v=1.1.0" defer></script>
+    <script src="js/portal-power.js?v=1" defer></script>
+    <script src="js/portal-v2.js?v=1.2.0" defer></script>
   </body>
 </html>

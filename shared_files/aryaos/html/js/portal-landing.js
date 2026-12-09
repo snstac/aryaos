@@ -409,66 +409,14 @@
     setTakChipState(chip, healthy ? "up" : "down", descriptions.join("; "));
   }
 
-  function setPowerPill(throttle, loaded) {
-    var el = document.getElementById("aos-sys-power-pill");
-    if (!el) return;
-    PILL_CLASSES.forEach(function (c) {
-      el.classList.remove(c);
-    });
-    el.classList.add("aos-pill");
-    if (!throttle) {
-      el.classList.add(loaded ? "aos-pill--warn" : "aos-pill--pending");
-      el.textContent = loaded ? "Unavailable" : "…";
-      el.title = loaded ? "Power telemetry unavailable" : "";
-      return;
-    }
-    var state = throttle.state || "ok";
-    var current = throttle.current || [];
-    var history = throttle.history || [];
-    var tip = [];
-    if (current.length) tip.push("Now: " + current.join("; "));
-    if (history.length) tip.push("Since boot: " + history.join("; "));
-    el.title = tip.join(" ") || "No throttling issues";
-
-    if (state === "bad") {
-      el.classList.add("aos-pill--bad");
-      el.textContent = current.length ? current[0] : "Throttled";
-      return;
-    }
-    if (state === "warn") {
-      el.classList.add("aos-pill--warn");
-      el.textContent = current.length ? current[0] : history.length ? "Past issue" : "Caution";
-      return;
-    }
-    el.classList.add("aos-pill--ok");
-    el.textContent = "OK";
-  }
-
   function fillSystem(s) {
-    if (!s) {
-      set("aos-sys-temp", "—");
-      set("aos-sys-load", "—");
-      setPowerPill(null, false);
-      return;
-    }
-    var temp = s.cpu_temp_c;
-    set(
-      "aos-sys-temp",
-      temp != null && isFinite(Number(temp)) ? fmtNum(temp, 1) + " °C" : "—"
-    );
-    var load = s.load;
-    if (load && load["1"] != null) {
-      var l1 = fmtNum(load["1"], 2);
-      var l5 = fmtNum(load["5"], 2);
-      var l15 = fmtNum(load["15"], 2);
-      set(
-        "aos-sys-load",
-        l1 + " / " + (l5 != null ? l5 : "—") + " / " + (l15 != null ? l15 : "—")
-      );
-    } else {
-      set("aos-sys-load", "—");
-    }
-    setPowerPill(s.throttle || null, true);
+    var power = window.aryaosPortalPower(s);
+    setStat("aos-hero-power", power.state, power.summary);
+    set("aos-power-current", power.current);
+    set("aos-power-history", power.history);
+    set("aos-power-voltage", power.voltage);
+    var temp = s && s.cpu_temp_c;
+    set("aos-sys-temp", Number.isFinite(temp) ? temp.toFixed(1) + " °C" : "Unavailable");
   }
 
   function fillRadios(r) {
@@ -645,12 +593,7 @@
     if (g && g.ok && g.mode >= 2 && g.lat != null) setStat("aos-hero-gps", "ok", (g.fix_type || g.mode + "D") + " FIX");
     else if (g && g.ok) setStat("aos-hero-gps", "warn", "NO FIX");
     else setStat("aos-hero-gps", d ? "bad" : "pending", d ? "OFFLINE" : "…");
-    var thr = d && d.system && d.system.throttle;
-    if (thr && thr.state === "bad") setStat("aos-hero-power", "bad", "UNDER-VOLT");
-    else if (thr && thr.state === "warn") setStat("aos-hero-power", "warn", "WARN");
-    else if (thr) setStat("aos-hero-power", "ok", "OK");
-    else if (d && d.system) setStat("aos-hero-power", "warn", "UNKNOWN");
-    else setStat("aos-hero-power", "pending", "…");
+
     if (tg && tg.items && tg.items.length) {
       var sensors = tg.items.filter(function (it) {
         return it && it.id !== "cotbridge" && it.id !== "lincot" &&
@@ -658,8 +601,8 @@
       });
       var total = sensors.length, up = 0;
       sensors.forEach(function (it) { if (it.state === "up") up++; });
-      if (total === 0) setStat("aos-hero-sensors", "pending", "NONE");
-      else setStat("aos-hero-sensors", up === total ? "ok" : up === 0 ? "bad" : "warn", up + "/" + total);
+      if (total === 0) setStat("aos-hero-sensors", "pending", "No sensors reporting");
+      else setStat("aos-hero-sensors", up === total ? "ok" : up === 0 ? "bad" : "warn", up + "/" + total + " active");
     } else {
       setStat("aos-hero-sensors", "pending", "—");
     }
