@@ -432,6 +432,9 @@ require_grep '^STATUS_APP=dronecot-wifi$' /etc/default/dronecot-wifi "dronecot-w
 require_grep '^STATUS_APP=dronecot-ble$' /etc/default/dronecot-ble "dronecot-ble has an isolated runtime status namespace"
 # Capability model.
 require_grep 'ARYAOS_CAPABILITIES' /usr/local/sbin/aryaos-role "aryaos-role has the capability model"
+require_grep 'air-manned air-unmanned' /usr/local/sbin/aryaos-role "aryaos-role offers the canonical Air presets"
+require_grep 'UAT 978 MHz' /usr/local/sbin/aryaos-role "aryaos-role supports standalone UAT"
+require_grep 'MAV_COMP_ID_ODID_TXRX_1' /usr/local/sbin/aryaos-capability-scan "native USB discovery recognizes an Open Drone ID receiver heartbeat"
 require_grep 'acarsdec acarscot' /usr/local/sbin/aryaos-role "aryaos-role manages the ACARS decoder and gateway"
 require_path /usr/local/sbin/aryaos-capability-scan
 require_grep 'ADSBEE_VID_PID' /usr/local/sbin/aryaos-capability-scan "capability scan protocol-probes generic Pico ADSBee hardware"

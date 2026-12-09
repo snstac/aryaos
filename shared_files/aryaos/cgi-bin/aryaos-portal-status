@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 IP = "/usr/sbin/ip"
 UPTIME = "/usr/bin/uptime"
 SITE_CONFIG = "/etc/aryaos/aryaos-config.txt"
-KNOWN_CAPABILITIES = {"adsb", "ais", "acars", "dji", "wifi-rid", "ble-rid", "rid", "sik", "sapient"}
+KNOWN_CAPABILITIES = {"adsb", "uat", "ais", "acars", "dji", "wifi-rid", "ble-rid", "rid", "sik", "sapient"}
 GPSD_HOST = "127.0.0.1"
 GPSD_PORT = 2947
 SYSTEMCTL = "/usr/bin/systemctl"
@@ -886,10 +886,19 @@ def gather_tac_gateways():
         out["error"] = "systemctl not available"
         return out
 
+    caps = read_capabilities()
+    aircraft_units = ("adsbcot",)
+    aircraft_label, aircraft_short = "ADS-B→TAK", "ADS-B"
+    if "uat" in caps:
+        aircraft_units = ("dump978-fa",)
+        aircraft_label, aircraft_short = "UAT 978 MHz receiver", "UAT"
+        if "adsb" in caps:
+            aircraft_units = ("adsbcot",) + aircraft_units
+            aircraft_label, aircraft_short = "ADS-B→TAK / UAT receiver", "ADS-B / UAT"
     specs = (
         ("cotbridge", "CoT bridge", "Bridge", ("cotbridge",)),
         ("lincot", "GNSS→TAK", "GNSS", ("lincot",)),
-        ("adsbcot", "ADS-B→TAK", "ADS-B", ("adsbcot",)),
+        ("adsbcot", aircraft_label, aircraft_short, aircraft_units),
         ("aiscot", "AIS→TAK", "AIS", ("aiscot",)),
         ("acarscot", "ACARS→TAK", "ACARS", ("acarscot",)),
         (
@@ -1094,7 +1103,7 @@ def read_capabilities():
         return []
     if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
         value = value[1:-1]
-    caps = value.split()
+    caps = ["rid" if cap == "ds101" else cap for cap in value.replace(",", " ").split()]
     # Publish only recognized public tokens, not arbitrary config text.
     return caps if all(cap in KNOWN_CAPABILITIES for cap in caps) else []
 

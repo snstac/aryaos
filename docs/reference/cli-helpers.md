@@ -91,17 +91,21 @@ sudo aryaos-role set air    # enable this role's units, disable the rest, persis
 | Role | Sensor pipelines |
 |---|---|
 | `multi` | All: ADS-B + UAT, AIS, drones |
-| `air` | Manned + unmanned (`adsb`, `dji`, `rid`) |
-| `manned` | ADS-B / UAT (`readsb` or `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot`) |
-| `unmanned` | Passive drone detection (`dronecot-dji`, `dronecot-dronescout`) |
+| `air` | Preset: `adsb dji rid` |
+| `air-manned` | Preset: `adsb` |
+| `air-unmanned` | Preset: `dji rid` |
 | `maritime` | AIS (`ais-catcher`, `aiscot`) |
-| `cuas` | Drones (`dronecot-dji`, other `dronecot-*`, `sikw00fcot`) |
-| `relay` | CoT routing only - no sensors |
+| `cuas` | Legacy drone sensor preset |
+| `relay` | CoT routing only (no sensors) |
 
-`air` is computed, not stored: it is the union of `manned` and `unmanned`, so it tracks any future change to either one. ACARS has no preset. Add it on top of `manned` with `aryaos-role caps adsb acars` once a VHF antenna is attached. The ADS-B decoder unit follows `ARYAOS_ADSB_DECODER` (`readsb` or `dump1090_fa`). Units missing from the image are skipped, not errors. See [Device roles](../config/device-roles.md).
+`manned` and `unmanned` are still accepted as preset inputs.
+`aryaos-role list` derives the Air label from the configured source classes, not an exact preset match.
+Use `sudo aryaos-role caps uat` for 978 MHz without a 1090 MHz decoder.
+Boot and package upgrades reapply the stored capability set.
+See [Device roles](../config/device-roles.md).
 
 !!! note "The Cockpit select lives in a companion package"
-    This file's `aryaos-role list` JSON is what the Cockpit "Device role" card reads to build and preselect its drop-down. The card markup itself ships in `cockpit-aryaos`, a separate repository and package from this one. Adding matching `<select>` options and labels for `manned`/`unmanned`/`air` needs a companion change there.
+    The `current` field is a class label. Compare `capabilities` with each preset's capability tokens to select an exact match.
 
 ## aryaos-import-tak-dp {#aryaos-import-tak-dp}
 

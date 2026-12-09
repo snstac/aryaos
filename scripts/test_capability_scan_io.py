@@ -144,11 +144,11 @@ class ProtocolDetectionTestCase(unittest.TestCase):
         ):
             self.assertIsNone(scanner.probe_silent_daisy_candidate("172.31.100.2"))
 
-    def _scan(self, mavlink_result, silent_ais=None):
+    def _scan(self, mavlink_result, silent_ais=None, native=False, bluetooth=None):
         patches = (
             mock.patch.object(scanner, "probe_sdrs", return_value=[]),
             mock.patch.object(scanner, "probe_wifi_monitor", return_value=[]),
-            mock.patch.object(scanner, "probe_esp32_serial", return_value=[]),
+            mock.patch.object(scanner, "probe_esp32_serial", return_value=["/dev/ttyACM0"] if native else []),
             mock.patch.object(
                 scanner,
                 "probe_adsbee_serial",
@@ -157,7 +157,7 @@ class ProtocolDetectionTestCase(unittest.TestCase):
             mock.patch.object(
                 scanner,
                 "probe_ds110_uart_candidates",
-                return_value=["/dev/serial/by-id/usb-Prolific_DS110-if00"],
+                return_value=[] if native else ["/dev/serial/by-id/usb-Prolific_DS110-if00"],
             ),
             mock.patch.object(scanner, "probe_mavlink_stream", return_value=mavlink_result),
             mock.patch.object(scanner, "probe_antsdr", return_value=None),
@@ -165,7 +165,7 @@ class ProtocolDetectionTestCase(unittest.TestCase):
             mock.patch.object(
                 scanner, "probe_silent_daisy_candidate", return_value=silent_ais
             ),
-            mock.patch.object(scanner, "probe_onboard_bt", return_value=[]),
+            mock.patch.object(scanner, "probe_onboard_bt", return_value=bluetooth or []),
             mock.patch.object(scanner, "unit_active", return_value=False),
         )
         with patches[0], patches[1], patches[2], patches[3], patches[4], patches[5], patches[6], patches[7], patches[8], patches[9], patches[10]:
@@ -203,6 +203,22 @@ class ProtocolDetectionTestCase(unittest.TestCase):
             {"status": "mavlink", "bytes_read": 32, "message_types": ["HEARTBEAT"]}
         )
         self.assertFalse(report["capabilities"]["rid"]["available"])
+
+    def test_builtin_bluetooth_availability_does_not_enable_ble_rid(self):
+        report = self._scan(
+            {"status": "silent", "bytes_read": 0, "message_types": []},
+            bluetooth=[{"adapter": "hci0", "driver": "hci_uart"}],
+        )
+        self.assertTrue(report["capabilities"]["ble-rid"]["available"])
+        self.assertNotIn("ble-rid", report["auto_apply"])
+
+    def test_validated_odid_heartbeat_only_qualifies_on_native_usb(self):
+        result = {
+            "status": "mavlink", "bytes_read": 21,
+            "message_types": ["HEARTBEAT"], "odid_heartbeat": True,
+        }
+        self.assertIn("rid", self._scan(dict(result), native=True)["auto_apply"])
+        self.assertNotIn("rid", self._scan(dict(result))["auto_apply"])
 
     def test_esp32_heartbeat_could_be_sikw00f_not_dronescout(self):
         with mock.patch.object(scanner, "probe_sdrs", return_value=[]), mock.patch.object(

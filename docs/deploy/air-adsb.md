@@ -26,10 +26,10 @@ AryaOS decodes both and feeds them to your COP through `adsbcot`.
 === "Web console"
 
     1. Open **Cockpit > AryaOS Site** (browse to `https://<host>/admin/` or `https://aryaos.local`).
-    2. In the **Device role** card, choose **Air** for a combined air picture, or **Manned** for ADS-B/UAT only.
+    2. In the **Device role** card, choose **Air** for a combined air picture or **Air Manned** for ADS-B/UAT only.
     3. Click **Apply role**.
 
-    Choosing Air enables the ADS-B decoder, `dump978-fa`, `adsbcot`, `gdlcot`, DJI DroneID, and DroneScout Remote ID, and stops the maritime pipeline. Choosing Manned enables only the ADS-B decoder, `dump978-fa`, `adsbcot`, and `gdlcot`.
+    Choosing Air enables the ADS-B decoder, `dump978-fa`, `adsbcot`, `gdlcot`, DJI DroneID, and DroneScout Remote ID, and stops the maritime pipeline. Choosing Air Manned enables only the ADS-B decoder, `dump978-fa`, `adsbcot`, and `gdlcot`.
 
 === "Command line"
 
@@ -115,5 +115,7 @@ flowchart LR
 - [Connect a TAK Server](./connect-tak-server.md) - forward the air picture upstream.
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
 
-!!! note "Air is manned plus unmanned"
-    `air` is the union of two narrower presets: `manned` (this page, ADS-B/UAT only) and `unmanned` (DJI DroneID and Remote ID, see [Counter-UAS](./counter-uas.md)). Pick `manned` on its own for a crewed-aircraft-only install. `air` adds passive drone detection to the same picture.
+!!! note "Air with one source class"
+    Use `air-manned` for the ADS-B preset, or `aryaos-role caps uat` for a dedicated 978 MHz receiver.
+    Use `air-unmanned` for the DJI DroneID and serial Remote ID preset.
+    The `air` label means at least one source of each class is configured.

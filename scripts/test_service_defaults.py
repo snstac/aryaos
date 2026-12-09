@@ -15,8 +15,8 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
 
         self.assertIn('multi)     echo "adsb ais dji rid sik sapient"', role)
-        self.assertIn('manned)    echo "${manned}"', role)
-        self.assertIn('unmanned)  echo "${unmanned}"', role)
+        self.assertIn('air-manned | manned)', role)
+        self.assertIn('air-unmanned | unmanned)', role)
         self.assertIn('local manned="adsb" unmanned="dji rid"', role)
         self.assertIn('cuas)      echo "dji rid sik sapient"', role)
         # Review finding B1 (PR #302): these one-time legacy migrations must

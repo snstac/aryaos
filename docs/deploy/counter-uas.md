@@ -11,8 +11,12 @@ AryaOS builds a C-UAS picture from two complementary detection sources:
 
 `sikw00fcot` additionally converts SiK-radio MAVLink drone telemetry to CoT when you have that link.
 
-!!! info "Dedicated Remote ID receiver: DroneScout DS110"
-    A **BlueMark DroneScout DS110 / DroneBeacon** - a standards-based Remote ID receiver. Plugs in over USB serial and emits detected Remote ID as **MAVLink** (`OPEN_DRONE_ID_MESSAGE_PACK` or `ADSB_VEHICLE`). Depending on the receiver or cable it can appear as USB CDC or a generic USB-UART bridge. Run `sudo aryaos-role discover --apply`. AryaOS requires checksum-valid Remote-ID MAVLink before selecting the stable `/dev/serial/by-id/...` path for **`dronecot-dronescout`**. A missing receiver cleanly skips the service instead of restart-looping. The dedicated instance also reverses the LF-to-CRLF expansion seen in some ESP USB firmware before pymavlink validates the frames. It runs alongside the AntSDR/DJI source for a multi-source Remote ID picture. *(The ESP32-S3 path is live-verified against a DroneScout DS110.)*
+!!! info "Dedicated Remote ID receiver: DroneScout"
+    A supported **BlueMark DroneScout** connects over USB serial and receives Remote ID.
+    Native USB discovery can use a valid Open Drone ID receiver heartbeat without drone traffic.
+    A generic USB-to-UART bridge still requires a checksum-valid detection frame.
+    Run `sudo aryaos-role discover --apply` to enable the identified receiver.
+    The service skips a missing receiver instead of repeatedly restarting.
 
 !!! info "Wi-Fi Remote ID: monitor-mode adapter"
     dronecot decodes Open Drone ID **directly off the air over Wi-Fi** (ASTM F3411 Beacon vendor IE *and* Wi-Fi Alliance NAN) using a **monitor-mode** USB adapter. An Atheros **AR9271 (`ath9k_htc`)** or Realtek **8821CU** works well. AryaOS ships an opt-in instance, **`dronecot-wifi`** (`FEED_URL=wifi://wlan1`, channel-hopping 1/6/11). Enable it on a box with an external adapter. `sudo systemctl enable --now dronecot-wifi`. Use `wireless://wlan1` to run Wi-Fi + BLE together. *(Live-verified 2026-07-24. An AR9271 decoded a BlueMark DroneBeacon Wi-Fi squawk. The same aircraft the DS110 decoded over serial.)* `wlan0` is the on-board AP radio - always use the external adapter.
@@ -116,5 +120,6 @@ lanes. See [Connect a TAK Server](./connect-tak-server.md).
 - [Connect a TAK Server](./connect-tak-server.md) · [Offline backpack](./offline-backpack.md)
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
 
-!!! note "Unmanned is C-UAS without SiK and SAPIENT"
-    The `unmanned` role covers the same `dronecot-dji` and `dronecot-dronescout` detection this page describes, without SiK telemetry or SAPIENT fusion. Use `unmanned` on its own, or `air` for the combined manned-plus-unmanned picture (see [ADS-B & UAT](./air-adsb.md)). Stay on `cuas` to keep SiK and SAPIENT active.
+!!! note "Air Unmanned preset"
+    Use `air-unmanned` for DJI DroneID and serial Remote ID.
+    The class also applies to devices configured only for Wi-Fi or Bluetooth Remote ID.

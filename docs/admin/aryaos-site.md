@@ -61,8 +61,8 @@ The **UAT serial** must differ from the 1090 MHz serial. See [Radios (RTL-SDR)](
 | Role | Pipelines |
 |------|-----------|
 | Air | Manned and unmanned air picture (ADS-B/UAT + DJI DroneID + Remote ID) |
-| Manned | ADS-B 1090/978 aircraft |
-| Unmanned | Drone Remote ID and DJI DroneID |
+| Air Manned | ADS-B 1090/978 aircraft |
+| Air Unmanned | Drone Remote ID and DJI DroneID |
 | Maritime | AIS vessels |
 | C-UAS | Drone detection |
 | Multi-sensor | All pipelines (ADS-B, AIS, drones) |

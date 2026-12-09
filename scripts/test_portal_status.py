@@ -293,6 +293,20 @@ class TakGatewayTestCase(unittest.TestCase):
         self.assertEqual(item["state"], "degraded")
         self.assertEqual(item["active_state"], "degraded")
 
+    def test_uat_only_aircraft_state_uses_the_978_decoder(self):
+        states = {
+            "adsbcot": ("loaded", "failed", "enabled", "exit-code"),
+            "dump978-fa": ("loaded", "active", "enabled", "success"),
+        }
+        with mock.patch.object(PORTAL, "read_capabilities", return_value=["uat"]), mock.patch.object(
+            PORTAL, "run", side_effect=self.systemctl_run(states)
+        ):
+            items = PORTAL.gather_tac_gateways()["items"]
+        aircraft = next(item for item in items if item["id"] == "adsbcot")
+        self.assertEqual(aircraft["state"], "up")
+        self.assertEqual(aircraft["label_short"], "UAT")
+        self.assertEqual([unit["id"] for unit in aircraft["units"]], ["dump978-fa"])
+
     def test_gateway_inventory_includes_acarscot(self):
         with mock.patch.object(
             PORTAL, "_gateway_item", side_effect=lambda unit_id, *_args: {"id": unit_id}

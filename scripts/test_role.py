@@ -49,12 +49,6 @@ def _role_caps(role):
 
 
 class RolePresetTestCase(unittest.TestCase):
-    def test_custom_capabilities_clear_stale_legacy_role(self):
-        role = ROLE.read_text(encoding="utf-8")
-
-        persist = role.split("persist_and_settle() {", 1)[1].split("\n}", 1)[0]
-        self.assertIn('config_set ARYAOS_ROLE ""', persist)
-
     def test_air_cuas_and_multi_include_dronescout(self):
         payload = _role_list(
             'ARYAOS_ROLE="air"\n'
@@ -112,13 +106,6 @@ class RolePresetTestCase(unittest.TestCase):
             # role_caps() must resolve every name in LEGACY_ROLES without error.
             _role_caps(role)  # raises/asserts on non-zero exit
 
-    def test_legacy_roles_variable_lists_the_new_presets(self):
-        role_src = ROLE.read_text(encoding="utf-8")
-        m = role_src.split('LEGACY_ROLES="', 1)[1].split('"', 1)[0]
-        legacy_roles = m.split()
-        for role in ("multi", "air", "manned", "unmanned", "maritime", "cuas", "relay"):
-            self.assertIn(role, legacy_roles)
-
     def test_cockpit_role_list_json_includes_new_presets(self):
         """`aryaos-role list` backs the Cockpit Device role card's <select>;
         its `roles` map must carry manned/unmanned alongside the existing
@@ -138,52 +125,29 @@ class RolePresetTestCase(unittest.TestCase):
         """Call persist_and_settle() directly (no root/systemctl needed) and
         return the resulting ARYAOS_ROLE, the way Cockpit's `current` field
         would be derived after a real `aryaos-role caps ...`."""
-        role_src = ROLE.read_text(encoding="utf-8")
-        start = role_src.index("persist_and_settle() {")
-        end = role_src.index("\n}\n", start) + 2
-        body = role_src[start:end]
-        legacy_roles_line = (
-            'LEGACY_ROLES="' + role_src.split('LEGACY_ROLES="', 1)[1].split('"', 1)[0] + '"'
-        )
-        role_caps_start = role_src.index("role_caps() {")
-        role_caps_end = role_src.index("\n}\n", role_caps_start) + 2
-        role_caps_fn = role_src[role_caps_start:role_caps_end]
+        source = ROLE.read_text(encoding="utf-8").split('cmd="${1:-}"', 1)[0]
         with tempfile.TemporaryDirectory() as root:
             config = Path(root) / "aryaos-config.txt"
-            config.write_text('ARYAOS_ROLE=""\nARYAOS_CAPABILITIES=""\n', encoding="utf-8")
-            script = (
-                f'SITE_CONFIG="{config}"\n'
-                "config_get() { local key=\"$1\"; [[ -f \"${SITE_CONFIG}\" ]] || return 0; "
-                "sed -n \"s/^${key}=[\\\"']\\?\\([^\\\"']*\\)[\\\"']\\?$/\\1/p\" \"${SITE_CONFIG}\" | tail -1; }\n"
-                "config_set() { local key=\"$1\" value=\"$2\"; "
-                "if grep -qE \"^#?\\s*${key}=\" \"${SITE_CONFIG}\"; then "
-                "sed -i \"s|^#\\?\\s*${key}=.*|${key}=\\\"${value}\\\"|\" \"${SITE_CONFIG}\"; "
-                "else printf '%s=\"%s\"\\n' \"${key}\" \"${value}\" >> \"${SITE_CONFIG}\"; fi; }\n"
-                f"{legacy_roles_line}\n"
-                f"{role_caps_fn}\n"
-                f"{body}\n"
-                f'persist_and_settle "{caps}"\n'
-                'config_get ARYAOS_ROLE\n'
-            )
+            config.write_text('ARYAOS_ROLE="maritime"\nARYAOS_CAPABILITIES=""\n', encoding="utf-8")
+            script = source + \
+                '\nsystemctl() { :; }\nrm() { :; }\n' \
+                'persist_and_settle "$1"\nconfig_get ARYAOS_ROLE\n'
+            env = dict(os.environ, ARYAOS_SITE_CONFIG=str(config))
             result = subprocess.run(
-                ["bash", "-c", script], text=True, capture_output=True, timeout=10
+                ["bash", "-c", script, "role-fixture", caps], env=env,
+                text=True, capture_output=True, timeout=10,
             )
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip()
 
-    def test_current_role_tracks_a_freshly_applied_manned_unmanned_or_air_preset(self):
-        """When ARYAOS_CAPABILITIES exactly matches a preset's caps,
-        persist_and_settle (what `aryaos-role caps ...` calls, and what
-        Cockpit's `current` field reflects afterward) must name that preset,
-        not fall back to empty/Custom."""
-        for role in ("manned", "unmanned", "air", "multi", "cuas", "maritime", "relay"):
-            caps = _role_caps(role)
-            self.assertEqual(self._persist_and_settle(caps), role)
+    def test_persisted_roles_include_canonical_air_classes_and_legacy_presets(self):
+        for role in ("air-manned", "air-unmanned", "air", "multi", "cuas", "maritime", "relay"):
+            self.assertEqual(self._persist_and_settle(_role_caps(role)), role)
 
-    def test_custom_capability_combo_still_clears_to_no_role(self):
-        """A combo matching no preset (e.g. bare rid without dji) must not be
-        mislabeled as one of the new presets."""
-        self.assertEqual(self._persist_and_settle("rid"), "")
+    def test_persisted_role_for_partial_preset_is_a_class(self):
+        self.assertEqual(self._persist_and_settle("rid"), "air-unmanned")
+        self.assertEqual(self._persist_and_settle("rid uat"), "air")
+        self.assertEqual(self._persist_and_settle("sik"), "")
 
 
 if __name__ == "__main__":

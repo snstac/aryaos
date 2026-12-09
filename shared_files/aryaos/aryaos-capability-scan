@@ -295,34 +295,47 @@ def _read_serial(port, seconds=3, limit=65536):
     return {"status": status, "bytes": data}
 
 
-def _mavlink_message_types(data):
-    """Return message names from checksum-valid MAVLink v1/v2 frames."""
+def _mavlink_evidence(data):
+    """Return message names and receiver identity from valid MAVLink frames."""
     try:
         from pymavlink.dialects.v20 import all as mavlink
     except ImportError:
-        return []
+        return [], False
     parser = mavlink.MAVLink(None)
     parser.robust_parsing = True
-    found = []
+    found = set()
+    odid_heartbeat = False
     for byte in data:
         try:
             msg = parser.parse_char(bytes((byte,)))
         except Exception:  # pymavlink raises on malformed partial frames.
             continue
         if msg is not None and msg.get_type() != "BAD_DATA":
-            found.append(msg.get_type())
-    return sorted(set(found))
+            found.add(msg.get_type())
+            if (msg.get_type() == "HEARTBEAT"
+                    and msg.type == mavlink.MAV_TYPE_ODID
+                    and msg.autopilot == mavlink.MAV_AUTOPILOT_INVALID
+                    and msg.get_srcComponent() == mavlink.MAV_COMP_ID_ODID_TXRX_1):
+                odid_heartbeat = True
+    return sorted(found), odid_heartbeat
 
 
-def probe_mavlink_stream(port, seconds=3):
+def probe_mavlink_stream(port, seconds=3, native_usb=False):
     """Describe a serial stream and validate MAVLink checksums."""
     sample = _read_serial(port, seconds=seconds)
     data = sample.pop("bytes")
-    message_types = _mavlink_message_types(data)
+    message_types, odid_heartbeat = _mavlink_evidence(data)
+    # Some USB firmware inserts CR before LF, even inside a binary frame.
+    # Prefer the untouched stream; retry only for native USB when needed.
+    if (native_usb and not odid_heartbeat
+            and not RID_MAVLINK_TYPES.intersection(message_types) and b"\r\n" in data):
+        retried, odid_heartbeat = _mavlink_evidence(data.replace(b"\r\n", b"\n"))
+        message_types = sorted(set(message_types).union(retried))
     if message_types:
         sample["status"] = "mavlink"
     sample["bytes_read"] = len(data)
     sample["message_types"] = message_types
+    sample["odid_heartbeat"] = odid_heartbeat
     return sample
 
 
@@ -666,21 +679,22 @@ def scan():
         ),
     }
 
-    # DS101/DroneBeacon uses generic ESP32-S3 USB. A DS110 may be wired through
-    # an equally generic PL2303 adapter. Require an actual Remote-ID MAVLink
-    # payload in both cases so a SiKW00F or flight-controller cable is not
-    # auto-enabled as DroneScout merely because it also speaks MAVLink.
+    # Native USB shares a VID/PID with the SiKW00F. An ODID receiver heartbeat
+    # is enough on that transport; a generic MAVLink heartbeat is not. Keep
+    # the payload requirement for a generic UART bridge.
     rid = {"available": False, "evidence": "no DroneScout serial candidate"}
     sik = {"available": False, "evidence": "no ESP32-S3 serial device"}
     rid_serial = None
     rid_probes = []
     for port in dict.fromkeys(esp32 + ds110_uart):
-        result = probe_mavlink_stream(port)
+        result = probe_mavlink_stream(port, native_usb=port in esp32)
         result["port"] = port
         result["transport"] = "esp32-usb" if port in esp32 else "pl2303-uart"
         rid_probes.append(result)
         types = set(result["message_types"])
-        if result["status"] == "mavlink" and types.intersection(RID_MAVLINK_TYPES):
+        if result["status"] == "mavlink" and (
+                types.intersection(RID_MAVLINK_TYPES)
+                or (port in esp32 and result.get("odid_heartbeat"))):
             rid_serial = port
             break
     if rid_serial:

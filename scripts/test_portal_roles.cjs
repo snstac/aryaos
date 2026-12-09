@@ -65,7 +65,10 @@ const detailed = (data) => page('index.html', 'aos-tak-chip-', chips, data);
 for (const [label, capabilities, wantTiles, wantChips] of [
   ['Air', ['adsb', 'rid'], ['aircraft', 'uas'], ['adsbcot', 'dronecot', 'sdr']],
   ['Manned', ['adsb'], ['aircraft'], ['adsbcot', 'sdr']],
+  ['UAT only', ['uat'], ['aircraft'], ['adsbcot', 'sdr']],
   ['Unmanned', ['dji', 'rid'], ['uas'], ['dronecot', 'sdr']],
+  ['Wi-Fi only', ['wifi-rid'], ['uas'], ['dronecot', 'sdr']],
+  ['Bluetooth only', ['ble-rid'], ['uas'], ['dronecot', 'sdr']],
   ['DJI only', ['dji'], ['uas'], ['dronecot', 'sdr']],
   ['Maritime', ['ais'], ['maritime'], ['aiscot', 'sdr']],
   ['Air and Maritime', ['adsb', 'dji', 'rid', 'ais'], ['aircraft', 'uas', 'maritime'], ['adsbcot', 'dronecot', 'aiscot', 'sdr']],
