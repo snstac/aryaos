@@ -45,7 +45,6 @@ well before a reboot.
 TAK clients can also be exposed to very long remote outages. PyTAK `7.5.2` and newer retries
 transient TCP, TLS, WebSocket, and local network-policy failures inside one process with bounded,
 jittered exponential backoff. The same supervisor is available to gateways with custom worker
-graphs. GPSCOT `2.0.1`, GDLCOT `2.0.1`, and SiKW00FCOT `1.0.2` rebuild their transports in process
 instead of relying on a systemd crash loop. PKCS#12 client certificates are loaded from short-lived
 extracted PEM files that are removed immediately. Thus, a week-long outage cannot fill `/tmp` or
 `/var/tmp` with reconnect artifacts.

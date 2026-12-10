@@ -32,26 +32,6 @@
 # and the pi-gen STAGE_LIST). Editing /lib/systemd/system/adsbcot.service
 # here ran before the package existed and does not survive upgrades anyway.
 
-- name: Add EnvironmentFile to aiscot.service
-  ansible.builtin.lineinfile:
-    path: /lib/systemd/system/aiscot.service
-    line: 'EnvironmentFile=/etc/aryaos/aryaos-config.txt'
-    insertbefore: '^EnvironmentFile=/etc/default/aiscot'
-  notify: Reload systemd
-
-- name: Ensure sikw00fcot service override directory exists
-  ansible.builtin.file:
-    path: /etc/systemd/system/sikw00fcot.service.d
-    state: directory
-    mode: "0755"
-
-- name: Keep sikw00fcot environment ordering across package upgrades
-  ansible.builtin.copy:
-    src: "{{ shared_files }}/cotbridge/systemd/sikw00fcot.service.d/aryaos-config.conf"
-    dest: /etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf
-    mode: "0644"
-  notify: Reload systemd
-
 - name: Add EnvironmentFile to lincot.service
   ansible.builtin.lineinfile:
     path: /lib/systemd/system/lincot.service
@@ -79,14 +59,11 @@
     mode: "0755"
   loop:
     - adsbcot
-    - aiscot
     - gpscot
-    - aprscot
     - dronecot-dji
     - dronecot-wifi
     - dronecot-ble
     - dronecot-dronescout
-    - sikw00fcot
     - lincot
     - aircot
 
@@ -97,14 +74,11 @@
     mode: "0644"
   loop:
     - adsbcot
-    - aiscot
     - gpscot
-    - aprscot
     - dronecot-dji
     - dronecot-wifi
     - dronecot-ble
     - dronecot-dronescout
-    - sikw00fcot
     - lincot
     - aircot
   notify: Reload systemd

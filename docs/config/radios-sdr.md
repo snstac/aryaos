@@ -1,6 +1,6 @@
 # Radios & SDRs
 
-AryaOS uses software-defined radio (SDR) dongles to receive aircraft signals and over-the-air AIS.
+AryaOS uses software-defined radios to receive aircraft signals.
 A unit can have multiple dongles. AryaOS identifies each dongle by its stable **EEPROM serial**, not
 its USB port. This page covers serials, reassignment, and selection of the 1090 MHz decoder.
 
@@ -40,7 +40,7 @@ You can list dongles and write new serials from the web console or the CLI.
     Under the hood the helper enumerates with `rtl_test` and writes with `rtl_eeprom`. See [CLI helpers](../reference/cli-helpers.md).
 
 !!! danger "Replug the dongle after writing a serial"
-    Writing a serial **stops the SDR services** that were using the device (`readsb`, `dump1090-fa`, `dump978-fa`, `ais-catcher`), writes the EEPROM, then restarts the ones that were running. **The new serial is not visible until you physically replug the dongle (or reboot)**, then rescan. This is a hardware limitation of RTL-SDR EEPROM writes.
+    Writing a serial **stops the SDR services** that were using the device (`readsb`, `dump1090-fa`, `dump978-fa`), writes the EEPROM, then restarts the ones that were running. **The new serial is not visible until you physically replug the dongle (or reboot)**, then rescan. This is a hardware limitation of RTL-SDR EEPROM writes.
 
 ## Choosing the 1090 MHz decoder
 
@@ -70,7 +70,7 @@ Selecting the decoder is a two-part operation today:
 
 ## Multi-SDR setups
 
-A common AryaOS build carries one ADS-B dongle and one UAT dongle. It can also use an AIS receiver.
+A common AryaOS build carries one ADS-B dongle and one UAT dongle.
 Serial assignment lets each decoder claim the correct hardware regardless of USB order.
 When you add or replace a dongle:
 
@@ -99,25 +99,10 @@ The image holds `readsb`, so updates do not silently replace a tuned decoder.
 ## See also
 
 - [Site configuration](./site-config.md) - `ARYAOS_ADSB_DECODER`, `ARYAOS_UAT_978_DEVICE`, `ARYAOS_ADSB_JSON_DIR`
-## Serial receivers - GPS and AIS
 
-USB-serial receivers - a **GPS puck** and a **dAISy** (or equivalent serial AIS receiver) - are
-assigned the same way in spirit, but by the **protocol they emit** rather than an EEPROM serial,
-since serial adapters (CP210x, CH340, FTDI, Prolific...) have no consistent identity.
+## GPS receivers
 
-At boot, **`aryaos-serial-assign`** probes each USB-serial device and classifies it:
-
-- **GPS** if it emits checksum-valid `$GPxxx`/`$GNxxx` NMEA or checksum-valid
-  **SiRF binary** frames, written to `gpsd` (`/etc/default/gpsd` `DEVICES`).
-- **AIS** if it emits checksum-valid `!AIVDM`/`!AIVDO` NMEA, written to
-  `ais-catcher` (`SERIAL_PORT`).
-- A **dAISy with no vessels in range is silent**. When AIS is intended and it is the only
-  non-GPS serial left, it is assigned by **elimination** at 38400 baud.
-
-It writes stable `by-id` paths and runs before `gpsd`/`ais-catcher`, so a laydown survives
-swapping the GPS puck or dAISy for a different make. Re-run by hand with
-`sudo aryaos-serial-assign`. To pin a device manually instead, set `DEVICES`/`SERIAL_PORT`
-yourself and disable `aryaos-serial-assign.service`.
+AryaOS assigns a verified GPS receiver by its stable USB serial path. Check the receiver with `gpspipe`.
 
 A generic PL2303 adapter can front either a GPS or a DroneScout DS110. Once
 valid GPS output assigns that adapter to gpsd, Remote ID discovery excludes it
@@ -126,36 +111,21 @@ false Remote ID candidate.
 
 ## Re-tasking an SDR
 
-An SDR is just a wideband receiver - the same radio can decode ADS-B, UAT, AIS,
-or APRS depending on how it is tuned. **Re-task** it to a different job on the fly,
-without a re-serialize or replug:
+Reassign a supported radio without reserializing or unplugging it:
 
 ```bash
 aryaos-sdr list                     # find the SDR index (shows driver + serial)
-sudo aryaos-sdr task 1 ais          # SDR 1 -> AIS over-the-air (162 MHz)
-sudo aryaos-sdr task 1 aprs         # SDR 1 -> APRS over-the-air (144.39 MHz)
 sudo aryaos-sdr task 1 adsb         # back to ADS-B 1090
 sudo aryaos-sdr task 1 uat          # UAT 978
 sudo aryaos-sdr task 1 off          # idle the SDR
 ```
 
-!!! info "Any SDR, not just RTL-SDR (DragonEgg)"
+!!! info "SoapySDR receivers"
     `aryaos-sdr` enumerates and tasks **any SoapySDR device** - RTL-SDR, **Airspy**,
     HackRF, LimeSDR - via `SoapySDRUtil`, not only RTL dongles. `list` reports each
     device's **driver** and **serial**. Tasking builds the right decoder invocation
     (native `rtlsdr`, or `--device-type soapysdr driver=<drv>` for the rest).
-    Current coverage: **ADS-B** and **AIS** work on any SDR. **UAT** and **APRS**
-    are RTL-SDR only for now (UAT needs `dump978-fa`. APRS needs an FM demod -
-    `rx_tools` for non-RTL is a roadmap item).
-
-- **`ais`** runs `ais-catcher` on the tasked SDR (`aryaos-ais-sdr` for any device.
-  The serial dAISy path is untouched) and feeds the same `aiscot > cotbridge > TAK`
-  chain. It needs a **VHF marine antenna** to hear vessels.
-- **`aprs`** decodes 1200-baud packet **APRS on 144.39 MHz** (North America):
-  `rtl_fm` > **Dire Wolf** (`aryaos-direwolf@N`, KISS TNC on `:8001`, receive-only)
-  then **aprscot** (KISS input, ≥ 8.2.0), followed by `cotbridge` and TAK. Fully **offline** - no
-  APRS-IS internet. Needs a **2 m (VHF) antenna**. Single dongle at a time (one
-  APRS channel).
+    UAT needs an RTL-SDR supported by `dump978-fa`.
 - The job is **persisted** (`/etc/aryaos/sdr-tasks`) and re-applied at boot,
   mapping the dongle by serial so it survives enumeration changes.
 - A **role apply** (`aryaos-role set ...`) is authoritative and **clears** per-dongle
@@ -168,6 +138,5 @@ To hand the dongle to a remote operator instead of decoding locally, see
 
 - [Device roles](./device-roles.md) - how a role apply switches decoders
 - [Aircraft (ADS-B)](../deploy/air-adsb.md) - deploying the aircraft pipeline
-- [Maritime vessels (AIS)](../deploy/maritime-ais.md) - the AIS pipeline
 - [Network SDR sharing](network-sdr.md) - serve a dongle over the net
 - [CLI helpers](../reference/cli-helpers.md) - `aryaos-sdr`

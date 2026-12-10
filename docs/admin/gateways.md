@@ -11,26 +11,20 @@ Open any gateway page from Cockpit's left menu.
 | Cockpit plugin | Service | Config file | Feeds |
 |----------------|---------|-------------|-------|
 | adsbcot | `adsbcot` | `/etc/default/adsbcot` | ADS-B aircraft > CoT |
-| aiscot | `aiscot` | `/etc/default/aiscot` | AIS vessels > CoT |
 | DroneCOT DJI / AntSDR | `dronecot-dji` | `/etc/default/dronecot-dji` | DJI DroneID > CoT |
 | DroneCOT DroneScout | `dronecot-dronescout` | `/etc/default/dronecot-dronescout` | Open Drone ID > CoT |
 | DroneCOT Wi-Fi Remote ID | `dronecot-wifi` | `/etc/default/dronecot-wifi` | Wi-Fi Remote ID > CoT |
 | DroneCOT Bluetooth Remote ID | `dronecot-ble` | `/etc/default/dronecot-ble` | Bluetooth Remote ID > CoT |
-| GDL90 | `gdlcot` | `/etc/default/gdlcot` | CoT > EFB traffic |
-| SiK telemetry | `sikw00fcot` | `/etc/default/sikw00fcot` | MAVLink > CoT |
-| aprscot | `aprscot` | `/etc/default/aprscot` | APRS (KISS TNC / APRS-IS) > CoT |
 | lincot | `lincot` | `/etc/default/lincot` | This host's position/beacon > CoT |
 | gps | *(gpsd)* | - | On-board GNSS receiver |
 | gpscot | `gpscot` | `/etc/default/gpscot` | Network GPS to ATAK/WinTAK |
-| aiscatcher | `ais-catcher` | `/etc/default/ais-catcher` | Over-the-air AIS receiver |
 
-The AIS receiver (`ais-catcher`) demodulates RF AIS and hands messages to `aiscot`. `aiscot` is the CoT feeder. Likewise `readsb`/`dump1090-fa`/`dump978-fa` decode ADS-B/UAT and `adsbcot` feeds the CoT.
+The radio decoders send aircraft data to ADSBCOT. ADSBCOT sends it to COTBridge.
 
 ## The common layout
 
-![The aiscot gateway page in Cockpit - service controls, TLS certificates, iconset, and the configuration form over /etc/default/aiscot](../media/screenshots/gateway-aiscot.png)
 
-Every gateway plugin (using **aiscot** as the representative example) shows the same cards, top to bottom:
+Gateway plugins show service controls, credentials, and application settings.
 
 ### Service card
 
@@ -38,7 +32,7 @@ At the top, a **service management** card shows the service's current state and 
 
 ### TLS card
 
-A **TLS upload** card installs PEM client credentials for *this* service. For aiscot they go under `/etc/aiscot/tls`. The plugin fills in the matching `PYTAK_TLS_CLIENT_CERT` / `PYTAK_TLS_CLIENT_KEY` / `PYTAK_TLS_CLIENT_CAFILE` config keys.
+The TLS upload card installs PEM client credentials for this service.
 
 !!! tip "Prefer site-wide TLS"
     In most deployments you install **one** set of certs once, on the [AryaOS Site page](./aryaos-site.md#site-wide-tak-tls-certificates). Every gateway inherits it. Use the per-gateway TLS card only when a single service needs a *different* client identity from the rest.
@@ -49,19 +43,15 @@ The **Configuration** card is a form generated from the gateway's environment-va
 
 Tick **Restart *service* after save** and press **Validate & Save** to write `/etc/default/<svc>` and (optionally) restart the service.
 
-A representative slice of the aiscot form:
+Common gateway settings:
 
 | Variable | Type | Default | Purpose |
 |----------|------|---------|---------|
 | `COT_URL` | url | `udp+wo://239.2.3.1:6969` | CoT destination for this feeder |
 | `LOG_LEVEL` | enum | `INFO` | `DEBUG` / `INFO` / `WARN` / `ERROR` |
-| `LISTEN_PORT` | number | `5050` | UDP port for over-the-air AIS input |
-| `FEED_URL` | url | *(empty)* | Online AIS aggregator feed |
 | `IGNORE_ATON` | boolean | `false` | Drop Aids-to-Navigation |
-| `UNDERWAY_ONLY` | boolean | `false` | Drop anchored/moored vessels |
 | `COT_STALE` | number | `3600` | CoT stale timeout (seconds) |
 
-Dedicated gateway pages expose their own variables. GDL90, SiK, and GutCheck use smaller management pages.
 
 ### Debug / logs card
 
@@ -91,7 +81,7 @@ This is the key to how AryaOS gateways are configured:
 Because the per-service file is read second, **anything you set on a gateway page overrides the site default** for that one service. Anything you leave unset falls through to the site value.
 
 !!! example "How the default CoT route works"
-    The site config sets `COT_URL=udp+wo://127.0.0.1:28087` (the COTBridge hub). Each gateway inherits that value. Thus, **every** feeder sends CoT to COTBridge without a gateway-specific `COT_URL`. Setting `COT_URL` on the aiscot page changes only aiscot. The other gateways keep using the hub.
+    Keep the gateway destination pointed at COTBridge unless you must bypass it.
 
 This is why the CoT routing invariant holds without per-service configuration. **feeders > cotbridge > Mesh SA / TAK Server**. Leave each feeder's `COT_URL` unset (inheriting the hub) and control the upstream in the [COTBridge lane editor](./cotbridge-lanes.md).
 

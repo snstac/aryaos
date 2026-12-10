@@ -77,5 +77,4 @@ which edits `/etc/default/lincot`.
 ## Related
 
 - [Offline backpack](./offline-backpack.md) - position sharing over a disconnected hotspot.
-- [ForeFlight / GDL90](./foreflight-gdl90.md) - use this device's position as GDL90 ownship.
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)

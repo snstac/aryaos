@@ -29,7 +29,7 @@ An assembled go-kit arrives ready to run:
 
 ## Build your own
 
-AryaOS is free and open source. If you already have a Raspberry Pi - or want a custom radio and antenna loadout for maritime, drone, or multi-sensor missions - build it yourself:
+AryaOS is free and open source. If you already have a Raspberry Pi - or want a custom radio and antenna loadout for aircraft or drone missions - build it yourself:
 
 1. Gather hardware using [Hardware & requirements](get-started/hardware.md).
 2. [Flash the image](get-started/flash-the-image.md) to a microSD card.

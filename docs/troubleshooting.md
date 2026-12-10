@@ -9,7 +9,7 @@ and specific checks. Most checks use the web console and do not require a shell.
 
 ## No tracks in TAK
 
-Aircraft, vessels, or drones are not appearing on the TAK map.
+Aircraft or drones are not appearing on the TAK map.
 
 !!! warning "Most common cause: the TAK client is not on Mesh SA"
     The default site output is [ATAK Mesh SA (1-way)](reference/glossary.md#mesh-sa) (`udp+wo://239.2.3.1:6969`). Your ATAK/WinTAK/iTAK device must be joined to the AryaOS hotspot **and** have Mesh SA enabled to receive them.
@@ -22,7 +22,7 @@ Check, in order:
 4. **Is the right role selected?** The [device role](config/device-roles.md) must include your sensor - e.g. `air` or `multi` for aircraft. Set it in the **Device role** card.
 5. **Is the radio decoding?** For ADS-B, the aircraft feed lives at `/run/adsb/aircraft.json`. If it is empty, the SDR or antenna is the problem (see [SDR not detected](#sdr-not-detected)).
 
-See [Aircraft (ADS-B)](deploy/air-adsb.md), [Maritime (AIS)](deploy/maritime-ais.md), [Counter-UAS](deploy/counter-uas.md).
+See [Aircraft (ADS-B)](deploy/air-adsb.md), [Counter-UAS](deploy/counter-uas.md).
 
 ## Cannot reach the web console
 
@@ -42,7 +42,7 @@ The `AryaOS-xxxx` network never appears.
 1. **Wait out first boot** (~120 s on a new device).
 2. **Confirm the suffix.** The SSID is `AryaOS-xxxx` where `xxxx` matches the hostname. Look carefully - it can not be the name you expect. See [`DEVICE_SUFFIX`](reference/glossary.md#device_suffix).
 3. **Already joined to another Wi-Fi?** comitup runs the hotspot only when not connected as a client. If the box joined a known network, the AP can be down by design. See [Wi-Fi & onboarding hotspot](networking/wifi-hotspot.md).
-4. **Reach it another way.** Connect over Ethernet or the [Bluetooth PAN](bluetooth-pan.md) to investigate.
+4. **Reach it another way.** Connect over Ethernet to investigate.
 
 ## SDR not detected {#sdr-not-detected}
 

@@ -24,12 +24,6 @@ The core services always run: the COTBridge hub, LINCOT host beacon, GPSCOT netw
 
     [Air - ADS-B & UAT](./air-adsb.md)
 
--   :material-ferry: **Vessels (AIS)**
-
-    Put ships and boats on the map from marine AIS, over the air or from an online feed.
-
-    [Maritime - AIS](./maritime-ais.md)
-
 -   :material-quadcopter: **Drones (Counter-UAS)**
 
     Detect and track drones via Remote ID and DJI DroneID for C-UAS awareness.
@@ -44,7 +38,7 @@ The core services always run: the COTBridge hub, LINCOT host beacon, GPSCOT netw
 
 -   :material-layers-triple: **Everything at once**
 
-    Fuse air, maritime, and drone tracks into one COP on a single device.
+    Combine aircraft and drone tracks on one device.
 
     [Multi-sensor](./multi-sensor.md)
 
@@ -60,15 +54,9 @@ The core services always run: the COTBridge hub, LINCOT host beacon, GPSCOT netw
 
     [Connect a TAK Server](./connect-tak-server.md)
 
--   :material-airplane-takeoff: **Display in ForeFlight**
-
-    Show the TAK air picture in ForeFlight, FlyQ, or Garmin Pilot via GDL90.
-
-    [ForeFlight / GDL90](./foreflight-gdl90.md)
-
 -   :material-backpack: **Fully offline**
 
-    Disconnected backpack ops with a Wi-Fi hotspot and Bluetooth PAN.
+    Work without internet using the Wi-Fi hotspot.
 
     [Offline backpack](./offline-backpack.md)
 
@@ -80,16 +68,15 @@ Each role maps to a set of sensor units, which in turn dictate the hardware you 
 
 | Role | Sensor pipelines enabled | Typical hardware |
 |------|--------------------------|------------------|
-| `multi` | ADS-B + UAT, AIS, and drone detection - all pipelines | 2x RTL-SDR (1090 + 978), AIS SDR, drone-detection SDR/receiver, GPS |
-| `air` | ADS-B decoder (`readsb`/`dump1090-fa`), `dump978-fa`, `adsbcot`, `gdlcot` | RTL-SDR + 1090 MHz antenna. optional 2nd SDR + 978 MHz antenna |
-| `maritime` | `ais-catcher`, `aiscot` | RTL-SDR + marine VHF antenna (or an online AIS feed, no SDR) |
-| `cuas` | `dronecot-dji`, other `dronecot-*`, `sikw00fcot` | Remote ID receiver and/or DJI DroneID SDR (e.g. AntSDR) |
+| `air` | ADS-B, DJI DroneID, and receiver-based Remote ID | Aircraft receiver and supported drone receivers |
+| `air-manned` | ADS-B preset | 1090 MHz receiver and antenna |
+| `air-unmanned` | DJI DroneID and receiver-based Remote ID | Supported drone receivers |
 | `relay` | none - CoT routing only | No sensors. Uses Wi-Fi or Ethernet. |
 
 !!! note "The core always runs"
     Regardless of role, `cotbridge`, `lincot`, `gpscot`, and `gpsd` stay running. So a `relay` box still beacons its own position and forwards CoT. Every role can share GPS with a connected EUD.
 
-The `air` role also enables `gdlcot`, which lets [ForeFlight and other EFB apps](./foreflight-gdl90.md) display the air picture over GDL90.
+Select standalone UAT with `aryaos-role caps uat`. See [Device roles](../config/device-roles.md).
 
 ## How the picture flows
 
@@ -97,11 +84,10 @@ The `air` role also enables `gdlcot`, which lets [ForeFlight and other EFB apps]
 flowchart LR
     subgraph Sensors["Sensor pipelines (role-selected)"]
         A[adsbcot / dump978] 
-        M[aiscot / ais-catcher]
-        D[dronecot / sikw00fcot]
+        D[dronecot]
     end
     C[LINCOT + GPSCOT<br/>own position]
-    A & M & D & C -->|udp+wo://127.0.0.1:28087| H[COTBridge hub]
+    A & D & C -->|udp+wo://127.0.0.1:28087| H[COTBridge hub]
     H --> O[site-output]
     O -->|"ATAK Mesh SA (1-way)<br/>udp+wo://239.2.3.1:6969"| E[ATAK / WinTAK / iTAK]
     O -.->|or: TLS| S[TAK Server]

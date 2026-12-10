@@ -81,10 +81,9 @@ class GatewayHealthTestCase(unittest.TestCase):
         self.assertEqual(
             HEALTH.APPS,
             (
-                "cotbridge", "gpscot", "lincot", "gutcheck", "adsbcot",
-                "aiscot", "aprscot", "gdlcot",
+                "cotbridge", "gpscot", "lincot", "adsbcot",
                 "dronecot-dji", "dronecot-wifi", "dronecot-ble",
-                "dronecot-dronescout", "sikw00fcot",
+                "dronecot-dronescout",
             ),
         )
 
@@ -106,23 +105,6 @@ class GatewayHealthTestCase(unittest.TestCase):
             item["health"]["detail"], "service active; no runtime status"
         )
         self.assertEqual(HEALTH.overall_health([item]), "degraded")
-
-    def test_active_gutcheck_uses_its_systemd_contract(self):
-        with tempfile.TemporaryDirectory() as root:
-            item = HEALTH.load(
-                "gutcheck",
-                100,
-                root=root,
-                state={
-                    "LoadState": "loaded",
-                    "UnitFileState": "enabled",
-                    "ActiveState": "active",
-                    "NRestarts": 0,
-                },
-            )
-
-        self.assertEqual(item["health"], {"state": "ok", "detail": "service active"})
-        self.assertEqual(HEALTH.overall_health([item]), "ok")
 
     def test_runtime_contract_carries_systemd_evidence(self):
         state = {

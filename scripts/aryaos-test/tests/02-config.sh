@@ -142,12 +142,6 @@ else
 	ok "stale unguaranteed gateways excluded from AOS_SERVICES"
 fi
 
-if grep -qx 'etc/default/gutcheck' /usr/local/sbin/aryaos-config-backup 2>/dev/null; then
-	ok "Gutcheck settings included in full config backups"
-else
-	fail "Gutcheck settings missing from full config backups"
-fi
-
 if [[ -f /etc/default/lincot ]]; then
 	if grep -q '^ENABLED=1' /etc/default/lincot && grep -q 'gpspipe' /etc/default/lincot; then
 		ok "lincot enabled with gpspipe"
@@ -180,25 +174,6 @@ if [[ -f /etc/default/lincot ]]; then
 	fi
 else
 	skip "lincot defaults not present"
-fi
-
-SIK_ENV_DROPIN=/etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf
-if [[ -f /lib/systemd/system/sikw00fcot.service ]]; then
-	if [[ -f "${SIK_ENV_DROPIN}" ]] &&
-		grep -qx 'EnvironmentFile=' "${SIK_ENV_DROPIN}" &&
-		grep -qx 'EnvironmentFile=-/etc/aryaos/aryaos-config.txt' "${SIK_ENV_DROPIN}" &&
-		grep -qx 'EnvironmentFile=/etc/default/sikw00fcot' "${SIK_ENV_DROPIN}"; then
-		ok "sikw00fcot keeps site config across package upgrades"
-	else
-		fail "sikw00fcot service missing upgrade-safe AryaOS config inheritance"
-	fi
-	if [[ -f /etc/systemd/system/sikw00fcot.service.d/after-cotbridge.conf ]]; then
-		ok "sikw00fcot starts after cotbridge"
-	else
-		fail "sikw00fcot missing after-cotbridge drop-in"
-	fi
-else
-	fail "sikw00fcot service missing"
 fi
 
 ipv4ll_status="$(/usr/local/sbin/aryaos-ipv4ll status --json 2>/dev/null || true)"

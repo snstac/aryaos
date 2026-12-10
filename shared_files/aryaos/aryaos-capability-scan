@@ -827,6 +827,18 @@ def main():
         print(ports[0] if ports else "")
         return 0
     report = scan()
+    for cap, unit in (("ais", "aiscot"), ("sik", "sikw00fcot")):
+        if not any(Path(prefix, unit + ".service").is_file() for prefix in
+                   ("/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system")):
+            report["capabilities"].pop(cap, None)
+            for key in ("detected", "auto_apply"):
+                report[key] = [item for item in report[key] if item != cap]
+            for row in report["capabilities"].values():
+                if "contended_with" in row:
+                    row["contended_with"] = [item for item in row["contended_with"] if item != cap]
+            if cap == "ais":
+                for key in ("ais_serial", "silent_ais_serial"):
+                    report["hardware"].pop(key, None)
     if "--rid-port" in sys.argv:
         print(report["hardware"].get("rid_serial") or "")
         return 0

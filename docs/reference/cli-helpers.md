@@ -74,7 +74,7 @@ sudo aryaos-sdr set-serial 0 stx:1090:0     # write a new EEPROM serial to devic
 ```
 
 - AryaOS serial conventions: `stx:1090:0` for the ADS-B 1090 MHz path (`readsb`/`dump1090-fa`), `stx:978:0` for UAT 978 MHz (`dump978-fa`, `ARYAOS_UAT_978_DEVICE`).
-- `set-serial` stops any active SDR consumers (`readsb`, `dump1090-fa`, `dump978-fa`, `ais-catcher`), writes the serial, and restarts what it stopped.
+- `set-serial` stops any active SDR consumers (`readsb`, `dump1090-fa`, `dump978-fa`), writes the serial, and restarts what it stopped.
 - A serial is 1-32 characters of `[A-Za-z0-9:._-]`. **Replug the dongle (or reboot)** before the new serial is visible to consumers.
 
 See [Radios & SDRs](../config/radios-sdr.md).
@@ -90,11 +90,9 @@ sudo aryaos-role set air    # enable this role's units, disable the rest, persis
 
 | Role | Sensor pipelines |
 |---|---|
-| `multi` | All: ADS-B + UAT, AIS, drones |
 | `air` | Preset: `adsb dji rid` |
 | `air-manned` | Preset: `adsb` |
 | `air-unmanned` | Preset: `dji rid` |
-| `maritime` | AIS (`ais-catcher`, `aiscot`) |
 | `cuas` | Legacy drone sensor preset |
 | `relay` | CoT routing only (no sensors) |
 
@@ -105,7 +103,7 @@ Boot and package upgrades reapply the stored capability set.
 See [Device roles](../config/device-roles.md).
 
 !!! note "The Cockpit select lives in a companion package"
-    The `current` field reports the operating class. It retains `maritime` and `relay` for those non-Air selections.
+    The `current` field reports the operating class.
     The `current_preset` field reports an exact match of the public capability set, independent of order.
     An empty `current_preset` means no preset matches. Show **Custom** in that case, even if `current` is `air`.
     Each `roles` entry supplies explicit `capabilities`. Do not infer these tokens from units that presets can share.
@@ -126,11 +124,11 @@ sudo aryaos-import-tak-dp --enrollment-url-file /path/to/tak-url.txt
 
 ## aryaos-config-backup {#aryaos-config-backup}
 
-Backs up and restores the full AryaOS configuration set. Site config, cotbridge lanes, gateway `/etc/default` files, saved networks, TAK certs, the Gutcheck web token, and Node-RED credentials - as a single tarball.
+Backs up AryaOS settings and credentials to an archive.
 
 ```bash
 sudo aryaos-config-backup backup                 # full backup (includes secrets)
-sudo aryaos-config-backup backup --no-secrets    # shareable; TLS, network, Gutcheck, and Node-RED secrets excluded
+sudo aryaos-config-backup backup --no-secrets    # omit credentials
 sudo aryaos-config-backup restore FILE           # restore an archive (prompts to confirm)
 sudo aryaos-config-backup restore FILE --service # restore without prompting (Cockpit card)
 aryaos-config-backup list                         # list existing backups (JSON)
@@ -140,8 +138,7 @@ aryaos-config-backup list                         # list existing backups (JSON)
 - `restore` validates the archive by its `MANIFEST.txt`, unpacks in place preserving perms, then `try-restart`s the CoT fleet and `lighttpd`. Recommends a reboot.
 
 !!! danger "A full backup contains private keys and Wi-Fi PSKs"
-    The default `backup` includes TAK certificates, TLS keys, NetworkManager PSKs, the GutCheck
-    token, and Node-RED credentials. Store it securely. Use `--no-secrets` for a shareable archive.
+    A full backup includes credentials. Store it securely.
     This is the same action as the **Backup & restore** card. See [Back up & restore](../operations/backup-restore.md).
 
 ## aryaos-factory-reset {#aryaos-factory-reset}

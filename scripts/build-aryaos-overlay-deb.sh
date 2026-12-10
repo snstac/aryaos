@@ -52,7 +52,6 @@ install_file 0644 "${SHARED}/aryaos/aryaos-release" "/etc/aryaos-release"
 install_file 0644 "${SHARED}/aryaos/aryaos-version" "/etc/aryaos-version"
 install_file 0644 "${SHARED}/aryaos/README-aryaos.txt" "/README-aryaos.txt"
 install_file 0440 "${SHARED}/aryaos/aryaos.sudoers" "/etc/sudoers.d/aryaos"
-install_file 0440 "${SHARED}/aryaos/aryaos-gutcheck-health.sudoers" "/etc/sudoers.d/aryaos-gutcheck-health"
 install_file 0644 "${SHARED}/aryaos/aryaos-config.txt" "/usr/share/aryaos/defaults/aryaos-config.txt"
 install_file 0644 "${SHARED}/aryaos/gpsd.default" "/usr/share/aryaos/defaults/gpsd.default"
 install_file 0644 "${SHARED}/aryaos/dronecot-dji.default" "/usr/share/aryaos/defaults/dronecot-dji.default"
@@ -117,10 +116,6 @@ install_file 0644 "${SHARED}/aryaos/systemd/aryaos-multicast-links.service" "/et
 install_file 0644 "${SHARED}/aryaos/systemd/NetworkManager-wait-online.service.d/aryaos.conf" "/etc/systemd/system/NetworkManager-wait-online.service.d/aryaos.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/dronecot-dronescout.service" "/etc/systemd/system/dronecot-dronescout.service"
 install_file 0644 "${SHARED}/aryaos/systemd/dronecot-dji.service" "/etc/systemd/system/dronecot-dji.service"
-install_file 0644 "${SHARED}/aryaos/systemd/ais-catcher.service.d/aryaos-private.conf" "/etc/systemd/system/ais-catcher.service.d/aryaos-private.conf"
-install_file 0644 "${SHARED}/aryaos/systemd/gdlcot.service.d/aryaos-multicast.conf" "/etc/systemd/system/gdlcot.service.d/aryaos-multicast.conf"
-install_file 0644 "${SHARED}/aryaos/systemd/ais-catcher-rtl@.service" "/etc/systemd/system/ais-catcher-rtl@.service"
-install_file 0644 "${SHARED}/aryaos/systemd/aryaos-ais-sdr.service" "/etc/systemd/system/aryaos-ais-sdr.service"
 install_file 0644 "${SHARED}/lincot/systemd/lincot.service.d/aryaos-config.conf" "/etc/systemd/system/lincot.service.d/aryaos-config.conf"
 install_file 0644 "${SHARED}/adsbcot/systemd/adsbcot.service.d/aryaos-config.conf" "/etc/systemd/system/adsbcot.service.d/aryaos-config.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-update.service" "/etc/systemd/system/aryaos-update.service"
@@ -129,20 +124,17 @@ install_file 0644 "${SHARED}/aryaos/systemd/aryaos-zeroize.service" "/etc/system
 for unit in aryaos-crash-guard.service aryaos-safe-mode.service aryaos-boot-stable.service aryaos-boot-stable.timer; do
 	install_file 0644 "${SHARED}/aryaos/systemd/${unit}" "/etc/systemd/system/${unit}"
 done
-for svc in readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot aprscot dronecot-dji sikw00fcot; do
+for svc in readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install_file 0644 "${SHARED}/aryaos/systemd/safe-mode.conf" "/etc/systemd/system/${svc}.service.d/safe-mode.conf"
 done
-for svc in adsbcot aiscot gpscot aprscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot lincot aircot; do
+for svc in adsbcot gpscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout lincot aircot; do
 	install_file 0644 "${SHARED}/cotbridge/systemd/after-cotbridge.conf" "/etc/systemd/system/${svc}.service.d/after-cotbridge.conf"
 done
-install_file 0644 "${SHARED}/cotbridge/systemd/sikw00fcot.service.d/aryaos-config.conf" "/etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf"
 install_file 0644 "${SHARED}/cotbridge/systemd/cotbridge.service.d/aryaos-config.conf" "/etc/systemd/system/cotbridge.service.d/aryaos-config.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-radio-silence.service" "/etc/systemd/system/aryaos-radio-silence.service"
 # EMCON gate: keep the radio users from starting (and un-blocking the radios)
 # while /etc/aryaos/emcon exists.
 install_file 0644 "${SHARED}/aryaos/systemd/comitup.service.d/emcon.conf" "/etc/systemd/system/comitup.service.d/emcon.conf"
-install_file 0644 "${SHARED}/aryaos/systemd/aryaos-bt-pan.service.d/emcon.conf" "/etc/systemd/system/aryaos-bt-pan.service.d/emcon.conf"
-install_file 0644 "${SHARED}/aryaos/systemd/aryaos-bt-ready.service.d/emcon.conf" "/etc/systemd/system/aryaos-bt-ready.service.d/emcon.conf"
 # Pin nodered.service to the node-red user (upstream unit runs as root out of
 # /root/.node-red with no adminAuth = unauthenticated root-privileged admin API).
 install_file 0644 "${SHARED}/aryaos/systemd/nodered.service.d/aryaos.conf" "/etc/systemd/system/nodered.service.d/aryaos.conf"
@@ -150,10 +142,11 @@ install_file 0644 "${SHARED}/aryaos/zram-generator.conf" "/etc/systemd/zram-gene
 install_file 0644 "${SHARED}/aryaos/rpi-swap-aryaos.conf" "/etc/rpi/swap.conf.d/90-aryaos.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/gpsd.socket.d/socket-group.conf" "/etc/systemd/system/gpsd.socket.d/socket-group.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-serial-assign.service" "/etc/systemd/system/aryaos-serial-assign.service"
+install_file 0755 "${SHARED}/aryaos/aryaos-bt-ready.sh" "/usr/local/sbin/aryaos-bt-ready.sh"
+install_file 0644 "${SHARED}/aryaos/systemd/aryaos-bt-ready.service" "/etc/systemd/system/aryaos-bt-ready.service"
 install_file 0644 "${SHARED}/aryaos/systemd/bluetooth.service.d/aryaos-directory-mode.conf" "/etc/systemd/system/bluetooth.service.d/aryaos-directory-mode.conf"
 install_file 0644 "${SHARED}/aryaos/modules-load.d/lighttpd-mod-openssl.conf" "/etc/modules-load.d/lighttpd-mod-openssl.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/lighttpd.service.d/aryaos-netlink.conf" "/etc/systemd/system/lighttpd.service.d/aryaos-netlink.conf"
-install_file 0644 "${SHARED}/aryaos/systemd/gutcheck.service.d/aryaos-health.conf" "/etc/systemd/system/gutcheck.service.d/aryaos-health.conf"
 
 # Offline documentation: ship the rendered MkDocs site in the portal so the
 # device serves it at https://<host>/docs/ with no internet. CI pre-builds it
@@ -166,6 +159,12 @@ if [[ ! -f "${DOCS_OUT}/index.html" ]] && command -v mkdocs >/dev/null 2>&1; the
 fi
 
 install_tree "${SHARED}/aryaos/html" "/var/www/html"
+# The bundled manual uses English search. Material copies all optional
+# language stemmers even when the search configuration does not load them.
+lunr_dir="${PKG_ROOT}/var/www/html/docs/assets/javascripts/lunr/min"
+if [[ -d "${lunr_dir}" ]]; then
+	rm -f -- "${lunr_dir}"/lunr.[a-z][a-z].min.js
+fi
 install_file 0755 "${SHARED}/aryaos/cgi-bin/aryaos-portal-status" "/usr/lib/cgi-bin/aryaos-portal-status"
 # NOTE: aryaos-tak-dp-upload CGI intentionally NOT installed — the mutating TAK
 # import moved to the authenticated Cockpit backend aryaos-tak-dp-import.

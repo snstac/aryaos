@@ -11,20 +11,14 @@ APPS = (
     "cotbridge",
     "gpscot",
     "lincot",
-    "gutcheck",
     "adsbcot",
-    "aiscot",
-    "aprscot",
-    "gdlcot",
     "dronecot-dji",
     "dronecot-wifi",
     "dronecot-ble",
     "dronecot-dronescout",
-    "sikw00fcot",
 )
 
 STATUS_ROOT = Path("/run")
-SYSTEMD_ONLY_APPS = {"gutcheck"}
 ENABLED_STATES = {"enabled", "enabled-runtime"}
 DISABLED_STATES = {
     "disabled",
@@ -114,12 +108,6 @@ def load(app, now, root=STATUS_ROOT, state=None):
     try:
         doc = json.loads(path.read_text())
     except (OSError, ValueError):
-        if app in SYSTEMD_ONLY_APPS and state.get("ActiveState") == "active":
-            return {
-                "app": app,
-                "service": state,
-                "health": {"state": "ok", "detail": "service active"},
-            }
         return {"app": app, "service": state, "health": missing_health(state)}
     age = max(0, now - float(doc.get("wall_t", 0)))
     doc["app"] = app

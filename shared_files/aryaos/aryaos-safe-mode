@@ -44,7 +44,7 @@ THRESHOLD=3
 
 # Sensor/SDR services whose USB peripherals draw the current that browns the box
 # out. Keep in sync with aryaos-role's all_managed_units.
-MANAGED_UNITS="readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot aprscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot"
+MANAGED_UNITS="readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout"
 
 require_root() {
 	if [[ "$(id -u)" != "0" ]]; then
@@ -125,7 +125,9 @@ configured_role() {
 	esac
 }
 
-stop_sensors() { systemctl stop ${MANAGED_UNITS} >/dev/null 2>&1 || true; }
+# Stop legacy units too on upgraded devices. They are absent from stock images.
+LEGACY_MANAGED_UNITS="gdlcot ais-catcher aiscot aprscot sikw00fcot"
+stop_sensors() { systemctl stop ${MANAGED_UNITS} ${LEGACY_MANAGED_UNITS} >/dev/null 2>&1 || true; }
 
 start_sensors() {
 	# Flag is already cleared; re-apply the configured capability set so the right
@@ -145,7 +147,7 @@ start_sensors() {
 				;;
 		esac
 	else
-		systemctl start ${MANAGED_UNITS} >/dev/null 2>&1 || true
+		systemctl start ${MANAGED_UNITS} ${LEGACY_MANAGED_UNITS} >/dev/null 2>&1 || true
 	fi
 }
 

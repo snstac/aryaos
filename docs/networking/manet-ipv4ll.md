@@ -11,7 +11,7 @@ The address keeps the device reachable on the same wired network. **Ethernet wit
 - Ethernet also keeps IPv6 link-local enabled. This gives NetworkManager a
   completed address family immediately, so DHCP can continue in the background
   without disconnect/retry cycles. It does not create routed IPv6 connectivity.
-- No routing, NAT, or bridge is created between Ethernet, Wi-Fi, and Bluetooth.
+- No routing, NAT, or bridge is created between Ethernet and Wi-Fi.
 
 The feature is enabled by default. Control it in **Cockpit > AryaOS Site >
 Ethernet without DHCP** or with:
@@ -39,10 +39,10 @@ setting later.
 
 The other device also needs a local `169.254.x.x` address. When both devices have one, use
 `aryaos-xxxx.local` through mDNS or inspect the AryaOS/LINCOT SA beacon on
-`239.2.3.1:6969`. The web portal, Cockpit, SSH, Gutcheck, and Mesh SA retain the
+`239.2.3.1:6969`. The web portal, Cockpit, SSH, and Mesh SA retain the
 normal wired-LAN firewall policy.
 
-AryaOS resolves all active physical Ethernet and Wi-Fi addresses, plus `pan0`,
+AryaOS resolves all active physical Ethernet and Wi-Fi addresses
 into `/run/aryaos/multicast.env`. COTBridge then sends each Mesh SA event once
 on every resolved link. Container bridges, VPNs, tunnels, and trusted sensor
 links are excluded. When a link gains or loses an address, NetworkManager refreshes the list

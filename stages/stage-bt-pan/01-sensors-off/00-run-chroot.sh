@@ -23,14 +23,10 @@ readsb
 dump1090-fa
 dump978-fa
 adsbcot
-gdlcot
-ais-catcher
-aiscot
 dronecot
 dronecot-wifi
 dronecot-ble
 dronecot-dronescout
-sikw00fcot
 "
 
 for unit in ${SENSOR_UNITS}; do

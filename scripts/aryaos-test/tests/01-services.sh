@@ -39,7 +39,7 @@ EXPECTED_CAPS="${ARYAOS_EXPECT_CAPABILITIES:-}"
 EXPECTED_CAPS="${EXPECTED_CAPS//,/ }"
 for cap in ${EXPECTED_CAPS}; do
 	case "${cap}" in
-		adsb | ais | dji | wifi-rid | ble-rid | rid | sik) ;;
+		adsb | uat | dji | wifi-rid | ble-rid | rid) ;;
 		*)
 			fail "unknown required capability ${cap}"
 			continue
@@ -65,12 +65,8 @@ CORE_SERVICES=(lighttpd gpsd gpscot)
 if capability_enabled adsb; then
 	CORE_SERVICES=(readsb adsbcot "${CORE_SERVICES[@]}")
 fi
-if capability_enabled ais; then
-	AIS_RECEIVER_SERVICE=ais-catcher
-	if unit_active aryaos-ais-sdr; then
-		AIS_RECEIVER_SERVICE=aryaos-ais-sdr
-	fi
-	CORE_SERVICES=("${AIS_RECEIVER_SERVICE}" aiscot "${CORE_SERVICES[@]}")
+if capability_enabled uat; then
+	CORE_SERVICES=(dump978-fa adsbcot "${CORE_SERVICES[@]}")
 fi
 
 for svc in "${CORE_SERVICES[@]}"; do
@@ -138,8 +134,8 @@ else
 	done
 fi
 
-for svc in cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot \
-	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot; do
+for svc in cotbridge gpscot lincot adsbcot \
+	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble; do
 	if ! unit_loaded "${svc}"; then
 		fail "TAK gateway unit ${svc} missing (portal expects it)"
 		continue
@@ -150,16 +146,12 @@ for svc in cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot \
 		skip "TAK gateway ${svc} inactive (adsb capability disabled)"
 	elif test_profile uas && [[ "${svc}" == "adsbcot" ]]; then
 		skip "TAK gateway ${svc} inactive on UAS profile"
-	elif [[ "${svc}" == "gutcheck" ]]; then
-		fail "TAK discovery core ${svc} loaded but not active"
 	elif [[ "${svc}" == "cotbridge" || "${svc}" == "gpscot" || "${svc}" == "lincot" ]]; then
 		fail "TAK core ${svc} loaded but not active"
 	elif [[ "${svc}" == "dronecot-dronescout" ]] && capability_enabled rid; then
 		fail "TAK gateway ${svc} inactive for rid capability"
 	elif ! test_profile uas && [[ "${svc}" == "dronecot-dji" ]]; then
 		skip "TAK gateway ${svc} inactive outside UAS profile"
-	elif [[ "${svc}" == "sikw00fcot" ]]; then
-		warn "TAK gateway ${svc} loaded but not active (SiK radio/fan-out optional)"
 	else
 		warn "TAK gateway ${svc} loaded but not active"
 	fi
@@ -171,31 +163,6 @@ else
 	fail "generic dronecot.service is not masked"
 fi
 
-if unit_loaded aryaos-bt-pan; then
-	if unit_active aryaos-bt-pan; then
-		ok "aryaos-bt-pan active"
-	else
-		warn "aryaos-bt-pan installed but not active"
-	fi
-else
-	warn "aryaos-bt-pan unit not installed (older image?)"
-fi
-
-# Wi-Fi onboarding and Bluetooth PAN are deliberately simultaneous. Their two
-# dnsmasq DHCP servers can share UDP/67 only when each is pinned to one
-# interface; the broken state still showed both parent services as active.
-if unit_active comitup && unit_active aryaos-bt-pan; then
-	if pgrep -f '^dnsmasq .*--interface=pan0([[:space:]]|$)' >/dev/null; then
-		ok "Bluetooth PAN DHCP active on pan0"
-	else
-		fail "Bluetooth PAN active without a pan0 DHCP server"
-	fi
-	if pgrep -f '^dnsmasq .*--interface=wlan0([[:space:]]|$)' >/dev/null; then
-		ok "WiFi onboarding DHCP active on wlan0"
-	else
-		fail "Comitup active without a wlan0 DHCP server"
-	fi
-fi
 
 if [[ -x /etc/NetworkManager/dispatcher.d/99-aryaos-dispatcher ]]; then
 	if env IP4_NUM_ADDRESSES=0 IP6_NUM_ADDRESSES=0 \

@@ -14,7 +14,6 @@ AryaOS routes CoT in two tiers:
 flowchart LR
   subgraph feeders[Local feeders]
     a[adsbcot]
-    b[aiscot]
     c[dronecot]
     d[lincot / gpscot / ...]
   end

@@ -157,7 +157,7 @@ case "$1" in
     # column, visually prepending the next prompt to the banner.
     sed -i 's/\r$//; s/$/\r/' /etc/issue.net
 
-    for user in adsbcot aiscot dronecot lincot cotbridge; do
+    for user in adsbcot dronecot lincot cotbridge; do
       if getent passwd "$user" >/dev/null 2>&1; then
         usermod -aG tak-certs "$user" 2>/dev/null || true
       fi
@@ -223,7 +223,7 @@ case "$1" in
       systemctl disable --now aryaos-gps-time-sync.service 2>/dev/null || true
       systemctl disable --now aryaos-time-refresh.path 2>/dev/null || true
       systemctl reset-failed aryaos-time-refresh.path aryaos-time-refresh.service 2>/dev/null || true
-      systemctl enable aryaos-firstboot.service aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-tak-dp-importd.service aryaos-multicast-links.service aryaos-radio-silence.service aryaos-serial-assign.service NetworkManager-dispatcher.service gutcheck.service 2>/dev/null || true
+      systemctl enable aryaos-firstboot.service aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-tak-dp-importd.service aryaos-multicast-links.service aryaos-radio-silence.service aryaos-serial-assign.service NetworkManager-dispatcher.service 2>/dev/null || true
       if [ "$legacy_dji_enabled" = 1 ]; then
         systemctl enable dronecot-dji.service 2>/dev/null || true
       fi
@@ -250,19 +250,15 @@ case "$1" in
       systemctl reload ssh.service 2>/dev/null || true
       systemctl try-restart fail2ban.service 2>/dev/null || true
       firewall-cmd --reload >/dev/null 2>&1 || true
-      systemctl restart aryaos-tak-dp-importd.service aryaos-multicast-links.service cotbridge.service gutcheck.service lighttpd.service 2>/dev/null || true
-      if systemctl is-enabled --quiet gdlcot.service 2>/dev/null; then
-        systemctl reset-failed gdlcot.service 2>/dev/null || true
-        systemctl restart gdlcot.service 2>/dev/null || true
-      fi
+      systemctl restart aryaos-tak-dp-importd.service aryaos-multicast-links.service cotbridge.service lighttpd.service 2>/dev/null || true
       # Fill missing gpsd defaults above without replacing its verified device.
       # Rerun discovery to exercise new classifiers and detect hardware changes;
       # an unchanged stable assignment takes the no-interruption fast path.
       systemctl restart aryaos-serial-assign.service 2>/dev/null || true
       # These are role-dependent, so refresh only instances that were already
       # running; package installation must not enable a new radio role.
-      systemctl try-restart lincot.service adsbcot.service aiscot.service \
-        aprscot.service dronecot-dji.service \
+      systemctl try-restart lincot.service adsbcot.service \
+        dronecot-dji.service \
         dronecot-dronescout.service dronecot-wifi.service \
         dronecot-ble.service 2>/dev/null || true
       # aryaos-serial-assign already resumed gpsd with the detected device.

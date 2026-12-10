@@ -148,6 +148,12 @@ else
 	fail "stock image contains unexpected software or could not be verified"
 fi
 
+if bash "$(dirname "${BASH_SOURCE[0]}")/verify-air-image.sh" "$MNT"; then
+	ok "stock Air package and file inventory"
+else
+	fail "stock Air package or file inventory failed"
+fi
+
 require_pkg aryaos-overlay
 require_path /etc/aryaos-release
 require_path /etc/aryaos-version
@@ -182,8 +188,8 @@ require_path /etc/systemd/system/multi-user.target.wants/aryaos-time-ready.targe
 forbid_path /etc/systemd/system/multi-user.target.wants/aryaos-time-refresh.path
 require_path /etc/systemd/system/timers.target.wants/aryaos-time-refresh.timer
 forbid_path /etc/systemd/system/multi-user.target.wants/aryaos-gps-time-sync.service
-require_grep '^ARYAOS_TIME_PEER_MODE=validated$' /etc/aryaos/aryaos-config.txt \
-	"validated tactical NTP peer fallback is enabled"
+require_grep '^ARYAOS_TIME_PEER_MODE=off$' /etc/aryaos/aryaos-config.txt \
+	"legacy time peer fallback is off on stock Air"
 require_grep '^ARYAOS_TIME_BOOT_TIMEOUT=60$' /etc/aryaos/aryaos-config.txt \
 	"clock acquisition has a bounded boot deadline"
 require_grep 'aryaos-time-ready.target' /etc/systemd/system/adsbcot.service.d/after-cotbridge.conf \
@@ -236,12 +242,6 @@ require_grep '^PYTAK_MULTICAST_LOCAL_ADDRS=auto$' /etc/aryaos/aryaos-config.txt 
 require_grep '^EnvironmentFile=-/run/aryaos/multicast.env$' \
 	/etc/systemd/system/cotbridge.service.d/aryaos-config.conf \
 	"cotbridge consumes resolved multicast interfaces"
-require_grep '^EnvironmentFile=-/run/aryaos/multicast.env$' \
-	/etc/systemd/system/gdlcot.service.d/aryaos-multicast.conf \
-	"gdlcot consumes resolved multicast interfaces"
-require_grep '^EnvironmentFile=-/run/aryaos/multicast.env$' \
-	/etc/systemd/system/gutcheck.service.d/aryaos-health.conf \
-	"GutCheck consumes resolved multicast interfaces"
 require_grep '^COT_URL=udp\+wo://127\.0\.0\.1:28087$' /etc/aryaos/aryaos-config.txt "feeder COT_URL points to cotbridge"
 require_grep '^SENSOR_BEACON=0$' /etc/aryaos/aryaos-config.txt \
 	"sensor gateways suppress duplicate receiver markers"
@@ -337,31 +337,19 @@ require_path /etc/default/gpsd
 require_path /usr/share/keyrings/snstac.gpg
 require_path /etc/apt/sources.list.d/snstac.sources
 
-# Bluetooth PAN (stage-bt-pan)
-require_path /usr/local/sbin/aryaos-bt-ready.sh
-require_path /usr/local/sbin/aryaos-bt-pan-nap
-require_unit aryaos-bt-ready.service
-require_unit aryaos-bt-pan.service
-
 # dhbridge is private — public images must not ship it or its config
 forbid_path /etc/dhbridge.ini
 forbid_path /usr/bin/dhbridge
 forbid_path /etc/systemd/system/dhbridge.service.d
 
 # Sensor / CoT stack
-require_pkg aiscot
 require_pkg_version adsbcot 9.2.2
-require_pkg_version aiscot 7.3.2
-require_pkg_version aprscot 8.3.1
 require_pkg_version lincot 1.3.9
 require_pkg cockpit-gps
 require_pkg cockpit-adsbcot
 require_pkg_version cockpit-adsbcot 1.2.3
-require_pkg cockpit-aiscot
-require_pkg_version cockpit-aiscot 1.2.3
 require_pkg cockpit-lincot
 require_pkg_version cockpit-lincot 1.1.3
-require_pkg cockpit-aiscatcher
 require_pkg cockpit-dronecot
 require_pkg_version cockpit-dronecot 1.3.0
 require_pkg cockpit-cotbridge
@@ -373,27 +361,14 @@ for _drone_page in dji dronescout wifi ble; do
 	require_grep '"path": "'"${_drone_page}"'\.html"' /usr/share/cockpit/dronecot/manifest.json \
 		"Cockpit lists the ${_drone_page} DroneCOT instance"
 done
-for _gateway_page in gdlcot sikw00fcot gutcheck; do
-	require_path "/usr/share/cockpit/aryaos/${_gateway_page}.html"
-	require_grep '"path": "'"${_gateway_page}"'\.html"' /usr/share/cockpit/aryaos/manifest.json \
-		"Cockpit lists the ${_gateway_page} gateway"
-done
-require_pkg cockpit-spyserver
-require_path /usr/share/cockpit/spyserver/manifest.json
+require_pkg dump978-fa
 require_pkg readsb
 require_pkg python3-gps
-require_pkg ais-catcher
-require_pkg sikw00fcot
-require_pkg_version sikw00fcot 1.0.2
 require_pkg gpscot
 require_pkg_version gpscot 2.0.1
-require_pkg gdlcot
-require_pkg_version gdlcot 2.0.1
 require_pkg_version pytak 7.6.0
 require_pkg_version dronecot 2.3.10
-require_pkg_version gutcheck 0.4.2
 require_unit adsbcot.service
-require_unit aiscot.service
 require_unit dronecot.service
 require_unit dronecot-dji.service
 if [[ -L "${MNT}/etc/systemd/system/dronecot.service" ]] \
@@ -404,7 +379,6 @@ else
 fi
 require_grep '^EnvironmentFile=/etc/default/dronecot-dji$' /etc/systemd/system/dronecot-dji.service "DJI service has an explicit config namespace"
 require_grep '^STATUS_APP=dronecot-dji$' /etc/default/dronecot-dji "DJI service has an isolated runtime status namespace"
-require_unit sikw00fcot.service
 # DroneScout DS101: 2nd dronecot instance (MAVLink Remote ID over serial), opt-in.
 # The DS101 is an ESP32-S3 (303a:1001) pinned to /dev/dronescout by udev, NOT a
 # CH340 — verified live 2026-07-24 against a DroneBeacon DB120.
@@ -430,6 +404,10 @@ require_grep 'aryaos-wifi-monitor' /etc/systemd/system/dronecot-wifi.service "dr
 require_grep 'SENSOR_TYPE' /etc/default/dronecot-wifi "dronecot-wifi carries SIGINT sensor detail"
 require_grep '^STATUS_APP=dronecot-wifi$' /etc/default/dronecot-wifi "dronecot-wifi has an isolated runtime status namespace"
 require_grep '^STATUS_APP=dronecot-ble$' /etc/default/dronecot-ble "dronecot-ble has an isolated runtime status namespace"
+require_unit aryaos-bt-ready.service
+require_path /usr/local/sbin/aryaos-bt-ready.sh
+require_grep '^Wants=.*aryaos-bt-ready.service' /etc/systemd/system/dronecot-ble.service "Bluetooth Remote ID starts adapter preparation"
+require_grep '^ConditionPathExists=!/etc/aryaos/emcon$' /etc/systemd/system/aryaos-bt-ready.service "adapter preparation respects radio silence"
 # Capability model.
 require_grep 'ARYAOS_CAPABILITIES' /usr/local/sbin/aryaos-role "aryaos-role has the capability model"
 require_grep 'air-manned air-unmanned' /usr/local/sbin/aryaos-role "aryaos-role offers the canonical Air presets"
@@ -442,17 +420,13 @@ require_path /usr/local/libexec/aryaos/dronecot-serial-ready
 require_grep 'ExecCondition=/usr/local/libexec/aryaos/dronecot-serial-ready' /etc/systemd/system/dronecot-dronescout.service "DroneScout missing serial device skips cleanly"
 require_grep 'discover' /usr/local/sbin/aryaos-role "aryaos-role can discover hardware capabilities"
 require_grep 'capability-scan' /usr/local/sbin/aryaos-firstboot.sh "firstboot auto-detects capabilities"
-require_unit gdlcot.service
+require_unit dump978-fa.service
 require_unit lincot.service
 require_unit cotbridge.service
 require_unit readsb.service
 require_path /etc/systemd/system/lincot.service.d/aryaos-config.conf
 require_grep '^EnvironmentFile=-/etc/aryaos/aryaos-config.txt$' /etc/systemd/system/lincot.service.d/aryaos-config.conf "lincot drop-in inherits AryaOS site config"
 require_grep '^EnvironmentFile=/etc/default/lincot$' /etc/systemd/system/lincot.service.d/aryaos-config.conf "lincot service defaults keep precedence"
-require_path /etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf
-require_grep '^EnvironmentFile=$' /etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf "sikw00fcot resets vendor environment list"
-require_grep '^EnvironmentFile=-/etc/aryaos/aryaos-config.txt$' /etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf "sikw00fcot inherits AryaOS site config"
-require_grep '^EnvironmentFile=/etc/default/sikw00fcot$' /etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf "sikw00fcot keeps service defaults override"
 
 # Node-RED (stage-node-red)
 require_path /home/node-red/.node-red/flows.json
@@ -507,17 +481,6 @@ require_path /etc/apt/apt.conf.d/52unattended-upgrades-aryaos
 require_path /etc/firewalld/zones/public.xml
 require_path /etc/firewalld/services/aryaos-mesh-sa.xml
 require_grep 'aryaos-mesh-sa' /etc/firewalld/zones/public.xml "firewall zone allows Mesh SA"
-require_path /etc/firewalld/services/aryaos-gutcheck.xml
-require_path /etc/firewalld/services/aryaos-gutcheck-discovery.xml
-require_grep 'aryaos-gutcheck' /etc/firewalld/zones/public.xml "firewall zone allows token-gated Gutcheck on the LAN"
-require_grep 'aryaos-gutcheck-discovery' /etc/firewalld/zones/public.xml "firewall zone allows GutCheck SSDP discovery"
-require_path /etc/sudoers.d/aryaos-gutcheck-health
-require_grep '^Cmnd_Alias ARYAOS_GUTCHECK_HEALTH = /usr/local/sbin/aryaos-health --json$' /etc/sudoers.d/aryaos-gutcheck-health "Gutcheck health privilege names only the read-only collector"
-require_grep '^gutcheck ALL=\(root\) NOPASSWD: ARYAOS_GUTCHECK_HEALTH$' /etc/sudoers.d/aryaos-gutcheck-health "Gutcheck has only read-only health collector privilege"
-require_path /etc/systemd/system/gutcheck.service.d/aryaos-health.conf
-require_grep '^Environment="LOCAL_HEALTH_COMMAND=/usr/bin/sudo -n /usr/local/sbin/aryaos-health --json"$' /etc/systemd/system/gutcheck.service.d/aryaos-health.conf "Gutcheck uses the scoped AryaOS health collector"
-require_grep '^Environment="DISCOVERY_SERVICE_TYPE=_aryaos._tcp.local."$' /etc/systemd/system/gutcheck.service.d/aryaos-health.conf "GutCheck advertises AryaOS DNS-SD"
-require_grep '^Environment="DISCOVERY_INTERVAL=10"$' /etc/systemd/system/gutcheck.service.d/aryaos-health.conf "GutCheck Mesh SA discovery fits the dev scan window"
 require_grep 'UnitFileState' /usr/local/sbin/aryaos-health "gateway health records systemd enablement"
 require_grep 'not in.*disabled.*unavailable' /usr/local/sbin/aryaos-health "disabled or hardware-skipped gateways do not degrade aggregate health"
 require_grep '"unavailable"' /usr/local/sbin/aryaos-health "hardware-skipped gateways do not report a fault"
@@ -555,15 +518,14 @@ forbid_enabled() {
 		fail "${unit} is enabled by default (${found}) — sensors must be capability-gated"
 	fi
 }
-for _u in readsb.service dump978-fa.service adsbcot.service aiscot.service \
-	dronecot.service dronecot-dji.service sikw00fcot.service ais-catcher.service \
+for _u in readsb.service dump978-fa.service adsbcot.service \
+	dronecot.service dronecot-dji.service \
 	dronecot-wifi.service dronecot-ble.service dronecot-dronescout.service; do
 	forbid_enabled "${_u}"
 done
 require_grep '^ARYAOS_CAPABILITIES=""$' /etc/aryaos/aryaos-config.txt "no sensor capabilities enabled out of the box"
 # ...while the CoT core still runs unconditionally.
 require_path /etc/systemd/system/multi-user.target.wants/cotbridge.service
-require_path /etc/systemd/system/multi-user.target.wants/gutcheck.service
 
 # One-click updates (Cockpit -> AryaOS Site drives aryaos-update)
 require_path /usr/local/sbin/aryaos-update
@@ -591,36 +553,12 @@ require_path /etc/firewalld/services/aryaos-soapyremote.xml
 # SDR re-tasking (aryaos-sdr task): move a dongle between adsb/uat/ais; RTL-mode
 # AIS via a dedicated unit; persisted jobs re-applied at boot.
 require_grep 'task INDEX' /usr/local/sbin/aryaos-sdr "aryaos-sdr task subcommand"
-require_unit ais-catcher-rtl@.service
-require_grep 'AIS-catcher -X off' /lib/systemd/system/ais-catcher.service "serial AIS community sharing disabled"
-require_grep 'AIS-catcher -X off' /etc/systemd/system/ais-catcher-rtl@.service "RTL AIS community sharing disabled"
 require_unit aryaos-sdr-tasks.service
 # Universal SDR (DragonEgg): aryaos-sdr enumerates/tasks any SoapySDR device
 # (Airspy/HackRF/Lime), not just RTL. Generic AIS unit for non-RTL SDRs.
 require_grep 'SoapySDRUtil' /usr/local/sbin/aryaos-sdr "aryaos-sdr universal SoapySDR enumeration"
 require_grep 'device-type soapy' /usr/local/sbin/aryaos-sdr "aryaos-sdr tasks non-RTL SDRs via SoapySDR"
-require_unit aryaos-ais-sdr.service
-require_grep 'AIS-catcher -X off' /etc/systemd/system/aryaos-ais-sdr.service "generic SDR AIS community sharing disabled"
 require_pkg soapysdr-tools
-# APRS over RF (aryaos-sdr task N aprs): rtl_fm + Dire Wolf -> KISS -> aprscot -> CoT.
-require_grep 'aprs' /usr/local/sbin/aryaos-sdr "aryaos-sdr aprs task job"
-require_pkg direwolf
-require_pkg aprscot
-require_pkg cockpit-aprscot
-require_pkg_version cockpit-aprscot 0.1.1
-require_path /usr/share/cockpit/aprscot/manifest.json
-require_unit aryaos-direwolf@.service
-require_path /etc/aryaos/direwolf.conf
-require_grep 'KISS_HOST=127.0.0.1' /etc/default/aprscot "aprscot reads local KISS TNC (offline, not APRS-IS)"
-# SpyServer (Airspy) sharing (aryaos-sdr share N spyserver): runtime always ships;
-# config never lists in the public directory. The proprietary binary is a
-# best-effort build-time download, so its presence is NOT asserted here.
-require_grep 'spyserver' /usr/local/sbin/aryaos-sdr "aryaos-sdr spyserver share mode"
-require_unit aryaos-spyserver@.service
-require_path /usr/local/sbin/aryaos-spyserver-run
-require_path /usr/share/aryaos/spyserver.config.tmpl
-require_path /etc/firewalld/services/aryaos-spyserver.xml
-require_grep 'list_in_directory = 0' /usr/share/aryaos/spyserver.config.tmpl "SpyServer OPSEC (no public directory listing)"
 for z in public aryaos-hotspot; do
 	if grep -qsE '<service name="aryaos-(rtltcp|soapyremote|spyserver)"' "${MNT}/etc/firewalld/zones/${z}.xml"; then
 		fail "${z} zone exposes a raw SDR share server by default (must be opt-in)"
@@ -636,7 +574,6 @@ require_path /usr/local/libexec/aryaos/aryaos-serial-classify
 require_grep 'valid_sirf_frame' /usr/local/libexec/aryaos/aryaos-serial-classify "binary SiRF GPS protocol detection"
 require_unit aryaos-serial-assign.service
 require_grep '^DEVICES=""' /etc/default/gpsd "gpsd device not hardcoded (aryaos-serial-assign owns it)"
-require_grep '^SERIAL_PORT=$' /etc/default/ais-catcher "ais-catcher serial not hardcoded (aryaos-serial-assign owns it)"
 
 # A GNSS puck plugged in after boot must reach gpsd without a manual restart.
 require_path /usr/local/sbin/aryaos-serial-hotplug
@@ -648,7 +585,6 @@ require_grep 'aryaos-serial-assign' /usr/local/sbin/aryaos-serial-hotplug "hotpl
 
 # Lifecycle helpers (Cockpit -> AryaOS Site: backup/restore, factory reset, zeroize)
 require_path /usr/local/sbin/aryaos-config-backup
-require_grep '^etc/default/gutcheck$' /usr/local/sbin/aryaos-config-backup "Gutcheck settings included in full config backups"
 require_grep 'make-ssl-cert generate-default-snakeoil --force-overwrite' /usr/local/sbin/aryaos-config-backup "backup restore repairs missing per-device web TLS"
 require_grep 'snakeoil-combined.pem' /usr/local/sbin/aryaos-config-backup "backup restore reinstalls the lighttpd certificate"
 require_path /usr/local/sbin/aryaos-factory-reset
@@ -670,10 +606,10 @@ require_path /usr/share/aryaos/defaults/cotbridge.ini
 require_path /usr/local/sbin/aryaos-radio
 require_path /etc/systemd/system/aryaos-radio-silence.service
 # EMCON must survive a reboot: aryaos-radio disables WiFi at the NM level (rfkill
-# alone gets re-enabled by NetworkManager), and comitup/bt-pan/bt-ready are gated
+# alone gets re-enabled by NetworkManager), and comitup is gated
 # off while the flag exists so they don't un-block the radios on boot.
 require_grep 'nmcli radio wifi off' /usr/local/sbin/aryaos-radio "aryaos-radio disables WiFi via NetworkManager for EMCON"
-for svc in comitup aryaos-bt-pan aryaos-bt-ready; do
+for svc in comitup; do
 	require_grep 'ConditionPathExists=!/etc/aryaos/emcon' "/etc/systemd/system/${svc}.service.d/emcon.conf" "${svc} gated off during EMCON"
 done
 
@@ -686,7 +622,7 @@ require_pkg uhubctl
 # Every sensor unit aryaos-safe-mode stops must also carry the gate, or systemd
 # restarts it while safe mode holds USB power off. The gate also covers
 # the individual Remote ID instances.
-for svc in readsb adsbcot ais-catcher dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	require_grep 'ConditionPathExists=!/etc/aryaos/safe-mode' "/etc/systemd/system/${svc}.service.d/safe-mode.conf" "${svc} withheld in safe mode"
 done
 # Exiting safe mode must restore the CAPABILITY SET, not a legacy role. A
@@ -695,9 +631,6 @@ done
 # `aryaos-safe-mode off`.
 require_grep 'aryaos-role caps' /usr/local/sbin/aryaos-safe-mode "safe mode restores capabilities, not a legacy role"
 forbid_grep 'aryaos-role set "$(configured_role)"' /usr/local/sbin/aryaos-safe-mode "safe mode no longer re-applies a guessed legacy role"
-# SDR-backed AIS must never auto-apply: the box cannot see which antenna is on
-# the coax, and a bare SDR is not evidence that anyone wants AIS.
-require_grep 'caps\["ais"\]\["manual_only"\] = True' /usr/local/sbin/aryaos-capability-scan "SDR-backed AIS is manual_only"
 # --no-secrets backups must not ship the hotspot WPA2 passphrase.
 require_grep 'etc/comitup.conf:ap_password' /usr/local/sbin/aryaos-config-backup "config backup redacts the hotspot passphrase"
 # USB current cap relaxed so the Pi 5 can feed SDRs on a 5A / PoE+ supply.
@@ -717,8 +650,6 @@ if grep -qsE '<service name="aryaos-comitup"' "${MNT}/etc/firewalld/zones/public
 else
 	ok "comitup onboarding portal not exposed on the wired LAN"
 fi
-# GutCheck parses untrusted multicast CoT as its unprivileged service user.
-require_grep '<!doctype' /usr/lib/python3/dist-packages/gutcheck/cot.py "GutCheck rejects DTD/entity CoT"
 
 # Onboarding hotspot zone: tight INPUT (assigned to wlan0 in AP mode by
 # comitup-callback). Must exist, must NOT expose ssh / Node-RED / mesh, and
@@ -733,10 +664,6 @@ require_grep '(aryaos-hotspot|--change-interface)' /usr/local/sbin/comitup-callb
 require_grep '^bind-dynamic$' /usr/share/comitup/dns/dns-hotspot.conf "WiFi hotspot DHCP coexists with Bluetooth PAN DHCP"
 require_grep '^bind-dynamic$' /usr/share/comitup/dns/dns-connected.conf "WiFi connecting DHCP coexists with Bluetooth PAN DHCP"
 require_grep 'dhcp4-change\|reapply' /etc/NetworkManager/dispatcher.d/99-aryaos-dispatcher "dispatcher accepts NetworkManager reapply events"
-# Bluetooth PAN (pan0) is the other onboarding radio — it must be confined to the
-# hotspot zone too (statically in the zone XML + at bridge-up in the bt-pan NAP).
-require_grep '<interface name="pan0"/>' /etc/firewalld/zones/aryaos-hotspot.xml "pan0 statically bound to hotspot zone"
-require_grep 'aryaos-hotspot' /usr/local/sbin/aryaos-bt-pan-nap "bt-pan confines pan0 to the hotspot zone"
 
 # Offline image self-backup: helper + the build-commit stamp it resolves against.
 require_path /usr/local/sbin/aryaos-image-download

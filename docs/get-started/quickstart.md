@@ -79,7 +79,7 @@ On the dashboard, **SYSTEM** opens **Power details**. In the detailed view, sele
 <div class="grid cards" markdown>
 
 -   :material-airplane: **[Tune the ADS-B setup](../deploy/air-adsb.md)** - decoder choice, UAT, gain, dual SDRs.
--   :material-map-marker-path: **[Other missions](../deploy/index.md)** - maritime, drones, GPS, multi-sensor.
+-   :material-map-marker-path: **[Other missions](../deploy/index.md)** - aircraft, drones, and GPS.
 -   :material-server-network: **[Connect a TAK Server](../deploy/connect-tak-server.md)** - forward tracks to a server.
 -   :material-application-cog: **[Tour Cockpit](../admin/index.md)** - review the configuration options.
 -   :material-shield-check: **[Secure the device](first-boot.md#secure-the-device)** - passwords, Wi-Fi, VPN.

@@ -133,7 +133,9 @@ class ManagedUnitsTestCase(unittest.TestCase):
 
     def test_managed_units_is_a_subset_of_what_role_can_enable(self):
         """The comment claims these are kept in sync. Make that true."""
-        missing = self.role_units() - self.managed_units()
+        legacy = re.search(r'^LEGACY_MANAGED_UNITS="([^"]+)"', self.safe_src, re.M)
+        self.assertIsNotNone(legacy)
+        missing = self.role_units() - self.managed_units() - set(legacy.group(1).split())
         # aryaos-role also sweeps retired/alias units that ship disabled and
         # own no USB peripheral; those need no safe-mode gate.
         allowed = {"adsbxcot", "dronecot", "spotcot"}

@@ -15,14 +15,13 @@ AryaOS runs the same image everywhere. A mission's needs come down to which radi
 |---|---|---|---|---|---|
 | Aircraft (ADS-B 1090 MHz) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | RTL-SDR | 1090 MHz ADS-B | Optional | `air` |
 | Aircraft (UAT 978 MHz, US) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | Second RTL-SDR | 978 MHz (or wideband ADS-B) | Optional | `air` |
-| Maritime vessels (AIS) | [Maritime vessels (AIS)](../deploy/maritime-ais.md) | RTL-SDR | VHF marine (161-162 MHz) | Optional | `maritime` |
 | Drones (Remote ID / DroneID) | [Counter-UAS (drones)](../deploy/counter-uas.md) | AntSDR (or Wi-Fi/BT sniffer) | 2.4/5.8 GHz per hardware | Optional | `cuas` |
 | Own position on the map | [Own position (GPS)](../deploy/own-position-gps.md) | - | - | USB GNSS puck | any |
 | Everything at once | [Multi-sensor COP](../deploy/multi-sensor.md) | Multiple SDRs | Per band above | USB GNSS puck | `multi` |
 | CoT relay / routing only | [Relay & routing](../deploy/relay-routing.md) | - | - | Optional | `relay` |
 
 !!! info "One SDR per band"
-    Each radio decodes one band at a time. To watch 1090 MHz and 978 MHz simultaneously (or add AIS), fit one RTL-SDR per band and give each a unique serial - see [Re-serializing radios](#re-serializing-radios).
+    Each radio decodes one band at a time. To watch 1090 MHz and 978 MHz simultaneously, fit one RTL-SDR per band and give each a unique serial - see [Re-serializing radios](#re-serializing-radios).
 
 ## Single-board computer
 
@@ -59,7 +58,7 @@ failure. Replace the card rather than reflashing it again.
 
 AryaOS decodes signals with software-defined radio (SDR) dongles on USB.
 
-=== "ADS-B / UAT / AIS"
+=== "ADS-B / UAT"
 
     **RTL-SDR** dongles (RTL2832U) cover the three most common bands:
 
@@ -67,7 +66,6 @@ AryaOS decodes signals with software-defined radio (SDR) dongles on USB.
     |---|---|---|---|
     | ADS-B | 1090 MHz | `readsb` / `dump1090-fa` | `stx:1090:0` |
     | UAT (US) | 978 MHz | `dump978-fa` | `stx:978:0` |
-    | AIS | 161-162 MHz (VHF) | `ais-catcher` | assign a distinct serial |
 
     A blog-favorite is the Nooelec NESDR series. The factory UAT preset on AryaOS matches the NESDR Nano 3 "978" EEPROM serial `stx:978:0`.
 
@@ -76,7 +74,7 @@ AryaOS decodes signals with software-defined radio (SDR) dongles on USB.
     Drone detection uses a wider-band radio such as the **AntSDR** to capture DJI DroneID and other Remote ID signals, feeding [DroneCOT](../reference/software-suite.md) and DJICOT. See [Counter-UAS (drones)](../deploy/counter-uas.md) for the supported capture hardware and setup.
 
 !!! warning "Give each dongle a unique serial"
-    AryaOS tells the ADS-B, UAT, and AIS decoders apart by USB serial (`stx:1090:0`, `stx:978:0`. So on). If you install two identical dongles with the same factory serial, decoders will fight over the same device. Re-serialize before deploying.
+    AryaOS tells the ADS-B and UAT decoders apart by USB serial (`stx:1090:0`, `stx:978:0`. So on). If you install two identical dongles with the same factory serial, decoders will fight over the same device. Re-serialize before deploying.
 
 ### Re-serializing radios
 
@@ -97,7 +95,6 @@ The right antenna does more for range than anything else in the kit.
 |---|---|---|
 | ADS-B 1090 MHz | Tuned 1090 MHz ADS-B antenna | A tuned whip or collinear outperforms the bundled telescopic. height and line of sight matter most |
 | UAT 978 MHz | 978 MHz or wideband ADS-B antenna | US-only band. A wideband ADS-B antenna covers both 978 and 1090 acceptably |
-| AIS (VHF) | Marine VHF antenna (161-162 MHz) | A proper VHF marine antenna dramatically improves vessel range |
 
 !!! example "Range in the field"
     In a San Diego backpack test with no internet, a tuned ADS-B setup reached **55 miles** of aircraft coverage. See [Introduction](overview.md) for the full CONOP.

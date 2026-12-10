@@ -1,6 +1,6 @@
 # Device roles
 
-A **device role** selects which sensor pipelines run on an AryaOS unit. Aircraft, vessels, drones, all of them, or none. Roles are runtime-selectable and persisted. Thus, you can repurpose a box in the field without re-flashing. Set the role from the [Device role](../admin/aryaos-site.md#device-role) card or with the `aryaos-role` CLI helper.
+A **device role** selects which sensor pipelines run on an AryaOS unit. Select aircraft, drones, both, or none. Roles are runtime-selectable and persisted. Thus, you can repurpose a box in the field without re-flashing. Set the role from the [Device role](../admin/aryaos-site.md#device-role) card or with the `aryaos-role` CLI helper.
 
 ## The CoT core is always on
 
@@ -33,9 +33,7 @@ Other capabilities and their order do not change the Air class.
 | `air-unmanned` | `dji rid` |
 | `relay` | None; route CoT only |
 
-The `manned` and `unmanned` inputs remain aliases. The legacy `multi`,
-`maritime`, and `cuas` presets are unchanged where supported.
-Use `aryaos-role list` to inspect their units. Units missing from an image are skipped.
+The `manned` and `unmanned` inputs remain aliases. Use `aryaos-role list` to inspect the supported selections.
 
 For a dedicated 978 MHz receiver, select `sudo aryaos-role caps uat`.
 This starts `dump978-fa` without starting a 1090 MHz decoder.
@@ -90,9 +88,6 @@ Example on a single-SDR node:
 ```
 Detected hardware capabilities: adsb
   adsb      yes        1 SDR(s): LimeSDR Mini [USB 3.0] 1DBB4189078E3F
-  ais       yes*       1 SDR(s) could run AIS
-                       * shares a radio with 'adsb'; enable manually with
-                         `aryaos-role caps ais` (or add a second receiver)
   wifi-rid  no         no external Wi-Fi adapter
 ```
 
@@ -106,20 +101,13 @@ deliberate `aryaos-role caps ...` is never overwritten.
 Auto-apply is deliberately conservative, because enabling the wrong thing is
 worse than enabling nothing:
 
-- **Contended radios.** One SDR cannot serve ADS-B *and* AIS at once, so only
-  The higher-priority capability (`adsb`) is auto-enabled. The other is reported
-  as available with the reason it was held back.
+- **Shared radios.** Use separate receivers to run 1090 MHz and 978 MHz at the same time.
 - **DroneScout USB.** A valid MAVLink Open Drone ID receiver heartbeat qualifies a native USB candidate for Remote ID.
   Drone traffic is not required. A generic heartbeat or USB ID alone is not enough.
   A generic USB-to-UART bridge still requires a valid `ADSB_VEHICLE` or `OPEN_DRONE_ID_MESSAGE_PACK` frame.
   A silent, busy, or unidentified port does not enable Remote ID automatically.
 - **Bluetooth Remote ID.** The built-in radio is not a reason to enable this capability.
   Select `ble-rid` explicitly if you want to use it.
-- **Silent dAISy receivers.** A quiet AIS channel produces no NMEA evidence.
-  AryaOS accepts one narrow hardware layout by elimination: one CH340 serial
-  adapter beside a separately verified GPS, with no AntSDR present. This
-  matches the AryaSea kit while avoiding the identical CH340 used for an
-  AntSDR maintenance console. Any less specific layout remains unassigned.
 - **Generic Raspberry Pi Picos.** ADSBee uses the stock Pico USB identity
   (`2e8a:000a`), so that identity alone is not sufficient. The scanner sends a
   read-only ADSBee bias-tee query and requires the device-specific response.

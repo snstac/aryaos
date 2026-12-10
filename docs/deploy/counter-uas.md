@@ -1,6 +1,6 @@
 # Drones (Counter-UAS)
 
-Detect and track drones for counter-UAS (C-UAS) awareness. Select the **`cuas`** role, attach a Remote ID receiver and/or a DJI DroneID SDR. Drones appear in ATAK/WinTAK/iTAK as native Cursor on Target (CoT) tracks - often complete with the operator's location.
+Select the unmanned role and connect a supported Remote ID receiver or DJI DroneID receiver.
 
 ![AryaOS UAS screenshot](../media/uas_screenshot.png){ width="640" }
 
@@ -9,7 +9,6 @@ AryaOS builds a C-UAS picture from two complementary detection sources:
 - **Remote ID / Open Drone ID** - decoded by the explicit **`dronecot-wifi`**, **`dronecot-ble`**, or **`dronecot-dronescout`** instances.
 - **DJI DroneID** - DJI's proprietary telemetry, received over the air with an SDR (for example an **AntSDR**) and decoded by **DJICOT**.
 
-`sikw00fcot` additionally converts SiK-radio MAVLink drone telemetry to CoT when you have that link.
 
 !!! info "Dedicated Remote ID receiver: DroneScout"
     A supported **BlueMark DroneScout** connects over USB serial and receives Remote ID.
@@ -32,7 +31,7 @@ AryaOS builds a C-UAS picture from two complementary detection sources:
     2. In the **Device role** card, choose **C-UAS - drone detection**.
     3. Click **Apply role**.
 
-    AryaOS enables `dronecot-dji` and `sikw00fcot`, and stops the air and maritime pipelines.
+    The preset selects DJI DroneID and dedicated receiver Remote ID. Select Wi-Fi or Bluetooth Remote ID separately.
 
 === "Command line"
 
@@ -66,8 +65,7 @@ To use your own Wi-Fi or Ethernet, follow the [onboarding steps](./offline-backp
 flowchart LR
     RID[Remote ID<br/>Wi-Fi / BT] --> DC[dronecot]
     DJI[DJI DroneID<br/>AntSDR / SDR] --> DJICOT[DJICOT]
-    MAV[SiK MAVLink] --> SK[sikw00fcot]
-    DC & DJICOT & SK -->|CoT| H[COTBridge hub]
+    DC & DJICOT -->|CoT| H[COTBridge hub]
     H -->|Mesh SA 239.2.3.1:6969| E[ATAK / WinTAK / iTAK]
 ```
 
@@ -99,7 +97,7 @@ An **AntSDR E200** running the [alphafox02 DJI DroneID firmware](https://github.
 2. On the box:
 
     ```bash
-    systemctl status dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot
+    systemctl status dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble
     ```
 
 3. Fly a Remote ID-compliant drone (or a known DJI aircraft) nearby and confirm the track - including, where broadcast, the operator/pilot position.
@@ -116,7 +114,7 @@ lanes. See [Connect a TAK Server](./connect-tak-server.md).
 
 ## Related
 
-- [Multi-sensor](./multi-sensor.md) - combine drone detection with air and maritime.
+- [Combined aircraft and drone feeds](./multi-sensor.md).
 - [Connect a TAK Server](./connect-tak-server.md) · [Offline backpack](./offline-backpack.md)
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
 

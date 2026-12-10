@@ -17,34 +17,27 @@ implicitly accepted by firewalld.
 | `http` | 80/tcp | Web portal (lighttpd) and Cockpit proxy. |
 | `https` | 443/tcp | TLS portal. Lighttpd terminates TLS and proxies `/admin` to Cockpit. |
 | `mdns` | 5353/udp | mDNS/ZeroConf so the box is findable as `aryaos-xxxx.local`. |
-| `dhcp` | 67/udp | DHCP leases - served only while the comitup hotspot runs. also leases [Bluetooth PAN](../bluetooth-pan.md) clients. |
+| `dhcp` | 67/udp | DHCP leases on the onboarding hotspot. |
 | `dhcpv6-client` | 546/udp | DHCPv6 client. |
 | `dns` | 53/tcp+udp | DNS - answered only while the comitup onboarding hotspot is up (dnsmasq is not otherwise active). |
-| `aryaos-mesh-sa` | 6969/udp | TAK **Mesh SA** multicast - COTBridge and GutCheck CoT discovery on `239.2.3.1:6969`. |
-| `aryaos-gutcheck-discovery` | 1900/udp | Identity-only GutCheck SSDP discovery on each local link. |
-| `aryaos-gutcheck` | 8181/tcp | Token-protected GutCheck health dashboard/API on trusted links. |
-| `aryaos-ais-catcher` | 8100/tcp | AIS-catcher live map / statistics dashboard. |
+| `aryaos-mesh-sa` | 6969/udp | TAK Mesh SA multicast on `239.2.3.1:6969`. |
 | `aryaos-comitup` | 9080/tcp | Comitup captive Wi-Fi onboarding portal (listens only in hotspot mode). |
 
 !!! info "Custom `aryaos-*` service definitions"
     AryaOS-specific firewalld *services* are defined in
     `/etc/firewalld/services/aryaos-*.xml`
-    (`aryaos-mesh-sa`, `aryaos-gutcheck-discovery`, `aryaos-gutcheck`,
-    `aryaos-ais-catcher`, `aryaos-comitup`). Bundling ports into named services keeps the zone
+    (`aryaos-mesh-sa`, `aryaos-comitup`). Bundling ports into named services keeps the zone
     readable and lets you toggle a whole capability at once.
 
 !!! note "Some ports only answer sometimes"
-    `dhcp`, `dhcpv6-client`, and `dns` exist for onboarding: they are answered
-    while the [comitup hotspot](wifi-hotspot.md) is running (and DHCP also
-    leases Bluetooth PAN clients). The `9080` onboarding portal likewise only
+    DHCP is available on the onboarding hotspot. The `9080` onboarding portal only
     listens in hotspot mode. Opening the port in the zone does not mean a service
     is always behind it.
 
 ## Onboarding radios are isolated from the wired network
 
-The `AryaOS` zone deliberately ships with **no intra-zone forwarding**. This
-device is an appliance, not a router. A hotspot or
-[Bluetooth PAN](../bluetooth-pan.md) client can reach the allowlisted services.
+The `AryaOS` zone deliberately ships with **no intra-zone forwarding**.
+A client on the onboarding hotspot can reach its allowlisted services.
 The firewall never routes that client to the upstream network.
 
 Because the rule is enforced in the firewall's `FORWARD` path, it holds **even
@@ -121,9 +114,8 @@ Say you want to expose a new dashboard on TCP `8200`.
 
 !!! warning "Open only what you serve"
     The allowlist model is the point of the firewall. Every port you open is
-    attack surface on a device that can sit on a hostile LAN. Close services you
-    do not use. Reach internal tools through the [VPN](vpn-tailscale.md) or
-    [Bluetooth PAN](../bluetooth-pan.md) instead of opening a public port.
+    an additional service exposed to the network. Close ports you do not use.
+    Use a trusted local link instead of opening a public port.
 
 ## Related
 
@@ -132,6 +124,5 @@ Say you want to expose a new dashboard on TCP `8200`.
 - :material-lan: **Ports & protocols** - the full port reference. [Ports & protocols](../reference/ports.md)
 - :material-shield-lock: **Security posture** - sshd, fail2ban, sysctl, TLS. [Security posture](../security.md)
 - :material-wifi: **Wi-Fi & onboarding** - why `9080`/DHCP/DNS come and go. [Wi-Fi & onboarding hotspot](wifi-hotspot.md)
-- :material-access-point-network: **Nearby nodes** - the Mesh SA `6969/udp` traffic. [Nearby nodes](../operations/neighbors.md)
 
 </div>

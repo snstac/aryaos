@@ -34,12 +34,6 @@ The reported state of a service, such as active or inactive. An active service d
 altitude, velocity, and identity. They usually use **1090 MHz** worldwide or **978 MHz** UAT in the
 United States. AryaOS decodes ADS-B and converts it to TAK tracks. See [Aircraft (ADS-B)](../deploy/air-adsb.md).
 
-## AIS {#ais}
-
-**Automatic Identification System.** Vessels broadcast position, course, speed, and identity over
-VHF at 161-162 MHz. AryaOS decodes AIS with `ais-catcher` and publishes vessels through AISCOT.
-See [Maritime vessels (AIS)](../deploy/maritime-ais.md).
-
 ## ATAK {#atak}
 
 **Android Team Awareness Kit.** The Android TAK client (also referred to as ATAK-CIV in its civilian form). One of the TAK end-user devices that displays the tracks AryaOS produces. AryaOS also works with WinTAK, iTAK, TAKX, and TAK Server.
@@ -67,7 +61,7 @@ the first use in each page.
 
 ## cUAS {#cuas}
 
-**Counter-Unmanned Aircraft Systems** (also counter-UAS or C-UAS). Detecting, tracking, and maintaining awareness of drones. On AryaOS the `cuas` [device role](#device_suffix) runs the drone pipelines ([DroneCOT](../reference/software-suite.md), DJICOT, SiKW00FCOT). See [Counter-UAS (drones)](../deploy/counter-uas.md).
+**Counter-Unmanned Aircraft Systems** (C-UAS). See [Drone detection](../deploy/counter-uas.md).
 
 ## DEVICE_SUFFIX {#device_suffix}
 
@@ -94,10 +88,6 @@ See [First boot & first login](../get-started/first-boot.md).
 
 If no DHCP server provides an address, AryaOS uses a local `169.254.x.x` address on Ethernet.
 See [Ethernet without DHCP](../networking/manet-ipv4ll.md).
-
-## GDL90 {#gdl90}
-
-**GDL90** is the datalink format that electronic flight bags (EFBs) such as ForeFlight consume for traffic and weather. AryaOS's [GDLCOT](../reference/software-suite.md) converts CoT into GDL90 (default UDP port 4000) so aircraft tracks appear directly in an EFB. See [ForeFlight & EFBs (GDL90)](../deploy/foreflight-gdl90.md).
 
 ## Mesh SA {#mesh-sa}
 
@@ -127,7 +117,7 @@ and DJICOT. See [Counter-UAS (drones)](../deploy/counter-uas.md).
 ## SDR {#sdr}
 
 **Software-Defined Radio.** A radio whose software performs signal demodulation. AryaOS uses SDRs
-for [ADS-B](#ads-b), [UAT](#uat), and [AIS](#ais). It identifies each SDR by its USB serial.
+for [ADS-B](#ads-b) and [UAT](#uat). It identifies each SDR by its USB serial.
 Manage them from [Radios & SDRs](../config/radios-sdr.md).
 
 ## TAK {#tak}

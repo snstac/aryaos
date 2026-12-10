@@ -146,14 +146,8 @@ install -v -D -m 0644 \
 	"${SHARED_FILES}/aryaos/modules-load.d/lighttpd-mod-openssl.conf" \
 	"${ROOTFS_DIR}/etc/modules-load.d/lighttpd-mod-openssl.conf"
 install -v -D -m 0644 \
-	"${SHARED_FILES}/aryaos/systemd/gdlcot.service.d/aryaos-multicast.conf" \
-	"${ROOTFS_DIR}/etc/systemd/system/gdlcot.service.d/aryaos-multicast.conf"
-install -v -D -m 0644 \
 	"${SHARED_FILES}/aryaos/systemd/NetworkManager-wait-online.service.d/aryaos.conf" \
 	"${ROOTFS_DIR}/etc/systemd/system/NetworkManager-wait-online.service.d/aryaos.conf"
-install -v -D -m 0644 \
-	"${SHARED_FILES}/cotbridge/systemd/sikw00fcot.service.d/aryaos-config.conf" \
-	"${ROOTFS_DIR}/etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf"
 # Re-trigger the helper when a PPS device appears: a USB GPS enumerates
 # asynchronously, so a boot-time-only run loses the race.
 install -v -D -m 0644 "${SHARED_FILES}/aryaos/udev/99-aryaos-pps.rules" \
@@ -171,8 +165,8 @@ install -v -D -m 0644 "${SHARED_FILES}/aryaos/udev/99-aryaos-serial-hotplug.rule
 
 # Stop hopeless sensor units from crash-looping forever (and from hiding the
 # fact, since a unit that restarts endlessly never enters `failed`).
-for _u in readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot \
-	dronecot dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot; do
+for _u in readsb dump1090-fa dump978-fa adsbcot \
+	dronecot dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-startlimit.conf" \
 		"${ROOTFS_DIR}/etc/systemd/system/${_u}.service.d/aryaos-startlimit.conf"
 done
@@ -223,12 +217,9 @@ install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-sdr-fm" \
 install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-radio" "${ROOTFS_DIR}/usr/local/sbin/aryaos-radio"
 install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-radio-silence.service" \
 	"${ROOTFS_DIR}/etc/systemd/system/aryaos-radio-silence.service"
-# EMCON gate: comitup/bt-pan/bt-ready must not start (and un-block the radios)
-# while /etc/aryaos/emcon exists.
-for svc in comitup aryaos-bt-pan aryaos-bt-ready; do
-	install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/${svc}.service.d/emcon.conf" \
-		"${ROOTFS_DIR}/etc/systemd/system/${svc}.service.d/emcon.conf"
-done
+# Keep the onboarding hotspot from starting during radio silence.
+install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/comitup.service.d/emcon.conf" \
+	"${ROOTFS_DIR}/etc/systemd/system/comitup.service.d/emcon.conf"
 
 ## Fail-safe: brownout / crash-loop "safe mode". If the box reboots repeatedly
 ## without staying up (weak PSU / PoE brown-out under load), it powers off USB
@@ -242,7 +233,7 @@ for unit in aryaos-crash-guard.service aryaos-safe-mode.service aryaos-boot-stab
 done
 # Safe-mode gate: sensor/SDR services must not start while /etc/aryaos/safe-mode
 # exists (kept in sync with aryaos-safe-mode MANAGED_UNITS / aryaos-role).
-for svc in readsb dump1090-fa dump978-fa adsbcot gdlcot ais-catcher aiscot aprscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout sikw00fcot; do
+for svc in readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/safe-mode.conf" \
 		"${ROOTFS_DIR}/etc/systemd/system/${svc}.service.d/safe-mode.conf"
 done
@@ -269,53 +260,10 @@ install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-rtltcp@.service" \
 	"${ROOTFS_DIR}/etc/systemd/system/aryaos-rtltcp@.service"
 install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-soapyremote.service" \
 	"${ROOTFS_DIR}/etc/systemd/system/aryaos-soapyremote.service"
-## SDR re-tasking (aryaos-sdr task): RTL-mode AIS unit + boot re-apply of
-## persisted per-dongle jobs (/etc/aryaos/sdr-tasks).
-install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/ais-catcher-rtl@.service" \
-	"${ROOTFS_DIR}/etc/systemd/system/ais-catcher-rtl@.service"
-# Generic AIS decoder for any SDR (RTL/Airspy/HackRF/Lime) via aryaos-sdr task ais.
-install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-ais-sdr.service" \
-	"${ROOTFS_DIR}/etc/systemd/system/aryaos-ais-sdr.service"
+## Reapply persisted per-dongle SDR jobs at boot.
 install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-sdr-tasks.service" \
 	"${ROOTFS_DIR}/etc/systemd/system/aryaos-sdr-tasks.service"
 
-## APRS over RF (aryaos-sdr task <index> aprs): rtl_fm + Dire Wolf decode 144.39
-## MHz to a KISS TNC, which aprscot reads and forwards to cotbridge as CoT. The
-## direwolf + aprscot packages are installed in stage-aiscot (apt). Off by default
-## (task-driven). aprscot.default points aprscot at the local KISS TNC (offline,
-## not APRS-IS). aprscot's own service/config come from its deb; the KISS drop-in
-## and COT_URL inheritance are wired in stage-aiscot.
-install -v -m 0644 "${SHARED_FILES}/aryaos/direwolf.conf" "${ROOTFS_DIR}/etc/aryaos/direwolf.conf"
-install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-direwolf@.service" \
-	"${ROOTFS_DIR}/etc/systemd/system/aryaos-direwolf@.service"
-# Stage the aprscot KISS drop-in into the rootfs; stage-aiscot (chroot, where
-# shared_files is not mounted) copies it over /etc/default/aprscot AFTER the
-# aprscot deb lands (so it wins over the deb's APRS-IS default).
-install -v -D -m 0644 "${SHARED_FILES}/aryaos/aprscot.default" \
-	"${ROOTFS_DIR}/usr/share/aryaos/aprscot.default"
-
-## SpyServer (Airspy) network sharing (aryaos-sdr share <n> spyserver). Runtime
-## (config template, per-dongle wrapper, unit) always ships; the proprietary
-## spyserver binary is fetched at build (not in apt) and is best-effort — a
-## no-binary image simply reports the mode unavailable (unit ConditionPathExists).
-install -v -D -m 0644 "${SHARED_FILES}/aryaos/spyserver.config.tmpl" \
-	"${ROOTFS_DIR}/usr/share/aryaos/spyserver.config.tmpl"
-install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-spyserver-run" \
-	"${ROOTFS_DIR}/usr/local/sbin/aryaos-spyserver-run"
-install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-spyserver@.service" \
-	"${ROOTFS_DIR}/etc/systemd/system/aryaos-spyserver@.service"
-# Proprietary binary: aarch64 only. Non-fatal on fetch failure (offline builder,
-# airspy.com down) — the share mode is then unavailable, not a broken build.
-SPYSERVER_URL="${ARYAOS_SPYSERVER_URL:-https://airspy.com/downloads/spyserver-arm64.tgz}"
-SPYSERVER_TMP="$(mktemp -d)"
-if curl -fsSL -m 120 "${SPYSERVER_URL}" -o "${SPYSERVER_TMP}/ss.tgz" 2>/dev/null \
-	&& tar xzf "${SPYSERVER_TMP}/ss.tgz" -C "${SPYSERVER_TMP}" spyserver 2>/dev/null; then
-	install -v -m 0755 "${SPYSERVER_TMP}/spyserver" "${ROOTFS_DIR}/usr/bin/spyserver"
-	echo "AryaOS: installed SpyServer binary from ${SPYSERVER_URL}"
-else
-	echo "AryaOS: WARNING — could not fetch SpyServer (${SPYSERVER_URL}); 'aryaos-sdr share N spyserver' will be unavailable on this image." >&2
-fi
-rm -rf "${SPYSERVER_TMP}"
 
 ## Media longevity: zram swap (compressed RAM swap instead of a swapfile) +
 ## the packaged cotbridge.ini default (source of truth for factory reset).
@@ -353,7 +301,8 @@ install -v -m 0644 "${SHARED_FILES}/aryaos/aryaos-firstboot.service" "${ROOTFS_D
 
 mkdir -p "${ROOTFS_DIR}/var/www/"
 
-rsync -va "${SHARED_FILES}/aryaos/html/" "${ROOTFS_DIR}/var/www/html/"
+rsync -va --exclude='/docs/assets/javascripts/lunr/min/lunr.[a-z][a-z].min.js' \
+	"${SHARED_FILES}/aryaos/html/" "${ROOTFS_DIR}/var/www/html/"
 chmod 0655 "${ROOTFS_DIR}/var/www/html"
 
 

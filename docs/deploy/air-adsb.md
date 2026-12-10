@@ -32,7 +32,7 @@ Its **UAT** status indicates decoder service state, not receipt in TAK.
     3. Click **Apply role**.
 
     **Air** adds DJI DroneID and DroneScout Remote ID to the **Manned** preset.
-    Both presets stop the maritime pipeline. See [Device roles](../config/device-roles.md) for the capability sets.
+    See [Device roles](../config/device-roles.md) for the capability sets.
 
 === "Command line"
 
@@ -113,8 +113,7 @@ flowchart LR
 
 ## Related
 
-- [Multi-sensor](./multi-sensor.md) - run air alongside maritime and drone.
-- [ForeFlight / GDL90](./foreflight-gdl90.md) - the `air` role also serves the picture to EFB apps.
+- [Multi-sensor](./multi-sensor.md) - run aircraft and drone feeds together.
 - [Connect a TAK Server](./connect-tak-server.md) - forward the air picture upstream.
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
 

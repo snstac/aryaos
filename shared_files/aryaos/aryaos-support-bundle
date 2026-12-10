@@ -67,7 +67,7 @@ mkdir -p "${ROOT}/configs" "${ROOT}/journals"
 trap 'rm -rf "${WORK}"' EXIT
 
 # Service list: site config AOS_SERVICES wins, plus infrastructure units.
-AOS_SERVICES="cotbridge adsbcot aiscot dronecot-dji lincot gutcheck"
+AOS_SERVICES="cotbridge adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble lincot"
 if [[ -f "${SITE_CONFIG}" ]]; then
 	cfg_services="$(sed -n 's/^AOS_SERVICES=["'\'']\?\([^"'\'']*\)["'\'']\?$/\1/p' "${SITE_CONFIG}" | tail -1)"
 	[[ -n "${cfg_services}" ]] && AOS_SERVICES="${cfg_services}"

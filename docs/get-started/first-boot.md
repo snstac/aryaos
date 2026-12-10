@@ -41,7 +41,7 @@ The onboarding hotspot is open until you set a password. For Ethernet, connect t
     If you see a warning, use your organization's approved procedure to verify the device certificate and establish trust.
     If you cannot verify it, stop and contact your administrator.
 
-See [Wi-Fi & onboarding hotspot](../networking/wifi-hotspot.md) or [Bluetooth PAN](../bluetooth-pan.md) for other connection options.
+See [Wi-Fi & onboarding hotspot](../networking/wifi-hotspot.md) for other connection options.
 
 ## First login
 
@@ -105,7 +105,7 @@ See [Radios & SDRs](../config/radios-sdr.md) for details.
 
 <div class="grid cards" markdown>
 
-- :material-cog: **Pick a mission** - Deploy for aircraft, vessels, drones, or position. [Deploy guides](../deploy/index.md)
+- :material-cog: **Pick a mission** - Deploy for aircraft, drones, or your own position. [Deploy guides](../deploy/index.md)
 - :material-view-dashboard: **Web admin tour** - The AryaOS Site page and gateway plugins. [AryaOS Site page](../admin/aryaos-site.md)
 - :material-help-circle: **Something wrong?** - Symptom-to-fix checks. [Troubleshooting](../troubleshooting.md)
 

@@ -52,16 +52,13 @@ install_after_cotbridge() {
 # dpkg-owned /lib/systemd/system/adsbcot.service. adsbcot gets the site
 # config from stage-adsbcot's adsbcot.service.d/aryaos-config.conf drop-in
 # instead, and verify-image.sh forbids the vendor-unit edit.
-for svc in aiscot sikw00fcot lincot aircot; do
+for svc in lincot aircot; do
 	add_environment_file "${svc}" "/etc/default/${svc}"
 	install_after_cotbridge "${svc}"
 done
-for svc in adsbcot gpscot aprscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in adsbcot gpscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install_after_cotbridge "${svc}"
 done
-install -v -m 0644 \
-	/usr/src/cotbridge/systemd/sikw00fcot.service.d/aryaos-config.conf \
-	/etc/systemd/system/sikw00fcot.service.d/aryaos-config.conf
 
 # The dronecot-dronescout instance (DroneScout DS101) runs as user dronecot and
 # reads MAVLink Remote ID from a USB-serial device — grant serial access.

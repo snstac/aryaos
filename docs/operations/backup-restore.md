@@ -39,8 +39,8 @@ configuration set. Missing paths are skipped, not errors.
 | --- | --- |
 | **Site & CoT config** | `/etc/aryaos` (site config + TLS material), `/etc/cotbridge.ini`, `/etc/cotbridge` (lanes + TLS). |
 | **Onboarding / hotspot** | `/etc/comitup.conf`, `/etc/comitup.json`. |
-| **Gateway and decoder defaults** | `/etc/default/{adsbcot,aiscot,dronecot,lincot,gpscot,gdlcot,sikw00fcot,cotbridge,gpsd}` and the `/etc/{adsbcot,aiscot,dronecot,lincot}` config trees. |
-| **Secrets** *(full backup only)* | `/etc/NetworkManager/system-connections` (Wi-Fi PSKs), `/etc/default/gutcheck` (web token and runtime settings), Node-RED `settings.js` and `flows_cred.json`, and the TLS key material inside the config trees above. |
+| **Gateway defaults** | Installed gateway configuration under `/etc/default`. |
+| **Secrets** *(full backup only)* | Wi-Fi, TLS, and Node-RED credentials. |
 
 Every archive carries a `MANIFEST.txt` with its time, hostname, AryaOS version,
 secret status, and captured paths. A restore uses this manifest to validate a
@@ -48,7 +48,7 @@ genuine AryaOS backup.
 
 !!! danger "A full backup contains private keys and Wi-Fi passwords"
     The default `backup` includes **TAK client certificates and TLS private
-    keys, NetworkManager Wi-Fi PSKs, the Gutcheck web token, and Node-RED
+    keys, NetworkManager Wi-Fi PSKs, and Node-RED
     credentials.** Anyone holding that archive can impersonate the unit and
     its TAK connection. AryaOS writes
     every archive **`0600` root** and keeps the directory `0700`, but once you
@@ -56,7 +56,7 @@ genuine AryaOS backup.
     securely.**
 
     Use **`--no-secrets`** for a shareable copy. It omits TLS keys and the
-    network, GutCheck, and Node-RED secret files. The archive keeps the
+    network and Node-RED secret files. The archive keeps the
     configuration structure without credentials.
 
 ## Where backups land
@@ -90,7 +90,7 @@ Backups are written to **`/var/lib/aryaos/backups/`** as
 
 The restore validates the archive, unpacks it in place preserving permissions. Ownership, runs
 `systemctl daemon-reload`, and does a `try-restart` of the CoT fleet (`cotbridge`, `gpscot`,
-`aiscot`, `lincot`, `adsbcot`, `dronecot`) plus `lighttpd`.
+`lincot`, `adsbcot`, and `dronecot` instances) plus `lighttpd`.
 
 !!! warning "Restore is additive"
     Restore *overlays* the backed-up files onto the device - it brings back

@@ -40,7 +40,7 @@ AryaOS reapplies the radio block before it starts the network.
 === "From the shell"
 
     ```bash
-    sudo aryaos-radio silence on      # turn off Wi-Fi and Bluetooth
+    sudo aryaos-radio silence on
     sudo aryaos-radio silence off     # remove the block
     sudo aryaos-radio silence status  # show radio silence status
     ```
@@ -52,7 +52,7 @@ AryaOS reapplies the radio block before it starts the network.
 
 Whether radio silence is on or off, AryaOS **never bridges or routes** a wireless onboarding
 client onto the wired ethernet. The firewalld default zone ships with no
-intra-zone forwarding. A hotspot or Bluetooth PAN client can reach the device's
+intra-zone forwarding. A hotspot client can reach the device's
 onboarding and administration services. The firewall never routes that client
 to `eth0` or the upstream network. This rule also applies when the host enables
 `net.ipv4.ip_forward`. See

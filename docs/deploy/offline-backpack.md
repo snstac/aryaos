@@ -19,7 +19,6 @@ flowchart LR
       BAT[USB battery] --> BOX[AryaOS box<br/>sensors + COTBridge]
     end
     BOX -->|Wi-Fi hotspot AryaOS-xxxx| PHONE[ATAK phone]
-    BOX -.->|Bluetooth PAN 10.44.0.1| PHONE2[iTAK / WinTAK]
     BOX -->|Mesh SA 239.2.3.1:6969| PHONE
 ```
 
@@ -47,26 +46,10 @@ AryaOS runs a **comitup** onboarding hotspot on `wlan0`:
 !!! danger "Lock the hotspot before you deploy"
     The onboarding hotspot is **open by default**. Set a WPA2 passphrase (8-63 characters) in the **Onboarding hotspot password** card in **Cockpit > AryaOS Site** before operating anywhere the SSID can be reached by others.
 
-## Connect over Bluetooth PAN
-
-If you do not want Wi-Fi, pair a phone over Bluetooth. This choice can save the radio for sensors or reduce RF. AryaOS acts as a Bluetooth Network Access Point (NAP):
-
-| Property | Value | Source key |
-|----------|-------|-----------|
-| Bridge | `pan0` | `BT_PAN_BRIDGE` |
-| Box IP | `10.44.0.1/24` | `BT_PAN_ADDRESS` / `BT_PAN_PREFIX` |
-| DHCP pool for phones | `10.44.0.20`-`10.44.0.60`, 12h lease | `BT_PAN_DHCP_START` / `_END` / `_LEASE` |
-| Enabled | yes (`BT_PAN_ENABLED=1`) | - |
-
-AryaOS serves DHCP to the paired phone over the PAN link. There is **no NAT or forwarding**. Bluetooth PAN is only for reaching AryaOS services (the console, Mesh SA), not internet sharing. Once paired, browse to `https://10.44.0.1` and TAK reaches the box over Bluetooth. See [Bluetooth PAN](../bluetooth-pan.md) for pairing steps.
-
-!!! warning "BLE advertising limitation"
-    Bluetooth **PAN** (Classic) pairing works for phone-to-box networking. Note that BLE *advertising* is a separate function and is not the transport used here.
-
 ## Battery & power
 
 - Any quality USB power bank runs the box. Use one sized for your mission duration and the number of active SDRs.
-- Multiple SDRs on the USB bus draw meaningful current - size the battery and cabling accordingly (see [Multi-sensor resource notes](./multi-sensor.md#resource-notes)).
+- Multiple SDRs on the USB bus draw meaningful current - size the battery and cabling accordingly.
 - Keep the power connector fully seated. brownouts during radio ingest cause dropouts. *When in doubt, reboot.*
 
 ## Sharing position offline
@@ -83,6 +66,6 @@ network. Forward the picture upstream without losing the local Mesh SA picture:
 
 ## Related
 
-- [Bluetooth PAN](../bluetooth-pan.md) · [Networking](../networking/wifi-hotspot.md)
+- [Networking](../networking/wifi-hotspot.md)
 - [Own position / GPS](./own-position-gps.md) · [Multi-sensor](./multi-sensor.md)
 - [Quickstart](../get-started/quickstart.md) · [Glossary](../reference/glossary.md)
