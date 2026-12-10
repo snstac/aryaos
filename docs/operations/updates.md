@@ -45,7 +45,7 @@ surprise sensor restart. These are the shipped defaults:
 
 `/etc/apt/apt.conf.d/20auto-upgrades` refreshes package lists and runs
 `unattended-upgrades` daily. `/etc/apt/apt.conf.d/52unattended-upgrades-aryaos`
-lists the origins it may apply: Debian security, Raspbian and Raspberry Pi
+lists the origins it applies: Debian security, Raspbian and Raspberry Pi
 Foundation. Anything else that is upgradable, including the sensor stack, waits
 for a manual apply. The same file sets
 `Unattended-Upgrade::Automatic-Reboot "false"`, so no update reboots the unit
@@ -59,8 +59,8 @@ on its own. When a reboot is required, the card tells you.
 
 The **Install all updates** button and `sudo aryaos-update apply` are the
 default ways to apply the sensor stack. As shipped, `aryaos-update.service` is a
-`Type=oneshot` unit with no `[Install]` section, so it is not enabled to start at
-boot; it runs when the card or a command starts it. That describes the shipped
+`Type=oneshot` unit with no `[Install]` section. It is not enabled to start at
+boot. It runs when the card or a command starts it. That describes the shipped
 default only and does not rule out a site adding its own trigger.
 
 !!! info "`readsb` is held on purpose"
