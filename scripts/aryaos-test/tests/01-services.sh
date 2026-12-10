@@ -8,6 +8,21 @@ source "$(dirname "$0")/../lib.sh"
 
 TIER="${ARYAOS_TEST_TIER:-default}"
 
+# Fresh-image acceptance only: an operator can enable the unit later.
+if [[ "${ARYAOS_EXPECT_NODERED_DISABLED:-0}" == 1 ]]; then
+	if [[ "$(systemctl is-enabled nodered.service 2>/dev/null || true)" == disabled ]] &&
+		[[ "$(systemctl is-active nodered.service 2>/dev/null || true)" == inactive ]]; then
+		ok "nodered.service installed, disabled, and inactive"
+	else
+		fail "nodered.service must be installed, disabled, and inactive"
+	fi
+	if listeners="$(ss -H -ltn 'sport = :1880')" && [[ -z "${listeners}" ]]; then
+		ok "no TCP listener on port 1880"
+	else
+		fail "TCP port 1880 is listening or could not be checked"
+	fi
+fi
+
 FAILED_UNITS="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd ' ' -)"
 if [[ -n "${FAILED_UNITS}" ]]; then
 	fail "system has failed units: ${FAILED_UNITS}"

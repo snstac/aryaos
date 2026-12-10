@@ -458,6 +458,11 @@ require_grep '"version": "4\.2\.7"' /home/node-red/.node-red/node_modules/socket
 # Node-RED must NOT run as root: the upstream unit ships User=root out of
 # /root/.node-red (no adminAuth = unauthenticated root-privileged admin API).
 # AryaOS pins it to the node-red user via a drop-in.
+if [[ "$(systemctl --root="${MNT}" is-enabled nodered.service 2>/dev/null || true)" == disabled ]]; then
+	ok "nodered.service installed and disabled"
+else
+	fail "nodered.service must be installed and disabled"
+fi
 require_path /etc/systemd/system/nodered.service.d/aryaos.conf
 require_grep '^[[:space:]]*User=node-red' /etc/systemd/system/nodered.service.d/aryaos.conf "nodered runs as node-red (not root)"
 # The hardened settings.js (the one node-red now uses) must carry adminAuth.

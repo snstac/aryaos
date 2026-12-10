@@ -38,4 +38,5 @@ chown -R node-red:node-red /var/www/html/recorder
 chmod 0755 /var/www/html
 chmod 0755 /var/www/html/recorder
 
-systemctl enable nodered
+# Set the default only in the new image, not during package upgrades.
+systemctl disable nodered.service
