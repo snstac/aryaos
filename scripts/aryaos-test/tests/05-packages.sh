@@ -82,7 +82,7 @@ require_package_version cockpit-adsbcot 1.2.3
 require_package_version cockpit-cotbridge 1.2.2
 require_package_version cockpit-dronecot 1.3.0
 require_package_version cockpit-lincot 1.1.3
-require_package_version cockpit-aryaos 2.3.0
+require_package_version cockpit-aryaos 2.3.1-1
 if grep -q 'class="aos-launcher"' /usr/share/cockpit/aryaos/index.html \
 	&& grep -q '\.aos-launch-tile::before' /usr/share/cockpit/aryaos/aryaos.css; then
 	ok "Cockpit AryaOS provides the v2-style workflow launcher"
