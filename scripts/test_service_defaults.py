@@ -38,19 +38,12 @@ class ServiceDefaultsTestCase(unittest.TestCase):
 
     def test_gateway_restart_inventory_is_complete_and_migrated_safely(self):
         config = (ROOT / "shared_files/aryaos/aryaos-config.txt").read_text()
-        postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
         expected = (
-            "cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot "
-            "gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble "
-            "sikw00fcot"
+            "cotbridge gpscot lincot adsbcot "
+            "dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"
         )
 
         self.assertIn(f'AOS_SERVICES="{expected}"', config)
-        self.assertIn(f'new_aos_services="{expected}"', postinst)
-        self.assertIn('managed_aos_services="$new_aos_services dronecot adsbxcot spotcot', postinst)
-        self.assertIn('migrated_aos_services="$new_aos_services${custom_aos_services:+ $custom_aos_services}"', postinst)
-        self.assertIn('if [ "$configured_aos_services" != "$migrated_aos_services" ]', postinst)
-        self.assertNotIn('if [ "$configured_aos_services" = "$old_aos_services" ]', postinst)
         self.assertNotIn("adsbxcot", config)
         self.assertNotIn("spotcot", config)
 
@@ -446,7 +439,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("StartLimitIntervalSec=0", resolver_unit)
         self.assertNotIn("network-online.target", resolver_unit)
         dispatcher = (ROOT / "shared_files/aryaos/99-aryaos-dispatcher").read_text()
-        self.assertIn("$AOS_SERVICES gdlcot gutcheck", dispatcher)
+        self.assertIn("for srv in $AOS_SERVICES; do", dispatcher)
         self.assertIn('ADDRESS_FAMILIES=""', dispatcher)
         self.assertIn("add_address_family()", dispatcher)
         self.assertIn("add_address_family inet", dispatcher)

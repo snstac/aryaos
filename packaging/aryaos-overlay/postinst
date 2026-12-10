@@ -102,19 +102,17 @@ case "$1" in
           [ -n "$default_line" ] && printf '\n%s\n' "$default_line" >> "$aryaos_config"
         fi
       done
-      new_aos_services="cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot"
+      new_aos_services="$(grep '^AOS_SERVICES=' "$aryaos_defaults" | tail -n 1)"
+      old_aos_services="cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot"
       configured_aos_services="$(sed -n 's/^AOS_SERVICES=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
-      managed_aos_services="$new_aos_services dronecot adsbxcot spotcot readsb dump1090-fa dump978-fa gpsd nodered tar1090"
-      custom_aos_services=""
-      for service in $configured_aos_services; do
-        case " $managed_aos_services " in
-          *" $service "*) ;;
-          *) custom_aos_services="${custom_aos_services}${custom_aos_services:+ }${service}" ;;
-        esac
-      done
-      migrated_aos_services="$new_aos_services${custom_aos_services:+ $custom_aos_services}"
-      if [ "$configured_aos_services" != "$migrated_aos_services" ]; then
-        sed -i "s|^AOS_SERVICES=.*|AOS_SERVICES=\"$migrated_aos_services\"|" "$aryaos_config"
+      # Refresh the known former default; never reorder operator lists or
+      # add services to a list the operator explicitly left empty.
+      if [ -n "$new_aos_services" ]; then
+        if ! grep -q '^AOS_SERVICES=' "$aryaos_config"; then
+          printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
+        elif [ "$configured_aos_services" = "$old_aos_services" ]; then
+          sed -i "s|^AOS_SERVICES=.*|$new_aos_services|" "$aryaos_config"
+        fi
       fi
 
       configured_role="$(sed -n 's/^ARYAOS_ROLE=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
