@@ -319,7 +319,7 @@
   }
 }
 
-/* TAK gateway mission strip (adsbcot / aiscot / dronecot) */
+/* TAK gateway mission strip (adsbcot / dronecot) */
 .aos-tak-strip {
   margin: 0 auto 0.55rem;
   max-width: 28rem;

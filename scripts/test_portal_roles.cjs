@@ -7,8 +7,8 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const htmlRoot = path.join(__dirname, '../shared_files/aryaos/html');
-const tiles = ['aircraft', 'uas', 'maritime', 'sensors', 'gnss', 'system'];
-const chips = ['adsbcot', 'dronecot', 'aiscot', 'sikw00fcot', 'sdr'];
+const tiles = ['aircraft', 'uas', 'sensors', 'gnss', 'system'];
+const chips = ['adsbcot', 'dronecot', 'sdr'];
 const status = {
   hostname: 'example-node', fqdn: 'example-node.local', primary_ip: '192.0.2.10',
   ipv4_text: '192.0.2.10', uptime: '1 hour', gps: {ok: true, mode: 1},
@@ -72,13 +72,13 @@ for (const [label, capabilities, wantTiles, wantChips] of [
   ['Wi-Fi only', ['wifi-rid'], ['uas'], ['dronecot', 'sdr']],
   ['Bluetooth only', ['ble-rid'], ['uas'], ['dronecot', 'sdr']],
   ['DJI only', ['dji'], ['uas'], ['dronecot', 'sdr']],
-  ['Maritime', ['ais'], ['maritime'], ['aiscot', 'sdr']],
-  ['Air and Maritime', ['adsb', 'dji', 'rid', 'ais'], ['aircraft', 'uas', 'maritime'], ['adsbcot', 'dronecot', 'aiscot', 'sdr']],
-  ['SiK', ['sik'], [], ['sikw00fcot', 'sdr']],
-  ['empty', [], ['aircraft', 'uas', 'maritime'], chips],
-  ['unknown', ['future-sensor'], ['aircraft', 'uas', 'maritime'], chips],
-  ['mixed known and unknown', ['adsb', 'future-sensor'], ['aircraft', 'uas', 'maritime'], chips],
-  ['legacy CGI', undefined, ['aircraft', 'uas', 'maritime'], chips],
+  ['legacy maritime', ['ais'], [], ['sdr']],
+  ['Air with legacy capability', ['adsb', 'dji', 'rid', 'ais'], ['aircraft', 'uas'], chips],
+  ['legacy SiK', ['sik'], [], ['sdr']],
+  ['empty', [], [], ['sdr']],
+  ['unknown', ['future-sensor'], [], ['sdr']],
+  ['mixed known and unknown', ['adsb', 'future-sensor'], ['aircraft'], ['adsbcot', 'sdr']],
+  ['legacy CGI', undefined, ['aircraft', 'uas'], chips],
 ]) {
   test(`${label}: dashboard and detailed view show only applicable status`, async () => {
     const data = {...status, capabilities};
@@ -113,17 +113,23 @@ test('role-controlled labels are not shown before the first status response', ()
 });
 
 test('in-role DOWN, UNAVAILABLE, and DISABLED states stay visible', async () => {
-  const v2 = dashboard({...status, capabilities: ['adsb', 'rid', 'ais']});
-  const detail = detailed({...status, capabilities: ['adsb', 'rid', 'ais']});
+  const v2 = dashboard({...status, capabilities: ['adsb', 'rid']});
+  const detail = detailed({...status, capabilities: ['adsb', 'rid']});
   await settled();
   for (const [tile, chip, state] of [
-    ['aircraft', 'adsbcot', 'down'], ['uas', 'dronecot', 'unavailable'], ['maritime', 'aiscot', 'disabled'],
+    ['aircraft', 'adsbcot', 'down'], ['uas', 'dronecot', 'unavailable'],
   ]) {
     assert.ok(v2.visible().includes(tile));
     assert.equal(v2.element(tile).value.textContent, state.toUpperCase());
     assert.ok(detail.visible().includes(chip));
     assert.ok(detail.element(chip).classes.has('aos-tak--' + state));
   }
+  const disabled = {...status, capabilities: ['adsb'], tak_gateways: {ok: true,
+    items: [{id: 'adsbcot', state: 'disabled'}]}};
+  await v2.poll(disabled);
+  await detail.poll(disabled);
+  assert.equal(v2.element('aircraft').value.textContent, 'DISABLED');
+  assert.ok(detail.element('adsbcot').classes.has('aos-tak--disabled'));
 });
 
 test('a failed poll retains visibility; the next role restores newly applicable tiles and chips', async () => {
@@ -135,10 +141,10 @@ test('a failed poll retains visibility; the next role restores newly applicable 
   await detail.poll(null);
   assert.deepEqual(v2.visible(), ['aircraft', 'sensors', 'gnss', 'system']);
   assert.deepEqual(detail.visible(), ['adsbcot', 'sdr']);
-  await v2.poll({...status, capabilities: ['ais']});
-  await detail.poll({...status, capabilities: ['ais']});
-  assert.deepEqual(v2.visible(), ['maritime', 'sensors', 'gnss', 'system']);
-  assert.deepEqual(detail.visible(), ['aiscot', 'sdr']);
+  await v2.poll({...status, capabilities: ['rid']});
+  await detail.poll({...status, capabilities: ['rid']});
+  assert.deepEqual(v2.visible(), ['uas', 'sensors', 'gnss', 'system']);
+  assert.deepEqual(detail.visible(), ['dronecot', 'sdr']);
 });
 
 test('an active out-of-role gateway is not counted as an in-role sensor', async () => {

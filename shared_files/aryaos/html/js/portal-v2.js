@@ -105,7 +105,7 @@
     if (!relevant.length) { setTile("aos-v2-tile-uas", "pending", "NO DATA"); return; }
     /* A single dronecot feeder with a non-aggregate state (disabled, absent,
        unavailable, pending) is rendered with the same state/label mapping
-       fillAircraft/fillMaritime use, instead of being folded into the
+       fillAircraft uses, instead of being folded into the
        up/degraded/down head-count below (which used to render a disabled
        feeder as grey "0/1 UP"). */
     if (relevant.length === 1) {
@@ -134,15 +134,6 @@
     setTile("aos-v2-tile-uas", state, label);
   }
 
-  /* ── Fill MARITIME tile (aiscot) ─────────────────────────────────────── */
-  function fillMaritime(tg) {
-    if (!tg || tg.ok === false) { setTile("aos-v2-tile-maritime", "pending", "…"); return; }
-    var items = tg.items || [];
-    var it = null;
-    items.forEach(function (i) { if (i && i.id === "aiscot") it = i; });
-    if (!it) { setTile("aos-v2-tile-maritime", "pending", "NO DATA"); return; }
-    setTile("aos-v2-tile-maritime", takToTileState(it.state), takStateLabel(it.state));
-  }
 
   /* ── Fill SENSORS tile (active sensor count) ─────────────────────────── */
   function fillSensors(tg) {
@@ -231,7 +222,6 @@
   var capabilityTiles = {
     adsbcot: "aos-v2-tile-aircraft",
     dronecot: "aos-v2-tile-uas",
-    aiscot: "aos-v2-tile-maritime",
   };
 
   function loadStatus() {
@@ -248,7 +238,6 @@
         var gateways = window.aryaosPortalGateways(d, capabilityTiles);
         fillAircraft(gateways);
         fillUas(gateways);
-        fillMaritime(gateways);
         fillSensors(gateways);
         fillGnss(d.gps || null);
         fillSystem(d.system || null);
@@ -261,7 +250,7 @@
           ". Examine the network connection and try again." + detail
         );
         setOnline(false);
-        ["aircraft", "uas", "maritime", "sensors", "gnss", "system"].forEach(function (name) {
+        ["aircraft", "uas", "sensors", "gnss", "system"].forEach(function (name) {
           setTile("aos-v2-tile-" + name, "pending", "—");
         });
       });

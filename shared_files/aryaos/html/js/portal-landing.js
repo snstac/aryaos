@@ -369,7 +369,7 @@
   }
 
   function fillTakGateways(tg) {
-    var ids = ["adsbcot", "aiscot", "dronecot", "sikw00fcot"];
+    var ids = ["adsbcot", "dronecot"];
     if (!tg || tg.ok === false) {
       showTakErr(tg && tg.error ? tg.error : "TAK gateway status unavailable.");
       ids.forEach(function (id) {
@@ -497,7 +497,6 @@
   function roleText(roles) {
     var out = [];
     if (truthy(roles && roles.adsb)) out.push("ADS-B");
-    if (truthy(roles && roles.ais)) out.push("AIS");
     if (truthy(roles && roles.uas)) out.push("UAS");
     return out.length ? out.join(" / ") : "base";
   }
@@ -656,8 +655,6 @@
   var capabilityChips = {
     adsbcot: "aos-tak-chip-adsbcot",
     dronecot: "aos-tak-chip-dronecot",
-    aiscot: "aos-tak-chip-aiscot",
-    sikw00fcot: "aos-tak-chip-sikw00fcot",
   };
   function loadStatus() {
     fetch(api, { credentials: "same-origin", cache: "no-store" })
