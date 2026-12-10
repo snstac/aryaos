@@ -17,7 +17,7 @@
 # limitations under the License.
 #
 
-# Where local *cot feeders (adsbcot, aiscot, …) send Cursor on Target messages.
+# Where local gateways send Cursor on Target messages.
 # Default: COTBridge ingress on localhost. Upstream mesh / TAK Server forwarding is
 # configured in /etc/cotbridge.ini (Cockpit → COTBridge at https://<host>/admin/).
 # See: https://pytak.readthedocs.io/en/stable/configuration/
@@ -32,31 +32,25 @@ ARYAOS_COT_OUTPUT_URL=udp+wo://239.2.3.1:6969
 SENSOR_BEACON=0
 
 
-# Mesh SA multicast interface selection. "auto" resolves every active physical
-# Ethernet/Wi-Fi link plus the AryaOS Bluetooth PAN at service start. An explicit
-# comma-separated address list restricts multicast to those addresses.
+# Automatically select active Ethernet and Wi-Fi links at service start. An explicit
 PYTAK_MULTICAST_LOCAL_ADDRS=auto
 
 # Legacy single-interface setting. PyTAK still accepts it when the plural setting
 # is absent; 0.0.0.0 lets Linux choose ONE route, not all interfaces.
 PYTAK_MULTICAST_LOCAL_ADDR=10.41.0.1
 
-# Optional DHCP-less Ethernet MANET support. NetworkManager uses RFC 3927 IPv4LL
-# only when DHCP supplies no IPv4 address. Control with: aryaos-ipv4ll enable|disable
+# Ethernet without DHCP lets this device use a local 169.254.x.x address.
+# Control with: aryaos-ipv4ll enable|disable
 ARYAOS_IPV4LL_FALLBACK=1
 
-# Boot-time clock acquisition. "validated" permits directly connected AryaOS
-# peers that GutCheck reports as fresh, synchronised stratum 1-4 sources; NTP
-# performs the actual time transfer. "off" keeps GNSS and ordinary NTP enabled
-# but disables tactical peer fallback. The boot gate is best-effort and always
-# releases time-sensitive services after the configured timeout.
-ARYAOS_TIME_PEER_MODE=validated
+# Use GNSS and configured network sources on stock Air.
+ARYAOS_TIME_PEER_MODE=off
 ARYAOS_TIME_BOOT_TIMEOUT=60
 
 # DEPRECATED: Legacy setting.
 WIFI_AP_IP=10.41.0.1
 
-# Active sensor capabilities: adsb ais dji wifi-rid ble-rid rid sik sapient
+# Active sensor capabilities: adsb uat dji wifi-rid ble-rid rid
 #
 # EMPTY BY DEFAULT — the image ships with every sensor gateway disabled. A box
 # with no radios attached should be quiet, not crash-looping decoders it has no
@@ -94,7 +88,7 @@ ARYAOS_ADSB_JSON_DIR=/run/adsb
 # Network-facing CoT services to restart if network state changes.
 # Keep local decoders, GPS, UI, and Bluetooth bridge out of this list; restarting
 # them during boot interrupts radio ingest and Bluetooth pairing/RFCOMM.
-AOS_SERVICES="cotbridge gpscot lincot gutcheck adsbcot aiscot acarscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot sapientcot"
+AOS_SERVICES="cotbridge gpscot lincot adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"
 
 # RTL-SDR USB serial string for dump978-fa (UAT / 978 MHz). Factory default matches Nooelec
 # NESDR Nano 3 “978” EEPROM preset: stx:978:0 — do not use the same serial as the 1090 path
@@ -110,14 +104,3 @@ DEVICE_SUFFIX=""
 # COT_HOST_ID: functional source id stamped into the CoT _flow-tags_ and remarks by
 # the PyTAK *cot tools. Set on first boot to aryaos-<suffix>; override for a custom name.
 COT_HOST_ID=""
-
-# Local-only Bluetooth PAN. AryaOS acts as a Bluetooth NAP with address
-# BT_PAN_ADDRESS and serves DHCP to paired phones on the PAN link. No NAT or
-# forwarding is enabled; this is for reaching AryaOS services over Bluetooth.
-BT_PAN_ENABLED=1
-BT_PAN_BRIDGE=pan0
-BT_PAN_ADDRESS=10.44.0.1
-BT_PAN_PREFIX=24
-BT_PAN_DHCP_START=10.44.0.20
-BT_PAN_DHCP_END=10.44.0.60
-BT_PAN_DHCP_LEASE=12h

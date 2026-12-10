@@ -32,6 +32,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+from aryaos_cot_target import target_label
+
 SOCKET_PATH = "/run/aryaos/tak-dp-import.sock"
 MAX_UPLOAD_BYTES = 12 * 1024 * 1024
 MAX_ENROLLMENT_URL_BYTES = 8192
@@ -138,6 +140,7 @@ def enrollment_status():
             "import_service_ready": _socket_ready(),
             "import_service_state": service_state,
             "cot_url": cot_url,
+            "cot_url_label": target_label(cot_url),
             "detail": detail,
             "tls": {"client_cert": cert.exists(), "client_key": key.exists(), "ca": ca.exists()},
             "last_updated": _mtime_iso([COTBRIDGE_INI, ARYAOS_CONFIG, cert, key, ca]),

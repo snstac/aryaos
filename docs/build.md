@@ -162,7 +162,7 @@ Example: sensor stack on a generic Debian/Ubuntu host (e.g. Dragon-style image) 
 ansible-playbook -i inventory.yml -e 'aryaos_profile=generic' site.yml
 ```
 
-Hardware-specific roles (ADS-B, AIS) are tagged `hardware`. Skip them if the host has no relevant SDR:
+Hardware-specific roles (ADS-B only) are tagged `hardware`. Skip them if the host has no relevant SDR:
 
 ```bash
 ansible-playbook -i inventory.yml -e 'aryaos_profile=generic' site.yml --skip-tags hardware

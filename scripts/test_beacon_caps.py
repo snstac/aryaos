@@ -26,7 +26,7 @@ spec.loader.exec_module(beacon)
 class SdrCapeTestCase(unittest.TestCase):
     """A box with an SDR and no decoder chosen reports `sdr`, not three claims.
 
-    It used to beacon adsb, ais AND acars, each available=true. That reads as
+    It used to beacon adsb and ais, each available=true. That reads as
     three capabilities and is one radio -- and it overstates even that, because
     which of them decodes anything is decided by the antenna, which the box
     cannot see. Measured this session: the same software and SDR went from 0
@@ -51,9 +51,9 @@ class SdrCapeTestCase(unittest.TestCase):
         return {c["key"]: c for c in beacon._capabilities()}
 
     def test_idle_sdr_collapses_to_one_cape(self):
-        caps = self._caps(active=[], detected=["adsb", "ais", "acars"])
+        caps = self._caps(active=[], detected=["adsb", "ais"])
         self.assertIn("sdr", caps)
-        for specific in ("adsb", "ais", "acars"):
+        for specific in ("adsb", "ais"):
             self.assertNotIn(specific, caps, f"{specific} should be folded into sdr")
 
     def test_sdr_cape_is_available_but_never_active(self):
@@ -64,13 +64,13 @@ class SdrCapeTestCase(unittest.TestCase):
 
     def test_enabled_decoder_is_named(self):
         """Once an operator chooses one, report it by name."""
-        caps = self._caps(active=["acars"], detected=["adsb", "ais", "acars"])
-        self.assertIn("acars", caps)
-        self.assertEqual(caps["acars"]["enabled"], "true")
+        caps = self._caps(active=["ais"], detected=["adsb", "ais"])
+        self.assertIn("ais", caps)
+        self.assertEqual(caps["ais"]["enabled"], "true")
 
     def test_enabled_decoder_does_not_suppress_the_others(self):
         """The unchosen ones still collapse, so the radio is still advertised."""
-        caps = self._caps(active=["acars"], detected=["adsb", "ais", "acars"])
+        caps = self._caps(active=["ais"], detected=["adsb", "ais"])
         self.assertIn("sdr", caps)
         self.assertNotIn("adsb", caps)
 
@@ -85,10 +85,10 @@ class SdrCapeTestCase(unittest.TestCase):
         self.assertNotIn("sdr", caps)
 
     def test_sensor_text_names_what_is_possible(self):
-        caps = self._caps(active=[], detected=["adsb", "acars"])
+        caps = self._caps(active=[], detected=["adsb", "ais"])
         sensor = caps["sdr"]["sensor"]
         self.assertIn("adsb", sensor)
-        self.assertIn("acars", sensor)
+        self.assertIn("ais", sensor)
 
     def test_running_gateway_is_proof_capability_is_available(self):
         caps = self._caps(active=["dji"], detected=[], active_units=["dronecot-dji"])

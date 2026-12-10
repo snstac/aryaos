@@ -14,11 +14,11 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         role = (ROOT / "shared_files/aryaos/aryaos-role").read_text()
         postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
 
-        self.assertIn('multi)     echo "adsb ais dji rid sik sapient"', role)
-        self.assertIn('manned)    echo "${manned}"', role)
-        self.assertIn('unmanned)  echo "${unmanned}"', role)
+        self.assertIn('multi)     echo "adsb ais dji rid sik"', role)
+        self.assertIn('air-manned | manned)', role)
+        self.assertIn('air-unmanned | unmanned)', role)
         self.assertIn('local manned="adsb" unmanned="dji rid"', role)
-        self.assertIn('cuas)      echo "dji rid sik sapient"', role)
+        self.assertIn('cuas)      echo "dji rid sik"', role)
         # Review finding B1 (PR #302): these one-time legacy migrations must
         # apply a FROZEN LITERAL capability string, never
         # `aryaos-role set <role>` (which re-derives via role_caps() and
@@ -26,39 +26,24 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         # package upgrade). See test_postinst_legacy_migrations.py for
         # behavioural assertions that actually run this logic.
         self.assertIn('"air|adsb") aryaos_caps_migration="adsb rid"', postinst)
-        self.assertIn(
-            '"cuas|dji sik sapient") aryaos_caps_migration="dji rid sik sapient"',
-            postinst,
-        )
-        self.assertIn(
-            '"multi|adsb ais dji sik sapient") '
-            'aryaos_caps_migration="adsb ais dji rid sik sapient"',
-            postinst,
-        )
+
         self.assertIn(
             '/usr/local/sbin/aryaos-role caps "$aryaos_caps_migration"', postinst
         )
         self.assertNotIn('aryaos-role set "$aryaos_role_migration"', postinst)
         self.assertNotIn("aryaos_role_migration", postinst)
-        self.assertIn('aryaos-role caps "${configured_caps:-none}"', postinst)
+        self.assertIn('aryaos-role reapply-caps "${configured_caps:-none}"', postinst)
         self.assertIn('configured_sdr_tasks="$(cat /etc/aryaos/sdr-tasks)"', postinst)
         self.assertIn("systemctl enable --now aryaos-sdr-tasks.service", postinst)
 
     def test_gateway_restart_inventory_is_complete_and_migrated_safely(self):
         config = (ROOT / "shared_files/aryaos/aryaos-config.txt").read_text()
-        postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
         expected = (
-            "cotbridge gpscot lincot gutcheck adsbcot aiscot acarscot aprscot "
-            "gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble "
-            "sikw00fcot sapientcot"
+            "cotbridge gpscot lincot adsbcot "
+            "dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"
         )
 
         self.assertIn(f'AOS_SERVICES="{expected}"', config)
-        self.assertIn(f'new_aos_services="{expected}"', postinst)
-        self.assertIn('managed_aos_services="$new_aos_services dronecot adsbxcot spotcot', postinst)
-        self.assertIn('migrated_aos_services="$new_aos_services${custom_aos_services:+ $custom_aos_services}"', postinst)
-        self.assertIn('if [ "$configured_aos_services" != "$migrated_aos_services" ]', postinst)
-        self.assertNotIn('if [ "$configured_aos_services" = "$old_aos_services" ]', postinst)
         self.assertNotIn("adsbxcot", config)
         self.assertNotIn("spotcot", config)
 
@@ -86,14 +71,9 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         config_paths = backup.split("config_paths() {", 1)[1].split("\n}", 1)[0]
         secret_paths = backup.split("secret_paths() {", 1)[1].split("\n}", 1)[0]
 
-        self.assertIn("etc/default/acarsdec", config_paths)
         self.assertNotIn("etc/default/gutcheck", config_paths)
         self.assertIn("etc/default/gutcheck", secret_paths)
         self.assertIn('sed -n "/^secret_paths() {/,/^}/p"', verifier)
-        self.assertIn("ACARS decoder settings included in config backups", verifier)
-        self.assertIn("ACARS decoder settings included in config backups", hil)
-        self.assertIn("Gutcheck settings included in full config backups", verifier)
-        self.assertIn("Gutcheck settings included in full config backups", hil)
 
     def test_node_red_socket_io_parser_memory_exhaustion_fix(self):
         lock = json.loads(
@@ -111,18 +91,12 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         hil_check = (
             ROOT / "scripts/aryaos-test/tests/05-packages.sh"
         ).read_text()
-        aiscot_stage = (
-            ROOT / "stages/stage-aiscot/00-install/01-run-chroot.sh"
-        ).read_text()
         minimums = {
             "cockpit-adsbcot": "1.2.3",
-            "cockpit-aiscot": "1.2.3",
-            "cockpit-aprscot": "0.1.1",
             "cockpit-cotbridge": "1.2.2",
             "cockpit-dronecot": "1.3.0",
             "cockpit-lincot": "1.1.3",
-            "cockpit-sapientcot": "0.1.1",
-            "cockpit-aryaos": "2.3.0",
+            "cockpit-aryaos": "2.3.1-1",
         }
 
         for package, version in minimums.items():
@@ -136,16 +110,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("require_cockpit_stylesheets", hil_check)
         self.assertIn('href="index.css"', hil_check)
         self.assertIn('href="../../static/branding.css"', hil_check)
-        # GH-PRIV-01: the cockpit plugins + sapientcot now install from the
-        # signed snstac apt repository instead of version-pinned GitHub
-        # release debs (those repos are private, so the release-download URLs
-        # 403). Assert the apt install is present and no release URL remains.
-        self.assertIn(
-            "cockpit-aiscot cockpit-spyserver cockpit-aprscot cockpit-sapientcot",
-            aiscot_stage,
-        )
-        self.assertIn("apt-get install -y --no-install-recommends sapientcot", aiscot_stage)
-        self.assertNotIn("releases/download", aiscot_stage)
 
     def test_gpsd_defines_both_option_variables_used_by_vendor_unit(self):
         defaults = (ROOT / "shared_files/aryaos/gpsd.default").read_text()
@@ -178,14 +142,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("modules-load.d/lighttpd-mod-openssl.conf", builder)
         self.assertIn("modules-load.d/lighttpd-mod-openssl.conf", image_stage)
 
-    def test_acars_start_limit_is_in_unit_section(self):
-        unit = (ROOT / "shared_files/aryaos/systemd/acarsdec.service").read_text()
-        unit_section, service_section = unit.split("\n[Service]\n", 1)
-
-        self.assertIn("StartLimitIntervalSec=300", unit_section)
-        self.assertIn("StartLimitBurst=5", unit_section)
-        self.assertNotIn("StartLimit", service_section)
-
     def test_ais_receiver_is_private_and_fails_cleanly_when_unassigned(self):
         serial_unit = (ROOT / "shared_files/aiscot/ais-catcher.service").read_text()
         rtl_unit = (
@@ -208,9 +164,9 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         for unit in (serial_unit, rtl_unit, sdr_unit, overlay_override):
             self.assertIn("AIS-catcher -X off", unit)
         self.assertIn("TimeoutStopSec=15s", overlay_override)
-        self.assertIn("ais-catcher.service.d/aryaos-private.conf", builder)
-        self.assertIn("ais-catcher-rtl@.service", builder)
-        self.assertIn("aryaos-ais-sdr.service", builder)
+        self.assertNotIn("ais-catcher.service.d/aryaos-private.conf", builder)
+        self.assertNotIn("ais-catcher-rtl@.service", builder)
+        self.assertNotIn("aryaos-ais-sdr.service", builder)
 
     def test_lime_ais_task_uses_verified_soapy_arguments(self):
         helper = (ROOT / "shared_files/aryaos/aryaos-sdr").read_text()
@@ -228,13 +184,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("StartLimitIntervalSec=300", unit_section)
         self.assertIn("StartLimitBurst=5", unit_section)
         self.assertIn("TimeoutStopSec=15s", service_section)
-
-    def test_image_requires_aiscot_with_reconnect_safe_listener_cleanup(self):
-        verifier = (ROOT / "scripts/verify-image.sh").read_text()
-        hil = (ROOT / "scripts/aryaos-test/tests/05-packages.sh").read_text()
-
-        self.assertIn("require_pkg_version aiscot 7.3.2", verifier)
-        self.assertIn("require_package_version aiscot 7.3.2", hil)
 
     def test_node_red_installer_retries_transient_release_asset_failures(self):
         stage = (
@@ -430,14 +379,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             ROOT
             / "shared_files/cotbridge/systemd/cotbridge.service.d/aryaos-config.conf"
         ).read_text()
-        gdlcot_dropin = (
-            ROOT
-            / "shared_files/aryaos/systemd/gdlcot.service.d/aryaos-multicast.conf"
-        ).read_text()
-        gutcheck_dropin = (
-            ROOT
-            / "shared_files/aryaos/systemd/gutcheck.service.d/aryaos-health.conf"
-        ).read_text()
 
         for name in ("aryaos-ipv4ll", "aryaos-multicast-links"):
             self.assertIn(
@@ -452,14 +393,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn(
             "EnvironmentFile=-/run/aryaos/multicast.env", cotbridge_dropin
         )
-        self.assertIn(
-            "EnvironmentFile=-/run/aryaos/multicast.env", gdlcot_dropin
-        )
-        self.assertIn(
-            "EnvironmentFile=-/run/aryaos/multicast.env", gutcheck_dropin
-        )
-        self.assertIn('Environment="DISCOVERY_INTERVAL=10"', gutcheck_dropin)
-        self.assertIn("gdlcot.service.d/aryaos-multicast.conf", builder)
         resolver_unit = (
             ROOT / "shared_files/aryaos/systemd/aryaos-multicast-links.service"
         ).read_text()
@@ -467,7 +400,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("StartLimitIntervalSec=0", resolver_unit)
         self.assertNotIn("network-online.target", resolver_unit)
         dispatcher = (ROOT / "shared_files/aryaos/99-aryaos-dispatcher").read_text()
-        self.assertIn("$AOS_SERVICES gdlcot gutcheck", dispatcher)
+        self.assertIn("for srv in $AOS_SERVICES; do", dispatcher)
         self.assertIn('ADDRESS_FAMILIES=""', dispatcher)
         self.assertIn("add_address_family()", dispatcher)
         self.assertIn("add_address_family inet", dispatcher)
@@ -521,7 +454,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "aryaos-web-tls-init.service",
         ):
             self.assertIn(artifact, builder)
-        self.assertIn("ARYAOS_TIME_PEER_MODE=validated", config)
+        self.assertIn("ARYAOS_TIME_PEER_MODE=off", config)
         self.assertIn("ARYAOS_TIME_BOOT_TIMEOUT=60", config)
         self.assertIn("ARYAOS_TIME_PEER_MODE ARYAOS_TIME_BOOT_TIMEOUT", postinst)
         self.assertIn('[ "${2:-}" != "$new_overlay_version" ]', postinst)
@@ -550,7 +483,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn('{ superuser: "require", err: "message" }', cockpit_patch)
         self.assertIn('cockpit.spawn(["/usr/bin/true"]', cockpit_patch)
         self.assertIn("CoT timestamps are never written directly", docs)
-        self.assertIn("cryptographically authenticated", docs)
+        self.assertNotIn("gutcheck.service", bootstrap)
 
     def test_dronescout_hil_survives_rotated_startup_heartbeat(self):
         hil = (
@@ -562,12 +495,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn(
             "Remote ID payloads not observed (airspace may be quiet)", hil
         )
-        gutcheck_hil = (
-            ROOT / "scripts/aryaos-test/tests/12-gutcheck.sh"
-        ).read_text()
-        self.assertNotIn('counters.get("emitted", 0) > 0', gutcheck_hil)
-        self.assertNotIn('assert doc.get("events_seen", 0) > 0', gutcheck_hil)
-        self.assertNotIn("\nassert items\n", gutcheck_hil)
 
     def test_overlay_migrates_dronescout_crlf_setting(self):
         builder = (ROOT / "scripts/build-aryaos-overlay-deb.sh").read_text()
@@ -577,7 +504,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("dronescout_crlf=1", postinst)
         self.assertIn("ID_VENDOR_ID=303a", postinst)
         self.assertIn(
-            "try-restart lincot.service adsbcot.service aiscot.service",
+            "try-restart lincot.service adsbcot.service",
             postinst,
         )
 
@@ -620,22 +547,13 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         package_hil = (
             ROOT / "scripts/aryaos-test/tests/05-packages.sh"
         ).read_text()
-        gutcheck_dropin = (
-            ROOT
-            / "shared_files/aryaos/systemd/gutcheck.service.d/aryaos-health.conf"
-        ).read_text()
-
         self.assertIn("SENSOR_BEACON=0", site_config)
-        self.assertNotIn("DISCOVERY_DETAIL_CMD", gutcheck_dropin)
-        self.assertNotIn("DISCOVERY_REMARKS_CMD", gutcheck_dropin)
         self.assertIn("ARYAOS_COT_OUTPUT_URL SENSOR_BEACON", postinst)
         self.assertIn("^SENSOR_BEACON=0$", image_check)
         self.assertIn("SENSOR_BEACON=0", hil_check)
         for service in (
             "lincot",
             "adsbcot",
-            "aiscot",
-            "aprscot",
             "dronecot-dji",
             "dronecot-dronescout",
             "dronecot-wifi",
@@ -644,11 +562,8 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             self.assertIn(f"{service}.service", postinst)
         for package, version in (
             ("adsbcot", "9.2.2"),
-            ("aiscot", "7.3.2"),
-            ("aprscot", "8.3.1"),
             ("dronecot", "2.3.10"),
             ("lincot", "1.3.9"),
-            ("sapientcot", "0.1.3"),
         ):
             self.assertIn(f"require_pkg_version {package} {version}", image_check)
             self.assertIn(
@@ -701,8 +616,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         for package, version in (
             ("pytak", "7.6.0"),
             ("gpscot", "2.0.1"),
-            ("gdlcot", "2.0.1"),
-            ("sikw00fcot", "1.0.2"),
         ):
             self.assertIn(
                 f"require_pkg_version {package} {version}", image_check
@@ -725,9 +638,9 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "EnvironmentFile=-/etc/aryaos/aryaos-config.txt", dropin
         )
         self.assertIn("EnvironmentFile=/etc/default/sikw00fcot", dropin)
-        self.assertIn("sikw00fcot.service.d/aryaos-config.conf", builder)
-        self.assertIn("sikw00fcot.service.d/aryaos-config.conf", verifier)
-        self.assertIn("sikw00fcot.service.d/aryaos-config.conf", hil)
+        self.assertNotIn("sikw00fcot.service.d/aryaos-config.conf", builder)
+        self.assertNotIn("sikw00fcot.service.d/aryaos-config.conf", verifier)
+        self.assertNotIn("sikw00fcot.service.d/aryaos-config.conf", hil)
 
     def test_adsbcot_site_config_survives_package_upgrades(self):
         """adsbcot must read the AryaOS site config (SENSOR_BEACON=0 by
@@ -870,6 +783,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
                     vendor_unit.format(svc=svc)
                 )
             adsbcot_before = (libdir / "adsbcot.service").read_bytes()
+            aiscot_before = (libdir / "aiscot.service").read_bytes()
 
             stubs = Path(tmp) / "bin"
             stubs.mkdir()
@@ -915,59 +829,21 @@ class ServiceDefaultsTestCase(unittest.TestCase):
                     / "etc/systemd/system/adsbcot.service.d/after-cotbridge.conf"
                 ).is_file()
             )
-            # Units without a drop-in keep their image-time wiring.
-            aiscot = (libdir / "aiscot.service").read_text().splitlines()
-            self.assertIn("EnvironmentFile=/etc/aryaos/aryaos-config.txt", aiscot)
-            self.assertLess(
-                aiscot.index("EnvironmentFile=/etc/aryaos/aryaos-config.txt"),
-                aiscot.index("EnvironmentFile=/etc/default/aiscot"),
-            )
+            # A pre-existing legacy unit is not rewritten by the Air stage.
+            self.assertEqual((libdir / "aiscot.service").read_bytes(), aiscot_before)
 
     def test_overlay_packages_gateway_health_cli(self):
         builder = (ROOT / "scripts/build-aryaos-overlay-deb.sh").read_text()
         health = (ROOT / "shared_files/aryaos/aryaos-health").read_text()
-        sudoers = (
-            ROOT / "shared_files/aryaos/aryaos-gutcheck-health.sudoers"
-        ).read_text()
-        dropin = (
-            ROOT
-            / "shared_files/aryaos/systemd/gutcheck.service.d/aryaos-health.conf"
-        ).read_text()
-        postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
-        verifier = (ROOT / "scripts/verify-image.sh").read_text()
 
         self.assertIn(
             'aryaos-health" "/usr/local/sbin/aryaos-health"', builder
         )
-        self.assertIn("aryaos-gutcheck-health.sudoers", builder)
-        self.assertIn("gutcheck.service.d/aryaos-health.conf", builder)
-        self.assertIn(
-            "gutcheck ALL=(root) NOPASSWD: ARYAOS_GUTCHECK_HEALTH", sudoers
-        )
-        self.assertNotIn("ALL=(ALL)", sudoers)
-        self.assertIn(
-            "^Cmnd_Alias ARYAOS_GUTCHECK_HEALTH = "
-            "/usr/local/sbin/aryaos-health --json$",
-            verifier,
-        )
-        self.assertIn(
-            r"^gutcheck ALL=\(root\) NOPASSWD: "
-            r"ARYAOS_GUTCHECK_HEALTH$",
-            verifier,
-        )
-        self.assertNotIn(
-            "^gutcheck ALL=(root) NOPASSWD: ARYAOS_GUTCHECK_HEALTH$",
-            verifier,
-        )
-        self.assertIn("/usr/local/sbin/aryaos-health --json", dropin)
-        self.assertIn("cotbridge.service gutcheck.service lighttpd.service", postinst)
         self.assertIn('"UnitFileState"', health)
         self.assertIn('not in ("disabled", "unavailable")', health)
         for service in (
-            "cotbridge", "gpscot", "lincot", "gutcheck", "adsbcot",
-            "aiscot", "acarscot", "aprscot", "gdlcot", "dronecot-dji",
+            "cotbridge", "gpscot", "lincot", "adsbcot", "dronecot-dji",
             "dronecot-dronescout", "dronecot-wifi", "dronecot-ble",
-            "sikw00fcot", "sapientcot",
         ):
             self.assertIn(f'"{service}"', health)
 
@@ -976,11 +852,8 @@ class ServiceDefaultsTestCase(unittest.TestCase):
 
         for service in (
             "adsbcot",
-            "aiscot",
             "gpscot",
-            "acarscot",
             "dronecot-dronescout",
-            "sikw00fcot",
             "lincot",
         ):
             self.assertIn(service, builder)

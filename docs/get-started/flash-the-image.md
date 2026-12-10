@@ -1,9 +1,10 @@
-# Flash the image
+# Write the image to the microSD card {#flash-the-image}
 
-Write the AryaOS image to a microSD card, then boot your Raspberry Pi from it. The quickest route is **AryaOS Imager**. This downloads the image for you. Raspberry Pi Imager and balenaEtcher also work if you already have them.
+Write the AryaOS image to a microSD card. Then start the Raspberry Pi from that card. AryaOS Imager downloads the image for you. You can also use Raspberry Pi Imager or balenaEtcher.
 
-!!! danger "Flashing erases the card"
-    Writing an image overwrites everything on the target microSD card. Double-check the drive you select before you start.
+!!! caution "Data loss"
+    Before you write the image, make sure that you selected the correct microSD card.
+    The write operation erases all data on that card.
 
 ## Before you begin
 
@@ -26,7 +27,7 @@ Downloaded by hand, the image is a compressed `.img.xz`. Every tool below reads 
 !!! info "Every release has signatures and bills of materials"
     Each image build attaches an SPDX and CycloneDX software bill of materials (SBOM) to its GitHub Release. All AryaOS packages install from the [signed apt repository](https://snstac.github.io/packages). See [SBOM & supply chain](../operations/sbom.md).
 
-## Flash the card
+## Write the image {#flash-the-card}
 
 === "AryaOS Imager"
 
@@ -41,8 +42,10 @@ Downloaded by hand, the image is a compressed `.img.xz`. Every tool below reads 
     1. Download and install AryaOS Imager.
     2. Insert the microSD card into your workstation.
     3. Open AryaOS Imager and choose **AryaOS (latest release)**. A **latest dev** build is also offered - that one bakes in lab access and is not for field use.
-    4. Under storage, select the microSD card. **Confirm the device - this erases the card.**
-    5. Write, and wait for the verify step to finish.
+    4. Under storage, select the microSD card.
+    5. Make sure that you selected the correct microSD card.
+    6. Write the image.
+    7. Wait until verification is complete.
 
     !!! warning "Windows shows a SmartScreen warning, and you cannot yet checksum the fix"
         The installer is not code-signed, so Windows displays *"Windows protected your PC"*. Click **More info > Run anyway**.
@@ -61,8 +64,11 @@ Downloaded by hand, the image is a compressed `.img.xz`. Every tool below reads 
     2. Insert the microSD card into your workstation.
     3. Open Raspberry Pi Imager.
     4. Under **Choose OS**, scroll to the bottom and select **Use custom**, then pick the downloaded AryaOS `.img.xz`.
-    5. Under **Choose Storage**, select the microSD card. **Confirm the device - this erases the card.**
-    6. Click **Next**, confirm, and wait for the write and verify steps to finish.
+    5. Under **Choose Storage**, select the microSD card.
+    6. Make sure that you selected the correct microSD card.
+    7. Click **Next**.
+    8. Confirm the write operation.
+    9. Wait until verification is complete.
 
     !!! warning "Skip the OS customization prompt"
         If Imager offers to apply hostname, Wi-Fi, or user settings, choose **No** / skip it. AryaOS personalizes its own hostname and hotspot on [first boot](first-boot.md). pre-seeding those settings can conflict.
@@ -76,7 +82,8 @@ Downloaded by hand, the image is a compressed `.img.xz`. Every tool below reads 
     3. Open balenaEtcher.
     4. Select **Flash from file** and choose the AryaOS image.
     5. Select the target microSD card.
-    6. Click **Flash**.
+    6. Make sure that you selected the correct microSD card.
+    7. Click **Flash**.
 
     ![balenaEtcher writing an AryaOS image](../install/balenaEther_screenshot.png){ width="720" }
 
@@ -89,10 +96,10 @@ Downloaded by hand, the image is a compressed `.img.xz`. Every tool below reads 
 3. Attach any radios, antennas, and GPS you plan to use (see [Hardware & requirements](hardware.md)).
 4. Apply power.
 
-Within a few seconds the AryaOS device flashes its green and red LEDs as it starts up.
+!!! note "First boot"
+    The device expands the filesystem. It sets its identity. It generates a web certificate. Startup time can vary.
 
-!!! note "First boot takes about 120 seconds"
-    A brand-new AryaOS device spends roughly two minutes on its first boot resizing the filesystem, choosing a unique identity. Generating its own web certificate. This only happens once. See [First boot & first login](first-boot.md) for exactly what happens and how to connect.
+See [First boot & first login](first-boot.md) for connection and login instructions.
 
 ## Next step
 

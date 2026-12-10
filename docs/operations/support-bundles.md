@@ -103,7 +103,6 @@ Bundles are written to **`/var/lib/aryaos/support/`** as
 
 - :material-update: **Updates** - rule out a stale build before deep-diving. [Updates](updates.md)
 - :material-shield-lock: **Security posture** - the redaction policy in the wider hardening picture. [Security posture](../security.md)
-- :material-access-point-network: **Nearby nodes** - check the rest of the fleet's health. [Nearby nodes](neighbors.md)
 - :material-tune: **AryaOS Site** - the admin page hosting the support-bundle card. [AryaOS Site](../admin/aryaos-site.md)
 
 </div>

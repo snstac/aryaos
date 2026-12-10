@@ -8,22 +8,12 @@ hide:
 
 **The all-in-one operating system for building a Common Operating Picture.**
 
-!!! success "AryaOS 2 is available"
-    AOS2 is the complete, self-configuring rewrite of AryaOS. Stable
-    **v2.1.19** adds multi-domain sensors, resilient COTBridge routing, a field
-    console, lifecycle operations, appliance hardening, SBOMs, and hardware
-    release gates. AryaOS 1 devices require a fresh flash.
-
-    [Read the AOS2 reveal](launch/aos2/announcement.md){ .md-button .md-button--primary }
-    [Compare AOS2 with v1](launch/aos2/feature-matrix.md){ .md-button }
-
 AryaOS turns an inexpensive single-board computer into a turn-key sensor
-gateway. It sends live aircraft, vessel, and drone tracks to any
+gateway. It sends live aircraft and drone tracks to any
 [TAK](reference/glossary.md#tak) device. The gateway needs no cloud,
 subscription, or command line. A touch-friendly web console controls it.
 
-ADS-B and UAT aircraft, AIS vessels, drone Remote ID over Wi-Fi. Bluetooth, DJI DroneID, APRS. Your
-own GPS position - on one box, in one picture.
+See aircraft, drones, and your own GPS position in TAK.
 
 [Get started in 15 minutes](get-started/quickstart.md){ .md-button .md-button--primary }
 [What is AryaOS?](get-started/overview.md){ .md-button }
@@ -43,14 +33,6 @@ own GPS position - on one box, in one picture.
 
     [:octicons-arrow-right-24: Aircraft (ADS-B)](deploy/air-adsb.md)
 
--   :material-ferry: **Maritime**
-
-    ---
-
-    Track ships and vessels from AIS, over the air or from an online feed.
-
-    [:octicons-arrow-right-24: Maritime (AIS)](deploy/maritime-ais.md)
-
 -   :material-quadcopter: **Counter-UAS**
 
     ---
@@ -64,8 +46,7 @@ own GPS position - on one box, in one picture.
 
     ---
 
-    Fuse air, maritime, and drone feeds into one picture - or relay CoT between
-    networks and a TAK Server.
+    Combine aircraft and drone feeds or relay CoT to a TAK Server.
 
     [:octicons-arrow-right-24: Multi-sensor](deploy/multi-sensor.md)
 
@@ -73,9 +54,7 @@ own GPS position - on one box, in one picture.
 
 ## What it can hear
 
-Capabilities are named after the signal, not after a product - `adsb`, `ais`,
-`wifi-rid`, `ble-rid`, `rid`, `dji`, `sik`, `sapient`, `acars`. They are exactly the names
-You type, the names the box reports, and the names on the map.
+Select capabilities by signal: `adsb`, `uat`, `wifi-rid`, `ble-rid`, `rid`, or `dji`.
 
 The image ships with every sensor **switched off**. On first boot, AryaOS finds
 attached hardware and enables supported sensors. It reports supported sensors
@@ -84,19 +63,13 @@ freely - it will tell you when two capabilities want the same radio.
 
 | Capability | Enable with | What appears on the map | Hardware needed |
 |------------|-------------|-------------------------|-----------------|
-| **ADS-B / UAT** | `adsb` | Crewed aircraft on 1090 MHz and 978 MHz | **ADSBee** or an SDR - RTL-SDR, or any SoapySDR device |
-| **AIS** | `ais` | Ships and vessels | dAISy NMEA receiver, or a spare **SDR** |
+| **ADS-B / UAT** | `adsb` / `uat` | Aircraft on 1090 MHz and 978 MHz | ADSBee or SDR for ADS-B. A separate RTL-SDR for UAT. |
 | **Remote ID** - Wi-Fi | `wifi-rid` | ASTM F3411 Remote ID over 802.11, plus operator location | Monitor-mode Wi-Fi adapter (e.g. Atheros AR9271) |
 | **Remote ID** - Bluetooth | `ble-rid` | ASTM F3411 Remote ID over Bluetooth LE | **None** - the board's own radio |
 | **Remote ID** - receiver | `rid` | Remote ID via a dedicated receiver, over **MAVLink** | BlueMark DroneScout DS110 |
 | **DJI DroneID** | `dji` | DJI aircraft and the pilot's position | AntSDR E200 |
-| **MAVLink telemetry** | `sik` | Drone telemetry from a SiK radio | SiK / SiKW00F radio |
-| **SAPIENT C-UAS** | `sapient` | Counter-UAS sensors speaking BSI Flex 335 | Networked sensor |
-| **ACARS** | `acars` | Position-bearing aircraft messages | VHF-capable SDR, such as LimeSDR |
 
-Two things are **not** capabilities, because they are not optional receivers:
-**GPS** (a USB receiver, shared with every connected device via gpsd) and **APRS**
-(an RTL-SDR plus Dire Wolf, configured on its own).
+GPS is separate from the optional sensor capabilities. Connect a compatible GPS receiver to share your position.
 
 [:octicons-arrow-right-24: Choosing hardware](get-started/hardware.md) &nbsp;·&nbsp;
 [:octicons-arrow-right-24: Capabilities and device roles](config/device-roles.md)

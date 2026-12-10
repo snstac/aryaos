@@ -29,20 +29,17 @@ Short answers to the questions we hear most, each linking to the page with the f
 
 ## Using it
 
-??? question "How do I see aircraft/vessels/drones in TAK?"
-    Pick your sensor's mission page - [Aircraft (ADS-B)](../deploy/air-adsb.md), [Maritime (AIS)](../deploy/maritime-ais.md), or [Counter-UAS (drones)](../deploy/counter-uas.md). Attach the right radio and antenna, set the [device role](../config/device-roles.md). The tracks flow to TAK over Mesh SA. If nothing shows up, see [Troubleshooting](../troubleshooting.md).
+??? question "How do I see aircraft or drones in TAK?"
+    Add the recommended hardware for [aircraft](../deploy/air-adsb.md) or [drones](../deploy/counter-uas.md). Set the [device role](../config/device-roles.md). Check that TAK receives tracks.
 
 ??? question "How do I connect AryaOS to a TAK Server?"
     Import your TAK connection **data package** or a `tak://` **enrollment link** from the TAK connection card in **Cockpit > AryaOS Site**. AryaOS installs the certificates and adds a COTBridge egress lane to the server. See [Connect to a TAK Server](../deploy/connect-tak-server.md).
-
-??? question "How do I show tracks in ForeFlight or another EFB?"
-    AryaOS converts CoT to GDL90 via GDLCOT (UDP 4000). Point your EFB at the device. See [ForeFlight & EFBs (GDL90)](../deploy/foreflight-gdl90.md).
 
 ??? question "How do I change SDR serial numbers?"
     From **Cockpit > AryaOS Site > Radios**, or run `sudo aryaos-sdr set-serial 0 stx:1090:0`. Replug the dongle (or reboot) afterward. See [Radios & SDRs](../config/radios-sdr.md) and [`aryaos-sdr`](../reference/cli-helpers.md#aryaos-sdr).
 
 ??? question "What's the difference between the device roles?"
-    Roles select which sensor pipelines run: `multi` (all), `air` (ADS-B/UAT), `maritime` (AIS), `cuas` (drones), `relay` (routing only). The CoT core always runs. Set it in **Cockpit > AryaOS Site > Device role**. See [Device roles](../config/device-roles.md).
+    The role selects which sensors run. Choose it in **Cockpit > AryaOS Site > Device role**. See [Device roles](../config/device-roles.md).
 
 ## Operating & maintaining
 
@@ -60,9 +57,6 @@ Short answers to the questions we hear most, each linking to the page with the f
 
 ??? question "How do I reach the device remotely?"
     Join it to Tailscale from **Cockpit > AryaOS Site > VPN**. See [VPN (Tailscale)](../networking/vpn-tailscale.md).
-
-??? question "Can I connect over Bluetooth instead of Wi-Fi?"
-    Yes. AryaOS runs a Bluetooth PAN (`10.44.0.1/24`). pair a phone and reach AryaOS services over the PAN link. See [Bluetooth PAN](../bluetooth-pan.md).
 
 ## See also
 

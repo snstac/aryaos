@@ -10,17 +10,19 @@ services_required:
 services_optional:
   - cotbridge
   - lincot
-  - aiscot
-  - dronecot
-  - sikw00fcot
+  - dronecot-dji
+  - dronecot-dronescout
+  - dronecot-wifi
+  - dronecot-ble
 
 tak_gateway_ids:
   - cotbridge
   - lincot
   - adsbcot
-  - aiscot
-  - dronecot
-  - sikw00fcot
+  - dronecot-dji
+  - dronecot-dronescout
+  - dronecot-wifi
+  - dronecot-ble
 
 adsb_json: /run/adsb/aircraft.json
 cot_url: udp+wo://127.0.0.1:28087

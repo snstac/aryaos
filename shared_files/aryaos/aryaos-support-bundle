@@ -67,7 +67,7 @@ mkdir -p "${ROOT}/configs" "${ROOT}/journals"
 trap 'rm -rf "${WORK}"' EXIT
 
 # Service list: site config AOS_SERVICES wins, plus infrastructure units.
-AOS_SERVICES="cotbridge adsbcot aiscot dronecot-dji lincot gutcheck"
+AOS_SERVICES="cotbridge adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble lincot"
 if [[ -f "${SITE_CONFIG}" ]]; then
 	cfg_services="$(sed -n 's/^AOS_SERVICES=["'\'']\?\([^"'\'']*\)["'\'']\?$/\1/p' "${SITE_CONFIG}" | tail -1)"
 	[[ -n "${cfg_services}" ]] && AOS_SERVICES="${cfg_services}"
@@ -116,6 +116,9 @@ if command -v firewall-cmd >/dev/null 2>&1; then
 	run "${NET}" firewall-cmd --list-all-zones
 fi
 run "${NET}" ss -tulnp
+
+# The summary uses the same display labels without copying private URLs.
+run "${ROOT}/tak-target.txt" /usr/local/sbin/aryaos-site-output --support-summary
 
 # --- configs (redacted) ---
 copy_redacted "${SITE_CONFIG}" "${ROOT}/configs/aryaos-config.txt"

@@ -9,13 +9,13 @@ decommissioning.
 ## Highlights
 
 - ADS-B/UAT, AIS, Wi-Fi and Bluetooth Remote ID, DroneScout, DJI DroneID,
-  SiK/MAVLink, SAPIENT, ACARS, offline APRS, and GNSS.
+  SiK/MAVLink, offline APRS, and GNSS.
 - Conservative hardware discovery and air, maritime, C-UAS, multi-sensor, and
   relay roles.
 - COTBridge routing to Mesh SA, TAK Server, other networks, and local recording.
 - Authenticated TAK data-package import and one-time `tak://` enrollment.
 - HTTPS landing page and Cockpit administration for routine field operations.
-- Isolated Wi-Fi and Bluetooth PAN, Tailscale, persistent EMCON, and power-safe
+- Wi-Fi hotspot isolation, Tailscale, radio silence, and power-safe
   recovery.
 - One-click updates, support bundles, backup/restore, factory reset, and
   best-effort zeroize.
