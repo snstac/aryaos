@@ -1,29 +1,35 @@
 # Back up & restore configuration
 
-An AryaOS box holds a lot of hard-won state. Your site config, the sensor role, cotbridge lanes, TAK
-client certificates, saved Wi-Fi networks, and the Node-RED flows. The `aryaos-config-backup` helper
-packs all of it into one restorable tarball. So you can snapshot a working unit before a change.
-Alternatively, migrate a whole configuration onto a replacement box in minutes.
+A configuration backup contains selected AryaOS settings, not a copy of the entire device.
+Use a backup to keep a copy of the settings before you change them.
+
+!!! danger "Protect the archive"
+    Store the archive in a secure location. A full backup can contain private keys and saved passwords.
+    A backup with selected secrets removed can still contain sensitive settings.
+    Before you share any archive, examine its contents for sensitive data.
 
 ## Make a backup
+
+Use a Cockpit session with administrative access or a shell with `sudo` access.
 
 === "In Cockpit (recommended)"
 
     1. Open **Cockpit > AryaOS Site > Backup & restore**.
-    2. Click **Create backup**. AryaOS packs the config set into a tarball on
-       The box and lists it under existing backups.
-    3. Download it to your machine to keep a copy off the unit.
+    2. To omit selected secrets, clear **Include private keys & Wi-Fi passwords**.
+    3. Select **Create backup**.
+    4. When Cockpit shows **Backup created.**, select **Download**.
+    5. Save the downloaded archive in a secure location on a different device.
 
 === "From the shell"
 
-    ```bash
-    sudo aryaos-config-backup backup                 # full backup (includes secrets)
-    sudo aryaos-config-backup backup --no-secrets    # shareable, key material excluded
-    sudo aryaos-config-backup list                   # list existing backups (JSON)
-    ```
+    1. To make a full backup, run `sudo aryaos-config-backup backup`.
+       To omit selected secrets, run `sudo aryaos-config-backup backup --no-secrets` instead.
+    2. If the command succeeds, find the archive path on the last line of output.
+    3. Copy the archive to a secure location on a different device.
 
-    The command prints a one-line summary and the archive path on the last line
-    of stdout:
+    To list backups on the device in JSON format, run `sudo aryaos-config-backup list`.
+
+    Example output from a full backup:
 
     ```text
     Backup written (18422 bytes).
@@ -32,106 +38,82 @@ Alternatively, migrate a whole configuration onto a replacement box in minutes.
 
 ## What's in a backup
 
-The backup (`/usr/local/sbin/aryaos-config-backup`) captures the AryaOS
-configuration set. Missing paths are skipped, not errors.
+The helper skips paths that do not exist. The archive includes `MANIFEST.txt`, which lists the selected paths.
 
-| Area | Contents |
+| Area | Examples |
 | --- | --- |
-| **Site & CoT config** | `/etc/aryaos` (site config + TLS material), `/etc/cotbridge.ini`, `/etc/cotbridge` (lanes + TLS). |
-| **Onboarding / hotspot** | `/etc/comitup.conf`, `/etc/comitup.json`. |
-| **Gateway and decoder defaults** | `/etc/default/{acarsdec,adsbcot,aiscot,dronecot,lincot,gpscot,gdlcot,sikw00fcot,cotbridge,gpsd}` and the `/etc/{adsbcot,aiscot,dronecot,lincot}` config trees. |
-| **Secrets** *(full backup only)* | `/etc/NetworkManager/system-connections` (Wi-Fi PSKs), `/etc/default/gutcheck` (web token and runtime settings), Node-RED `settings.js` and `flows_cred.json`, and the TLS key material inside the config trees above. |
-
-Every archive carries a `MANIFEST.txt` with its time, hostname, AryaOS version,
-secret status, and captured paths. A restore uses this manifest to validate a
-genuine AryaOS backup.
-
-!!! danger "A full backup contains private keys and Wi-Fi passwords"
-    The default `backup` includes **TAK client certificates and TLS private
-    keys, NetworkManager Wi-Fi PSKs, the Gutcheck web token, and Node-RED
-    credentials.** Anyone holding that archive can impersonate the unit and
-    its TAK connection. AryaOS writes
-    every archive **`0600` root** and keeps the directory `0700`, but once you
-    copy it off the box it is your responsibility - **store full backups
-    securely.**
-
-    Use **`--no-secrets`** for a shareable copy. It omits TLS keys and the
-    network, GutCheck, and Node-RED secret files. The archive keeps the
-    configuration structure without credentials.
+| **Site and TAK settings** | `/etc/aryaos`, `/etc/cotbridge.ini`, and `/etc/cotbridge`. |
+| **Onboarding hotspot** | `/etc/comitup.conf` and `/etc/comitup.json`. |
+| **Receiver and gateway settings** | Selected configuration files under `/etc/default` and selected service configuration directories. |
+| **Full backup** | Can include saved network connections, TAK certificates and keys, and other credentials. |
+| **Backup with `--no-secrets`** | Omits selected files and TLS directories. Removes the value of `ap_password` from the archived `/etc/comitup.conf`. |
 
 ## Where backups land
 
-Backups are written to **`/var/lib/aryaos/backups/`** as
-`aryaos-config_<hostname>_<timestamp>.tar.gz`.
+The helper writes archives to `/var/lib/aryaos/backups/`. The archive name identifies the device and time.
 
-- Each archive is mode **`0600`** (root-only) and the directory is `0700`.
-- Only the **five newest** backups are kept - older ones are pruned
-  automatically each time you create a new one.
-- The most recent backup's path and size are recorded in
-  `/var/lib/aryaos/config-backup.json`, which is how the Cockpit card lists it.
+- The backup helper uses mode `0600` for new archives and `0700` for the directory.
+- When you create a backup, the helper removes older matching archives and keeps the five newest.
+- `/var/lib/aryaos/config-backup.json` supplies the last backup's details to Cockpit.
 
 ## Restore a backup
 
+!!! caution "Configuration changes"
+    Use only a trusted archive. Restore can replace live configuration files.
+    Files that are not in the archive can remain on the device.
+    Before you restore network settings, make sure that you have local access.
+    The restored settings can prevent you from connecting over the network.
+
 === "In Cockpit"
 
-    Open **Cockpit > AryaOS Site > Backup & restore**, pick a backup, and
-    click **Restore**. The card confirms with you first, then unpacks the
-    archive and restarts the affected services.
+    1. Open **Cockpit > AryaOS Site > Backup & restore**.
+    2. In **Restore from a backup archive**, select the saved archive.
+    3. Select **Restore**.
+    4. If the dialog shows the correct archive, confirm the restore.
+    5. Wait for **Restore complete. Reboot to fully apply.**
 
 === "From the shell"
 
-    ```bash
-    sudo aryaos-config-backup restore /var/lib/aryaos/backups/aryaos-config_aryaos-1a2b_20260718T140355Z.tar.gz
-    ```
+    1. Copy the trusted archive to the device if it is not already there.
+    2. Run this command with the path to your archive:
 
-    Restore prompts for confirmation before it overwrites current config (the
-    Cockpit card, which already confirmed with you, passes `--service` to skip
-    The prompt).
+        ```bash
+        sudo aryaos-config-backup restore /var/lib/aryaos/backups/aryaos-config_aryaos-1a2b_20260718T140355Z.tar.gz
+        ```
 
-The restore validates the archive, unpacks it in place preserving permissions. Ownership, runs
-`systemctl daemon-reload`, and does a `try-restart` of the CoT fleet (`cotbridge`, `gpscot`,
-`aiscot`, `lincot`, `adsbcot`, `dronecot`) plus `lighttpd`.
+    3. If the prompt shows the correct archive, type `y` to confirm.
+    4. Wait for the completion message:
 
-!!! warning "Restore is additive"
-    Restore *overlays* the backed-up files onto the device - it brings back
-    everything in the archive but does **not** remove files created since the
-    backup (for example, a TAK certificate uploaded afterwards stays in place).
-    If you need an exact return to the backed-up state, do a
-    [factory reset](factory-reset.md) first, then restore.
+        > Restore complete. A reboot is recommended to fully apply network and identity changes.
 
-!!! note "Reboot after a restore"
-    The restore finishes with:
+The helper checks for a manifest entry. It does not authenticate the archive.
+It attempts to start affected running services again. It does not start the device again.
+A completed restore does not verify that the services work.
 
-    > *Restore complete. A reboot is recommended to fully apply network and
-    > identity changes.*
+## Check the device after a restore
 
-    Reboot the unit so network connections and device identity are fully
-    re-applied.
+1. After a successful restore, start the device again to apply network and identity changes.
+2. If the address or hostname changed, use the current address or hostname.
+3. If the certificate changed, verify it through your organization's approved procedure before you reconnect.
+4. Check the site settings, saved networks, device role, and TAK connection that you need.
+5. If the restore reports an error or you cannot reconnect, see [Troubleshooting](../troubleshooting.md).
+
+A restore does not make the device an exact copy of the backup. A factory reset before a restore does not guarantee an exact copy either.
 
 ## Migrating to a replacement box
 
-Backups are the fast path when hardware fails or you are swapping a fielded unit:
+1. Select a trusted backup that contains the settings you must migrate.
+2. Complete [First boot & first login](../get-started/first-boot.md) on the replacement device.
+3. Follow the [restore procedure](#restore-a-backup) on the replacement device.
+4. Follow the [checks after a restore](#check-the-device-after-a-restore).
 
-1. On the **old box** (or from your last saved backup), make a **full** backup
-   and download it - you want the TAK certs and Wi-Fi PSKs, so *do not* use
-   `--no-secrets` here.
-2. Flash AryaOS onto the **replacement box** and let it complete first boot.
-3. Copy the archive onto the new box (over SSH or the
-   [VPN](../networking/vpn-tailscale.md)) and run `aryaos-config-backup
-   restore FILE`.
-4. **Reboot.** The unit comes up with your site config, sensor role, TAK
-   connection, lanes, and saved networks in place.
-
-!!! tip "The replacement keeps its own identity"
-    A restore puts your *configuration* on the new device. The device keeps its
-    own [`DEVICE_SUFFIX`](../reference/glossary.md#device_suffix), hostname, and
-    web TLS certificate. You migrate configuration, not identity.
+The archive does not include the per-device web TLS certificate. It can include site settings that affect device identity.
 
 ## Related
 
 <div class="grid cards" markdown>
 
-- :material-backup-restore: **Factory reset** - clear config back to defaults (back up first). [Factory reset](./factory-reset.md)
+- :material-backup-restore: **Factory reset** - restore selected defaults. [Factory reset](./factory-reset.md)
 - :material-nuke: **Zeroize** - attempts to remove selected data and credentials. Do not rely on it to sanitize media for transfer. [Zeroize](./zeroize.md)
 - :material-console: **CLI helpers** - the full `aryaos-config-backup` reference. [CLI helpers](../reference/cli-helpers.md#aryaos-config-backup)
 - :material-tune: **AryaOS Site** - the admin page hosting the backup card. [AryaOS Site](../admin/aryaos-site.md)

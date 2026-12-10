@@ -118,23 +118,25 @@ sudo aryaos-import-tak-dp --enrollment-url-file /path/to/tak-url.txt
 
 ## aryaos-config-backup {#aryaos-config-backup}
 
-Backs up and restores the full AryaOS configuration set. Site config, cotbridge lanes, gateway `/etc/default` files, saved networks, TAK certs, the Gutcheck web token, and Node-RED credentials - as a single tarball.
+Backs up and restores selected configuration files. A backup is not a copy of the entire device.
+
+!!! danger "Protect the archive"
+    Store archives securely. A full backup can contain private keys and saved passwords.
+    `--no-secrets` omits selected secrets. It does not make an archive safe to share.
+    Use only a trusted archive for restore. The helper does not authenticate it.
 
 ```bash
 sudo aryaos-config-backup backup                 # full backup (includes secrets)
-sudo aryaos-config-backup backup --no-secrets    # shareable; TLS, network, Gutcheck, and Node-RED secrets excluded
+sudo aryaos-config-backup backup --no-secrets    # omit selected secrets
 sudo aryaos-config-backup restore FILE           # restore an archive (prompts to confirm)
 sudo aryaos-config-backup restore FILE --service # restore without prompting (Cockpit card)
 aryaos-config-backup list                         # list existing backups (JSON)
 ```
 
 - Archives land in `/var/lib/aryaos/backups/` as `aryaos-config_<hostname>_<timestamp>.tar.gz`, mode **`0600`** (dir `0700`). Keeps the **five newest**. Records the latest in `/var/lib/aryaos/config-backup.json`.
-- `restore` validates the archive by its `MANIFEST.txt`, unpacks in place preserving perms, then `try-restart`s the CoT fleet and `lighttpd`. Recommends a reboot.
-
-!!! danger "A full backup contains private keys and Wi-Fi PSKs"
-    The default `backup` includes TAK certificates, TLS keys, NetworkManager PSKs, the GutCheck
-    token, and Node-RED credentials. Store it securely. Use `--no-secrets` for a shareable archive.
-    This is the same action as the **Backup & restore** card. See [Back up & restore](../operations/backup-restore.md).
+- `restore` checks for a `MANIFEST.txt` entry. Files outside the archive can remain on the device.
+- The helper attempts to start affected running services again. It does not start the device again.
+- For operator steps and post-restore checks, see [Back up & restore](../operations/backup-restore.md).
 
 ## aryaos-factory-reset {#aryaos-factory-reset}
 
@@ -151,7 +153,8 @@ sudo aryaos-factory-reset --no-reboot      # reset but don't reboot (testing)
 ```
 
 - **Not a secure erase** - neither factory reset nor [`aryaos-zeroize`](#aryaos-zeroize) guarantees media sanitization.
-- Per-gateway `/etc/default/<svc>` files are reset via `apt-get --reinstall` **only when online**. Offline they are left as-is.
+- When online, the helper attempts to reinstall selected packages to restore their `/etc/default/<svc>` settings.
+- A direct `--service` command skips confirmation. It can use a saved network removal option from a failed request in the same boot.
 - The reset attempts to stop sensor services and clear safe-mode state and the crash counter.
   It clears the hardware autodetection marker so first-boot setup can check attached hardware again.
 - Same action as the **Factory reset** card. See [Factory reset](../operations/factory-reset.md).
