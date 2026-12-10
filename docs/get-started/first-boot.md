@@ -11,7 +11,7 @@ A new AryaOS device performs first-boot setup when it starts. Startup time varie
 3. **Sets the hostname** to `aryaos-xxxx`, where `xxxx` is the `DEVICE_SUFFIX`. This is also the mDNS name `aryaos-xxxx.local`.
 4. **Names the Wi-Fi hotspot** `AryaOS-xxxx` (same suffix) via comitup.
 5. **Stamps the CoT source id** `COT_HOST_ID=aryaos-xxxx`, used in Cursor on Target (CoT) flow-tags and remarks.
-6. **Generates a self-signed web certificate** for the portal and the Cockpit HTTPS proxy.
+6. **Generates a self-signed web certificate** for the dashboard and the Cockpit HTTPS proxy.
 7. **Expires the default `pi` password** on a fresh release image without lab access.
 8. **Scans for sensor hardware.** The image starts with no sensor capabilities enabled. AryaOS attempts to enable the capabilities it detects.
 
@@ -29,7 +29,7 @@ The LEDs can flash during startup. Wait for the onboarding hotspot before you tr
 Once first boot completes, the device brings up an onboarding Wi-Fi hotspot.
 
 1. Join the `AryaOS-xxxx` Wi-Fi network. The `xxxx` matches the end of the hostname.
-2. Open the portal at `https://aryaos-xxxx.local/`.
+2. Open the dashboard at `https://aryaos-xxxx.local/`.
 3. If that name does not resolve on the hotspot, open `https://10.41.0.1/`.
 
 The onboarding hotspot is open until you set a password. For Ethernet, connect the device to your local network. If the name does not resolve, use the device address from your network administrator or router.
@@ -73,17 +73,17 @@ First-boot detection can enable only the sensors it identifies. A device with no
 
 1. In Cockpit, open **AryaOS Site**.
 2. In **Device role**, check the current role and its sensor services.
-3. If the role does not include the sensors you need, select the correct preset in **Role**.
-4. Before you apply the role, check which services it includes. Applying a role stops managed sensor services outside that role.
+3. If you need to change the configured sources, select the correct preset in **Preset** (**Role** on older versions).
+4. Before you apply the preset, check which services it includes. Applying a preset stops managed sensor services outside that preset.
 5. Select **Apply role**.
 6. Confirm the change.
 7. In **Sensor services**, check the state of the services you need.
 
-The role names and presets depend on the installed version. Before you select `air`, check for at least one crewed-aircraft source and one uncrewed-aircraft source. A crewed-aircraft source can use ADS-B or UAT. An uncrewed-aircraft source can use Remote ID or DJI DroneID.
+The role names and presets depend on the installed version. See [Device role](../reference/glossary.md#device-role) for the Air role definitions.
 
 ## Check power status
 
-On the portal, select **SYSTEM**. If you use the detailed view, select **POWER**.
+On the dashboard, select **SYSTEM**. If you use the detailed view, select **POWER**.
 Both controls open **Power details**.
 
 - **Active now** lists current Raspberry Pi power and throttling flags.

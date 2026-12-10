@@ -64,6 +64,30 @@ Used for:
 
 See [First boot & first login](../get-started/first-boot.md).
 
+## Dashboard {#dashboard}
+
+The AryaOS HTTPS landing page at `/`. It shows status and links to [Cockpit](#cockpit) for administration. The dashboard is not Cockpit.
+
+## Device role {#device-role}
+
+A label for the configured sensor sources, not a report of what they receive. On images with the Air role names, `air` requires at least one manned source and one unmanned source. `air-manned` means ADS-B, UAT, or both, with no unmanned source. `air-unmanned` means Remote ID, DJI DroneID, or both, with no manned source. A preset selects a specific set of sources. A device can have an Air role without matching a preset. See [Device roles](../config/device-roles.md).
+
+## Feed {#feed}
+
+A stream of data from a source, such as aircraft tracks. A feed is not a service or a status label.
+
+## Feed evidence {#feed-evidence}
+
+An observation about the data, such as a recent track in a current local sample. Local feed evidence does not show that a TAK destination received the data. Check receipt separately at the destination.
+
+## Image commit {#image-commit}
+
+The source commit used to build the installed image. `/etc/aryaos/image-commit` records the commit and the build ref. Compare both fields with the expected values. This does not verify the image archive or the installed Cockpit package.
+
+## Service state {#service-state}
+
+The reported state of a service, such as active or inactive. An active service does not prove that the device has current [feed evidence](#feed-evidence) or that a destination received data.
+
 ## Ethernet without DHCP {#ethernet-without-dhcp}
 
 If no DHCP server provides an address, AryaOS uses a local `169.254.x.x` address on Ethernet.
