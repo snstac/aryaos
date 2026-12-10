@@ -98,9 +98,12 @@ First-boot setup also checks attached sensors and configures their transports.
 ## Check the device after the reset
 
 1. If the device starts again, find it by its current address or hostname.
-2. To sign in, use the trust and login instructions in [First boot & first login](../get-started/first-boot.md).
-3. Check the device role and the settings that the device needs for operation.
-4. If the device does not start or you cannot sign in, see [Troubleshooting](../troubleshooting.md).
+2. Before you sign in remotely, verify the device identity and establish trust through your organization's approved procedure.
+3. For sign-in steps, see [First boot & first login](../get-started/first-boot.md).
+4. Check the device role and the settings that the device needs for operation.
+5. If the device does not start or you cannot sign in, see [Troubleshooting](../troubleshooting.md).
+
+Do not bypass a browser certificate warning or an SSH host key warning to regain access.
 
 The hostname and web certificate can change. A factory reset does not set a new login password.
 

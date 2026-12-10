@@ -93,9 +93,10 @@ A completed restore does not verify that the services work.
 ## Check the device after a restore
 
 1. After a successful restore, start the device again to apply network and identity changes.
-2. If the address or hostname changed, use the current address or hostname to reconnect.
-3. Check the site settings, saved networks, device role, and TAK connection that you need.
-4. If the restore reports an error or you cannot reconnect, see [Troubleshooting](../troubleshooting.md).
+2. If the address or hostname changed, use the current address or hostname.
+3. If the certificate changed, verify it through your organization's approved procedure before you reconnect.
+4. Check the site settings, saved networks, device role, and TAK connection that you need.
+5. If the restore reports an error or you cannot reconnect, see [Troubleshooting](../troubleshooting.md).
 
 A restore does not make the device an exact copy of the backup. A factory reset before a restore does not guarantee an exact copy either.
 

@@ -89,12 +89,14 @@ Do not start Zeroize again if you cannot tell whether the first request ran.
 
 If the device starts again and you must return it to service:
 
-1. Use a local console to check whether the device starts and prompts for sign-in.
+1. At a local console, check for a sign-in prompt.
 2. If the device prompts for a new password, set a new password.
    For bootstrap sign-in, see [First boot & first login](../get-started/first-boot.md).
 3. Before you use remote access again, verify the device identity and its keys or certificate through a trusted method.
    Zeroize can change the hostname, SSH host keys, and web certificate.
 4. If startup or access fails, see [Troubleshooting](../troubleshooting.md).
+
+Do not bypass a browser certificate warning or an SSH host key warning to regain access.
 
 Do not restore a backup onto a device that you intend to decommission. A restore can put credentials back on the device.
 
