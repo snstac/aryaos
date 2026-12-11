@@ -2,6 +2,7 @@
 """Unit tests for the landing portal status CGI."""
 
 import contextlib
+import copy
 import importlib.machinery
 import importlib.util
 import io
@@ -44,12 +45,19 @@ class CapabilitiesResponseTestCase(unittest.TestCase):
             stack.enter_context(mock.patch.object(PORTAL, "SITE_CONFIG", config_path, create=True))
             stack.enter_context(mock.patch.dict(PORTAL.os.environ, {"REQUEST_METHOD": "GET"}))
             for name, value in {
-                "gather_gps": {}, "gather_radios": {}, "gather_system": {},
-                "gather_tac_gateways": {"ok": True, "items": [{"id": "aiscot", "state": "disabled"}]},
+                "gather_gps": {"ok": False}, "gather_radios": {"devices": []},
+                "gather_system": {"ok": True},
                 "_probe_uptime": "1 hour", "primary_ip": "", "_probe_ipv4_block": "",
             }.items():
                 stack.enter_context(mock.patch.object(PORTAL, name, return_value=value))
             stack.enter_context(mock.patch.object(PORTAL.socket, "getfqdn", return_value="example-node.local"))
+            stack.enter_context(mock.patch.object(PORTAL.socket, "gethostname", return_value="example-node"))
+            stack.enter_context(mock.patch.object(PORTAL, "SYSTEMCTL", sys.executable))
+            stack.enter_context(mock.patch.object(PORTAL, "run", side_effect=TakGatewayTestCase.systemctl_run({
+                "aiscot": ("loaded", "active", "enabled"),
+                "sikw00fcot": ("loaded", "active", "enabled"),
+                "dronecot-dronescout": ("loaded", "active", "enabled"),
+            })))
             output = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             PORTAL.main()
             headers, body = output.getvalue().split("\r\n\r\n", 1)
@@ -65,7 +73,50 @@ class CapabilitiesResponseTestCase(unittest.TestCase):
         )
         self.assertEqual(data["capabilities"], ["adsb", "rid"])
         self.assertNotIn("role", data)
-        self.assertEqual(data["tak_gateways"]["items"], [{"id": "aiscot", "state": "disabled"}])
+
+    def test_raw_gateway_inventory_excludes_retired_ids_and_labels(self):
+        for caps, aircraft in (("adsb rid", ["adsbcot"]), ("uat", ["dump978-fa"]),
+                               ("adsb uat", ["adsbcot", "dump978-fa"]), ("", ["adsbcot"])):
+            with self.subTest(caps=caps):
+                data = self.cgi_response(f'ARYAOS_CAPABILITIES="{caps}"\n')
+                self.assertEqual(data["capabilities"], caps.split())
+                gateways = data["tak_gateways"]
+                self.assertTrue(gateways["ok"], gateways["error"])
+                self.assertEqual([item["id"] for item in gateways["items"]],
+                                 ["cotbridge", "lincot", "adsbcot", "dronecot"])
+                self.assertNotRegex(json.dumps(gateways, ensure_ascii=False),
+                                    r"aiscot|sikw00fcot|\bAIS\b|\bSiK\b|(?i:maritime)")
+                members = {item["id"]: [unit["id"] for unit in item["units"]]
+                           for item in gateways["items"]}
+                self.assertEqual(members, {
+                    "cotbridge": ["cotbridge"], "lincot": ["lincot"], "adsbcot": aircraft,
+                    "dronecot": ["dronecot-dji", "dronecot-wifi", "dronecot-ble", "dronecot-dronescout"],
+                })
+
+    def test_hil_validator_accepts_air_and_rejects_retired_gateway_rows(self):
+        path = Path(__file__).parent / "aryaos-test" / "validate_portal.py"
+        spec = importlib.util.spec_from_file_location("validate_portal", path)
+        assert spec is not None and spec.loader is not None
+        validator = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(validator)
+        air = self.cgi_response('ARYAOS_CAPABILITIES="adsb rid"\n')
+        air["tak_gateways"]["items"] = [item for item in air["tak_gateways"]["items"]
+                                        if item["id"] not in {"aiscot", "sikw00fcot"}]
+        self.assertEqual(validator.validate(air)[0], [])
+        for retired in ("aiscot", "sikw00fcot"):
+            for placement in ("item", "member"):
+                with self.subTest(retired=retired, placement=placement):
+                    polluted = copy.deepcopy(air)
+                    items = polluted["tak_gateways"]["items"]
+                    rows = items if placement == "item" else items[0]["units"]
+                    rows.append({"id": retired})
+                    self.assertTrue(validator.validate(polluted)[0])
+        for member_id in ("dronecot-dji", "dronecot-wifi", "dronecot-ble", "dronecot-dronescout"):
+            with self.subTest(missing_member=member_id):
+                incomplete = copy.deepcopy(air)
+                uas = incomplete["tak_gateways"]["items"][-1]
+                uas["units"] = [unit for unit in uas["units"] if unit["id"] != member_id]
+                self.assertTrue(validator.validate(incomplete)[0])
 
     def test_empty_missing_or_unknown_capabilities_return_empty_list(self):
         for config in (None, '#ARYAOS_CAPABILITIES=adsb\n', 'ARYAOS_CAPABILITIES=""\n',
@@ -335,14 +386,6 @@ class TakGatewayTestCase(unittest.TestCase):
         self.assertEqual(aircraft["state"], "degraded")
         self.assertEqual({u["id"]: u["state"] for u in aircraft["units"]},
                          {"adsbcot": "disabled", "dump978-fa": "up"})
-
-    def test_gateway_inventory_contains_only_public_items(self):
-        with mock.patch.object(
-            PORTAL, "_gateway_item", side_effect=lambda unit_id, *_args: {"id": unit_id}
-        ):
-            result = PORTAL.gather_tac_gateways()
-
-        self.assertEqual({item["id"] for item in result["items"]}, {"cotbridge", "lincot", "adsbcot", "aiscot", "dronecot", "sikw00fcot"})
 
 
 class HardwareAbsentExecConditionTestCase(unittest.TestCase):
