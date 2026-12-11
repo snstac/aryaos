@@ -26,7 +26,6 @@ lighttpd
 make
 net-tools
 netcat-openbsd
-nmap
 pkg-config
 python3-cryptography
 python3-gps
