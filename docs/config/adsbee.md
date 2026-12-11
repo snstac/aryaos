@@ -32,8 +32,7 @@ flash writes. On every `readsb` start the lockdown sets:
 Set `ARYAOS_ADSBEE_RADIO=on` in `/etc/aryaos/aryaos-config.txt` to keep the
 ADSBee radios active. The default is `off`. The lockdown then skips the
 radio settings and logs the choice on every `readsb` start. Log level,
-protocol and feed slot settings still apply, since the preloaded feeds are
-an OPSEC risk even when the device has no network.
+protocol and feed slot settings still apply. Preloaded feeds can expose usage even when the device is offline.
 
 ## Do not disable the ESP32
 

@@ -8,11 +8,10 @@ The console controls TAK destinations, sensor roles, radios, updates, VPN, and s
 
 ## How to reach it
 
-Every AryaOS device runs [Cockpit](https://cockpit-project.org/), a web-based system management console, on HTTPS. It is exposed two ways:
+AryaOS provides the portal and [Cockpit](https://cockpit-project.org/) over HTTPS. Use these addresses:
 
 | Address | Serves | Notes |
 |---------|--------|-------|
-| `https://aryaos-xxxx.local:9090/` | Cockpit directly | Cockpit's own port |
 | `https://aryaos-xxxx.local/admin/` | Cockpit via lighttpd | `lighttpd` on `:443` proxies `/admin` > Cockpit |
 | `https://aryaos-xxxx.local/` | Landing portal | Read-only live status page |
 
@@ -28,20 +27,20 @@ Replace `xxxx` with your device's four-character suffix. The same hex characters
     If the unit is joined to your Tailscale tailnet, use its tailnet name or IP. See [VPN (Tailscale)](../networking/vpn-tailscale.md).
 
 !!! warning "Self-signed certificate"
-    Each AryaOS unit generates its own per-device web TLS certificate at first boot. Thus, your browser will warn that the connection is not trusted the first time you connect. This is expected. Confirm the exception to continue. The certificate protects the session between your browser and *this* device.
+    Do not enter credentials if you cannot verify the device's identity.
+    For a browser certificate warning, see [Connect to the device](../get-started/first-boot.md#connect-to-the-device).
 
 ### Logging in
 
 Log in as the **`pi`** user with the device password.
 
-!!! danger "The default password expires at first login"
-    Release images ship with a well-known default `pi` password that is **expired at first login**. You will be forced to set a new one. Choose a strong password and record it. There is no password-recovery feature. See [Security posture](../security.md).
+For a new device, follow [First login](../get-started/first-boot.md#first-login) to change the public default password.
 
 ## The landing portal
 
 Browsing to `https://aryaos-xxxx.local/` shows the **landing portal**. This lightweight status page runs independently of Cockpit and Node-RED. It is the fastest way to confirm a unit is healthy before you dig into administration.
 
-![The AryaOS dashboard on an Air configuration, with Aircraft and UAS tiles and no Maritime tile](../media/screenshots/portal-landing.png)
+![The AryaOS dashboard on an Air configuration, with Aircraft and UAS tiles](../media/screenshots/portal-landing.png)
 
 The portal polls `/cgi-bin/aryaos-portal-status` every 8 seconds. It shows only the gateway indicators that match the configured capabilities.
 If the capabilities are missing or unknown, it shows all gateway indicators.
@@ -66,7 +65,7 @@ Cockpit's left-hand menu lists standard system pages (Overview, Logs, Storage, N
 
 - :material-transit-connection-variant: **COTBridge lane editor** - The CoT router. Define the ingress/egress lanes that carry Cursor on Target (CoT) from local feeders out to Mesh SA and TAK Servers. [Edit lanes](./cotbridge-lanes.md)
 
-- :material-cog-transfer: **Gateway pages** - One Cockpit plugin per sensor gateway (adsbcot, aiscot, dronecot, lincot, gps, gpscot, aiscatcher). Per-service tuning, service controls, TLS, and logs. [See the pattern](./gateways.md)
+- :material-cog-transfer: **Gateway pages** - One Cockpit plugin per sensor gateway (adsbcot, dronecot, lincot, gps, gpscot). Per-service tuning, service controls, TLS, and logs. [See the pattern](./gateways.md)
 
 - :material-map-marker-radius: **Node-RED dashboard** - Maps, TFR injection, and optional recording. Deprecated for configuration. [Node-RED](../node-red.md)
 

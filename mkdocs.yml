@@ -14,13 +14,26 @@ exclude_docs: |
   launch/aos2/github-release-body.md
   launch/aos2/publication-checklist.md
   launch/aos2/social-and-email.md
+  bluetooth-pan.md
+  deploy/foreflight-gdl90.md
+  deploy/maritime-ais.md
+  deploy/sigint-limesdr.md
+  reference/gutcheck-discovery.md
+  operations/neighbors.md
+  plans/dev-device-discovery.md
+  launch/aos2/announcement.md
+  launch/aos2/feature-matrix.md
+  launch/aos2/release-notes.md
+  launch/aos2/faq.md
+  media/screenshots/gateway-aiscot.png
+  roadmap.md
 
 extra_css:
   - stylesheets/suite.css
 
 site_description: >-
   AryaOS 2 turns a Raspberry Pi into an offline-capable TAK edge gateway for
-  ADS-B aircraft, AIS vessels, drone Remote ID, GNSS, and other local sensors.
+  ADS-B and UAT aircraft, drone Remote ID, DJI DroneID, and GNSS.
 site_author: Greg Albrecht <gba@snstac.com>
 copyright: Copyright Sensors &amp; Signals LLC https://www.snstac.com/
 
@@ -80,11 +93,6 @@ theme:
 
 nav:
   - Home: index.md
-  - AryaOS 2:
-      - The AOS2 reveal: launch/aos2/announcement.md
-      - AOS2 vs. v1: launch/aos2/feature-matrix.md
-      - Release notes: launch/aos2/release-notes.md
-      - Launch FAQ: launch/aos2/faq.md
   - Get started:
       - get-started/overview.md
       - Quickstart: get-started/quickstart.md
@@ -94,14 +102,11 @@ nav:
   - Deploy:
       - deploy/index.md
       - Aircraft (ADS-B): deploy/air-adsb.md
-      - Maritime vessels (AIS): deploy/maritime-ais.md
       - Counter-UAS (drones): deploy/counter-uas.md
-      - SIGINT / wideband (LimeSDR): deploy/sigint-limesdr.md
       - Own position (GPS): deploy/own-position-gps.md
       - Multi-sensor COP: deploy/multi-sensor.md
       - Relay & routing: deploy/relay-routing.md
       - Connect to a TAK Server: deploy/connect-tak-server.md
-      - ForeFlight & EFBs (GDL90): deploy/foreflight-gdl90.md
       - Disconnected / backpack ops: deploy/offline-backpack.md
   - Web admin:
       - admin/index.md
@@ -118,17 +123,15 @@ nav:
       - ADSBee radio lockdown: config/adsbee.md
   - Network:
       - Wi-Fi & onboarding hotspot: networking/wifi-hotspot.md
-      - DHCP-less MANET fallback: networking/manet-ipv4ll.md
-      - Bluetooth PAN: bluetooth-pan.md
+      - Ethernet without DHCP: networking/manet-ipv4ll.md
       - VPN (Tailscale): networking/vpn-tailscale.md
       - Firewall: networking/firewall.md
-      - EMCON & radio control: networking/emcon.md
+      - Radio control: networking/emcon.md
   - Operate:
       - operations/index.md
       - Updates: operations/updates.md
       - Support bundles: operations/support-bundles.md
       - SBOM & supply chain: operations/sbom.md
-      - Nearby nodes: operations/neighbors.md
       - Media longevity: operations/media-longevity.md
       - Boot from NVMe: operations/nvme-boot.md
       - Back up & restore: operations/backup-restore.md
@@ -141,7 +144,6 @@ nav:
       - Glossary: reference/glossary.md
       - CLI helpers: reference/cli-helpers.md
       - Ports & protocols: reference/ports.md
-      - GutCheck Discovery v1: reference/gutcheck-discovery.md
       - Writing style: reference/writing-style.md
       - Specifications: specs.md
   - Build & develop:
@@ -149,8 +151,6 @@ nav:
       - Dev Pi workflow: dev-pi.md
       - Testing on a dev Pi: testing-dev-pi.md
       - Lab portal deploy: portal.md
-      - Roadmap & next steps: roadmap.md
-      - Agent handoff: agent-handoff.md
   - Help:
       - Troubleshooting: troubleshooting.md
       - FAQ: help/faq.md
@@ -158,7 +158,8 @@ nav:
       - Changelog: changelog.md
 
 plugins:
-  - search
+  - search:
+      lang: en
   - include-markdown:
       opening_tag: "{!"
       closing_tag: "!}"

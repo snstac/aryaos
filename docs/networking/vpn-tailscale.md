@@ -87,7 +87,7 @@ signed-in devices:
 
 !!! note "The tailnet IP is separate from the LAN IP"
     The `100.x.y.z` tailnet address rides alongside the box's normal Wi-Fi,
-    Ethernet, or [Bluetooth PAN](../bluetooth-pan.md) address. Use whichever
+    Ethernet address. Use whichever
     path is reachable from where you are standing.
 
 ## Related

@@ -22,8 +22,7 @@ expiry), never in posture.
   forwarding. Password authentication stays **enabled** by design - field
   operators can have no keys. See the default-password expiry above.
 - **fail2ban** (`/etc/fail2ban/jail.d/aryaos.local`): sshd jail, systemd
-  backend, 15 min bans. Bluetooth PAN clients (`10.44.0.0/24`) are never
-  banned - that is the operator standing next to the box.
+  backend, 15 min bans.
 - **sudo** is fully logged (JSON I/O logging, `/etc/sudoers.d/aryaos`). No
   NOPASSWD on release images (asserted by `scripts/verify-image.sh`).
 
@@ -31,9 +30,8 @@ expiry), never in posture.
 
 - **firewalld** is enabled with an explicit inbound allowlist in the default
   zone (`/etc/firewalld/zones/public.xml`): SSH, HTTP/HTTPS (portal +
-  Cockpit proxy), mDNS, DHCP/DNS (comitup hotspot + Bluetooth PAN leases),
-  Mesh SA multicast (`6969/udp`), GutCheck identity discovery (`1900/udp`),
-  AIS-catcher dashboard (`8100`), and comitup onboarding (`9080`). Custom service
+  Cockpit proxy), mDNS, onboarding DHCP/DNS, Mesh SA multicast (`6969/udp`),
+  and comitup onboarding (`9080`). Custom service
   definitions live in `/etc/firewalld/services/aryaos-*.xml`.
 - Operators manage the firewall in **Cockpit > Networking > Firewall** (no
   shell needed).
@@ -95,7 +93,7 @@ or other private key material is included. Bundles land in
 
 ## Decommissioning
 
-AryaOS provides two teardown levels for reassignment, retirement, or capture.
+AryaOS provides two options to remove selected settings or data.
 If you need the configuration, **[back it up](operations/backup-restore.md)
 first**. Store full backups securely because they contain private keys and Wi-Fi PSKs.
 
@@ -104,17 +102,15 @@ first**. Store full backups securely because they contain private keys and Wi-Fi
   defaults, deletes uploaded TAK certs, clears device identity so first boot
   re-runs, and reboots. Keeps the OS, packages, and (by default) the network.
   This is for **re-use**. It does **not** securely erase anything.
-- **[Zeroize](operations/zeroize.md)** (`/usr/local/sbin/aryaos-zeroize`) - for
-  **decommission or capture**. It erases keys, credentials, logs, tracks, and
-  identity. It restores defaults, removes access, cleans free space, and
-  reboots. The Cockpit card requires a typed confirmation phrase.
+- **[Zeroize](operations/zeroize.md)** (`/usr/local/sbin/aryaos-zeroize`) attempts
+  to delete selected files and credentials and clear device identity. You
+  cannot undo it. If you keep saved networks, saved passwords can remain.
+  Even with the default settings, other data or credentials can remain.
 
-!!! danger "Zeroize is best-effort on flash media"
-    Wear-leveling on microSD/eMMC/NVMe means overwrite and TRIM **cannot
-    guarantee** prior contents are unrecoverable - the controller can have
-    written data to blocks software cannot reach. For a hard guarantee, use
-    full-disk encryption with crypto-erase (roadmap) or physically destroy the
-    media. See [Zeroize](operations/zeroize.md).
+!!! danger "No guarantee of secure erasure"
+    Flash media can retain old data. Do not rely on factory reset or Zeroize
+    alone before the media leaves your control. If your organization requires
+    media sanitization, follow its approved procedure.
 
 ## Enforcement
 

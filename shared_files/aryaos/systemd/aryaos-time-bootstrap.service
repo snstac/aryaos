@@ -1,7 +1,7 @@
 [Unit]
 Description=AryaOS: acquire a trustworthy clock before time-sensitive services
-After=NetworkManager.service aryaos-multicast-links.service chrony.service gpsd.service gutcheck.service
-Wants=NetworkManager.service aryaos-multicast-links.service chrony.service gpsd.service gutcheck.service
+After=NetworkManager.service aryaos-multicast-links.service chrony.service gpsd.service
+Wants=NetworkManager.service aryaos-multicast-links.service chrony.service gpsd.service
 Before=aryaos-time-ready.target
 
 [Service]

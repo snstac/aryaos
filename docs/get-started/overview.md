@@ -16,8 +16,6 @@ sees live tracks in native TAK formats:
 
 - **Aircraft** from [ADS-B](../reference/glossary.md#ads-b) (1090 MHz) and UAT
   (978 MHz).
-- **Vessels** from [AIS](../reference/glossary.md#ais), over the air or from an
-  online aggregator.
 - **Drones** from [Remote ID](../reference/glossary.md#remote-id) and DJI DroneID.
 - **Own position** from an onboard GPS, shared to the whole team.
 
@@ -42,27 +40,24 @@ change *where the data goes* in one place.
 ```mermaid
 flowchart LR
     subgraph Sensors
-        SDR[SDR radios<br/>1090 / 978 / AIS]
+        SDR[SDR radios<br/>1090 / 978]
         RID[Remote ID<br/>drone receivers]
         GPS[GPS / GNSS]
     end
     subgraph AryaOS box
         ADSB[adsbcot]
-        AIS[aiscot]
         DRONE[dronecot]
         LIN[lincot / gpscot]
         HUB{{COTBridge hub<br/>127.0.0.1:28087}}
         ADSB --> HUB
-        AIS --> HUB
         DRONE --> HUB
         LIN --> HUB
     end
-    SDR --> ADSB & AIS
+    SDR --> ADSB
     RID --> DRONE
     GPS --> LIN
     HUB -->|Mesh SA<br/>239.2.3.1:6969| EUD[ATAK / WinTAK / iTAK]
     HUB -->|TLS / enrollment| TAK[TAK Server]
-    HUB -.->|GDL90| EFB[ForeFlight / EFB]
 ```
 
 Each gateway is a small [PyTAK](../reference/glossary.md#pytak) program. Because
@@ -72,36 +67,33 @@ The same URL schemes, the same site-wide configuration file. See the full
 
 ## Managed from the browser
 
-AryaOS is designed so an operator **never needs to SSH in**. A hardened
-[Cockpit](https://cockpit-project.org/) web console on port 9090 (reachable over
-HTTPS) exposes:
+Open `https://aryaos-xxxx.local/admin/` to use [Cockpit](https://cockpit-project.org/).
+Before you log in, follow the [certificate instructions](first-boot.md#connect-to-the-device).
+Cockpit provides:
 
 - **The AryaOS Site page** - TAK destination, TLS certificates, TAK Server
   enrollment, device role, radios, updates, VPN, hotspot password, support
   bundles, and Node-RED admin password. See [AryaOS Site](../admin/aryaos-site.md).
 - **The COTBridge lane editor** - a structured editor for where CoT flows.
-- **Per-gateway pages** - one for each sensor (adsbcot, aiscot, dronecot, ...).
+- **Per-gateway pages** for local feeders, including ADSBCOT and DroneCOT.
 
 SSH is still available for advanced work, but it is never required for normal
 operation.
 
 ## Device roles
 
-Rather than shipping a different image per mission, one AryaOS image adapts at
-runtime. Pick a **[device role](../config/device-roles.md)** in the web console -
-Air, Maritime, Counter-UAS, Multi-sensor, or Relay - and AryaOS enables the right
-sensor pipelines and disables the rest. The CoT routing core always runs.
+Pick a [device role](../config/device-roles.md) in the web console. AryaOS enables its sensors and disables the others. The CoT routing core always runs.
 
 ## What's in the box
 
 | Layer | What AryaOS provides |
 |-------|----------------------|
 | **OS** | Debian-based, hardened, arm64 image for Raspberry Pi 3/4/5 |
-| **Sensors** | ADS-B/UAT decoders (readsb, dump978-fa), AIS (AIS-catcher), drone Remote ID, GPS (gpsd) |
-| **Gateways** | adsbcot, aiscot, dronecot, lincot, gpscot, gdlcot, cotbridge, and more |
-| **Admin** | Cockpit web console with the AryaOS Site page and per-gateway plugins |
-| **Networking** | Onboarding Wi-Fi hotspot, Bluetooth PAN, Tailscale VPN, firewalld |
-| **Ops** | One-click updates, redacted support bundles, SBOMs, neighbor discovery |
+| **Sensors** | ADS-B, UAT, Remote ID, DJI DroneID, and GNSS |
+| **Gateways** | ADSBCOT, DroneCOT, LINCOT, GPSCOT, and COTBridge |
+| **Admin** | Cockpit and the AryaOS Site page |
+| **Networking** | Ethernet, Wi-Fi, Tailscale, and firewalld |
+| **Ops** | One-click updates, redacted support bundles, and SBOMs |
 
 ## Next steps
 

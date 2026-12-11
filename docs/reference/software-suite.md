@@ -3,7 +3,7 @@
 AryaOS ships the [Sensors & Signals](https://www.snstac.com) open-source TAK gateways and CoT tools. Each gateway has a touch-friendly [Cockpit](https://cockpit-project.org/) plugin. Every gateway uses [PyTAK](#pytak) and feeds the [COTBridge](#cotbridge) hub.
 
 !!! info "How the pieces fit together"
-    Local feeders (adsbcot, aiscot, dronecot, lincot, gdlcot, gpscot) send CoT to COTBridge at `udp+wo://127.0.0.1:28087`. COTBridge listens on `udp+ro://127.0.0.1:28087` and forwards through `site-output`. This targets the Mesh SA multicast `udp+wo://239.2.3.1:6969` by default or a TAK Server selected in the AryaOS Site page. See [Ports & protocols](ports.md) and [Relay & routing](../deploy/relay-routing.md).
+    Local feeders (adsbcot, dronecot, lincot, gpscot) send CoT to COTBridge at `udp+wo://127.0.0.1:28087`. COTBridge listens on `udp+ro://127.0.0.1:28087` and forwards through `site-output`. This targets the Mesh SA multicast `udp+wo://239.2.3.1:6969` by default or a TAK Server selected in the AryaOS Site page. See [Ports & protocols](ports.md) and [Relay & routing](../deploy/relay-routing.md).
 
 ## Foundation
 
@@ -18,16 +18,7 @@ AryaOS ships the [Sensors & Signals](https://www.snstac.com) open-source TAK gat
 
 - :material-airplane: **[ADSBCOT](https://github.com/snstac/adsbcot)** - Displays live aircraft from ADS-B receivers in ATAK, WinTAK, and iTAK. ([docs](https://adsbcot.readthedocs.io/)) · Deploy: [Aircraft (ADS-B)](../deploy/air-adsb.md)
 - :material-shape: **[AIRCOT](https://github.com/snstac/aircot)** - Classifies aircraft into TAK/CoT types from ADS-B and Mode S data. ([docs](https://aircot.readthedocs.io/))
-- :material-satellite-uplink: **[APRSCOT](https://github.com/snstac/aprscot)** - Displays amateur-radio APRS stations in TAK. ([docs](https://aprscot.readthedocs.io/))
 - :material-satellite-variant: **[INRCOT](https://github.com/snstac/inrcot)** - Displays Garmin inReach satellite-tracker positions in TAK.
-
-</div>
-
-## Maritime - vessels
-
-<div class="grid cards" markdown>
-
-- :material-ferry: **[AISCOT](https://github.com/snstac/aiscot)** - Displays ships and maritime vessel traffic from AIS in TAK. ([docs](https://aiscot.readthedocs.io/)) · Deploy: [Maritime vessels (AIS)](../deploy/maritime-ais.md)
 
 </div>
 
@@ -37,7 +28,6 @@ AryaOS ships the [Sensors & Signals](https://www.snstac.com) open-source TAK gat
 
 - :material-quadcopter: **[DroneCOT](https://github.com/snstac/dronecot)** - Detects and tracks drones (Remote ID / Open Drone ID) in TAK for counter-UAS awareness.
 - :material-drone: **[DJICOT](https://github.com/snstac/djicot)** - Detects and tracks DJI drones (DroneID) in TAK. ([docs](https://djicot.readthedocs.io/))
-- :material-radio-tower: **[SiKW00FCOT](https://github.com/snstac/sikw00fcot)** - Converts SiK-radio MAVLink drone telemetry to Cursor on Target.
 
 </div>
 
@@ -66,7 +56,6 @@ Deploy: [Own position (GPS)](../deploy/own-position-gps.md).
 
 <div class="grid cards" markdown>
 
-- :material-airplane-takeoff: **[GDLCOT](https://github.com/snstac/gdlcot)** - Converts CoT into GDL90 so aircraft tracks appear in ForeFlight and other electronic flight bags (EFBs). Deploy: [ForeFlight & EFBs (GDL90)](../deploy/foreflight-gdl90.md)
 
 </div>
 
@@ -84,15 +73,13 @@ Every gateway on AryaOS is managed from a browser UI built on [Cockpit](https://
 
 | Plugin | Manages |
 |---|---|
-| [cockpit-aryaos](https://github.com/snstac/cockpit-aryaos) | AryaOS Site plus ACARS, GDL90, SiK, and GutCheck management pages |
+| [cockpit-aryaos](https://github.com/snstac/cockpit-aryaos) | AryaOS Site |
 | [cockpit-adsbcot](https://github.com/snstac/cockpit-adsbcot) | ADSBCOT (aircraft) |
-| [cockpit-aiscot](https://github.com/snstac/cockpit-aiscot) | AISCOT (vessels) |
 | [cockpit-dronecot](https://github.com/snstac/cockpit-dronecot) | DJI, DroneScout, Wi-Fi, and Bluetooth DroneCOT services |
 | [cockpit-lincot](https://github.com/snstac/cockpit-lincot) | LINCOT (host position) |
 | [cockpit-gps](https://github.com/snstac/cockpit-gps) | GPS / `gpsd` |
 | [cockpit-gpscot](https://github.com/snstac/cockpit-gpscot) | GPSCOT (network GPS) |
 | [cockpit-cotbridge](https://github.com/snstac/cockpit-cotbridge) | COTBridge lane editor (routing) |
-| [cockpit-aiscatcher](https://github.com/snstac/cockpit-aiscatcher) | AIS-catcher decoder |
 
 All plugins share the [@snstac/cockpit-shared](https://github.com/snstac/cockpit-shared) component library for a consistent, glove-friendly UI.
 

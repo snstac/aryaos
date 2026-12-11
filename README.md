@@ -43,7 +43,7 @@ AryaOS 1 devices require a fresh flash.
 ## What it can hear
 
 Capabilities are named after the signal, not after a product - `adsb`, `ais`,
-`wifi-rid`, `ble-rid`, `rid`, `dji`, `sik`, `sapient`, `acars`. These names appear in commands,
+`wifi-rid`, `ble-rid`, `rid`, `dji`, `sik`. These names appear in commands,
 device reports, and maps.
 
 Each capability is a receiver AryaOS turns into TAK tracks. The image ships with every sensor
@@ -59,8 +59,6 @@ supported sensors. It also reports supported sensors that remain disabled.
 | **Remote ID** - receiver | `rid` | Remote ID via a dedicated receiver, over **MAVLink** | BlueMark DroneScout DS110 |
 | **DJI DroneID** | `dji` | DJI aircraft and the pilot's position | AntSDR E200 |
 | **MAVLink telemetry** | `sik` | Drone telemetry from a SiK radio | SiK / SiKW00F radio |
-| **SAPIENT C-UAS** | `sapient` | Counter-UAS sensors speaking BSI Flex 335 | Networked sensor |
-| **ACARS** | `acars` | Position-bearing aircraft messages | VHF-capable SDR, such as LimeSDR |
 
 Two things are **not** capabilities, because they are not optional receivers:
 **GPS** (a USB receiver, shared with every connected device via gpsd) and
@@ -124,7 +122,6 @@ Every gateway on AryaOS is managed from a touch-friendly browser UI built on [Co
 ./scripts/sync-portal-review.sh
 ```
 
-Agent handoff and open tasks: [docs/agent-handoff.md](docs/agent-handoff.md).
 
 # Stakeholders
 

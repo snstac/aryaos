@@ -102,39 +102,25 @@ case "$1" in
           [ -n "$default_line" ] && printf '\n%s\n' "$default_line" >> "$aryaos_config"
         fi
       done
-      new_aos_services="cotbridge gpscot lincot gutcheck adsbcot aiscot acarscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot sapientcot"
+      new_aos_services="$(grep '^AOS_SERVICES=' "$aryaos_defaults" | tail -n 1)"
+      old_aos_services="cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot"
       configured_aos_services="$(sed -n 's/^AOS_SERVICES=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
-      managed_aos_services="$new_aos_services dronecot adsbxcot spotcot readsb dump1090-fa dump978-fa gpsd nodered tar1090"
-      custom_aos_services=""
-      for service in $configured_aos_services; do
-        case " $managed_aos_services " in
-          *" $service "*) ;;
-          *) custom_aos_services="${custom_aos_services}${custom_aos_services:+ }${service}" ;;
-        esac
-      done
-      migrated_aos_services="$new_aos_services${custom_aos_services:+ $custom_aos_services}"
-      if [ "$configured_aos_services" != "$migrated_aos_services" ]; then
-        sed -i "s|^AOS_SERVICES=.*|AOS_SERVICES=\"$migrated_aos_services\"|" "$aryaos_config"
+      # Refresh the known former default; never reorder operator lists or
+      # add services to a list the operator explicitly left empty.
+      if [ -n "$new_aos_services" ]; then
+        if ! grep -q '^AOS_SERVICES=' "$aryaos_config"; then
+          printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
+        elif [ "$configured_aos_services" = "$old_aos_services" ]; then
+          sed -i "s|^AOS_SERVICES=.*|$new_aos_services|" "$aryaos_config"
+        fi
       fi
 
       configured_role="$(sed -n 's/^ARYAOS_ROLE=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
       configured_caps="$(sed -n 's/^ARYAOS_CAPABILITIES=["'"'"']\?\([^"'"'"']*\)["'"'"']\?$/\1/p' "$aryaos_config" | tail -n 1)"
-      # Freeze the LITERAL capability set each legacy role meant at the
-      # moment this one-time migration was written (commit 3bdb6f7,
-      # "Include DroneScout in AryaAir"): "air" meant "adsb rid", "cuas"
-      # meant "dji rid sik sapient", "multi" meant "adsb ais dji rid sik
-      # sapient". Never call `aryaos-role set <role>` here: that re-derives
-      # via role_caps(), which can keep evolving after this migration was
-      # written (PR #302 redefined `air` to also enable `dji`), and would
-      # let a routine, non-deliberate package upgrade silently pick up
-      # whatever a preset means TODAY -- contradicting the invariant that
-      # only an operator's deliberate `aryaos-role set <role>` / Cockpit
-      # "Apply role" picks up a newer preset definition. See CHANGELOG.md
-      # and docs/config/device-roles.md.
+      # Keep the original one-time Air migration literal. Do not derive it
+      # from the current preset or add capabilities to other stored sets.
       case "$configured_role|$configured_caps" in
         "air|adsb") aryaos_caps_migration="adsb rid" ;;
-        "cuas|dji sik sapient") aryaos_caps_migration="dji rid sik sapient" ;;
-        "multi|adsb ais dji sik sapient") aryaos_caps_migration="adsb ais dji rid sik sapient" ;;
       esac
       # Older discovery releases configured a protocol-verified ADSBee as a
       # Pico Beast serial input but had no persistent source marker. Preserve
@@ -171,7 +157,7 @@ case "$1" in
     # column, visually prepending the next prompt to the banner.
     sed -i 's/\r$//; s/$/\r/' /etc/issue.net
 
-    for user in adsbcot aiscot dronecot lincot cotbridge; do
+    for user in adsbcot dronecot lincot cotbridge; do
       if getent passwd "$user" >/dev/null 2>&1; then
         usermod -aG tak-certs "$user" 2>/dev/null || true
       fi
@@ -220,7 +206,8 @@ case "$1" in
         if [ -n "$aryaos_caps_migration" ]; then
           /usr/local/sbin/aryaos-role caps "$aryaos_caps_migration" >/dev/null 2>&1 || true
         else
-          /usr/local/sbin/aryaos-role caps "${configured_caps:-none}" >/dev/null 2>&1 || true
+          /usr/local/sbin/aryaos-role reapply-caps "${configured_caps:-none}" >/dev/null ||
+            printf '%s\n' 'aryaos-overlay: warning: failed to reapply stored capabilities.' >&2
           if [ -n "$configured_sdr_tasks" ]; then
             printf '%s\n' "$configured_sdr_tasks" > /etc/aryaos/sdr-tasks
             chmod 0644 /etc/aryaos/sdr-tasks
@@ -236,7 +223,7 @@ case "$1" in
       systemctl disable --now aryaos-gps-time-sync.service 2>/dev/null || true
       systemctl disable --now aryaos-time-refresh.path 2>/dev/null || true
       systemctl reset-failed aryaos-time-refresh.path aryaos-time-refresh.service 2>/dev/null || true
-      systemctl enable aryaos-firstboot.service aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-tak-dp-importd.service aryaos-multicast-links.service aryaos-radio-silence.service aryaos-serial-assign.service NetworkManager-dispatcher.service gutcheck.service 2>/dev/null || true
+      systemctl enable aryaos-firstboot.service aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-tak-dp-importd.service aryaos-multicast-links.service aryaos-radio-silence.service aryaos-serial-assign.service NetworkManager-dispatcher.service 2>/dev/null || true
       if [ "$legacy_dji_enabled" = 1 ]; then
         systemctl enable dronecot-dji.service 2>/dev/null || true
       fi
@@ -263,19 +250,15 @@ case "$1" in
       systemctl reload ssh.service 2>/dev/null || true
       systemctl try-restart fail2ban.service 2>/dev/null || true
       firewall-cmd --reload >/dev/null 2>&1 || true
-      systemctl restart aryaos-tak-dp-importd.service aryaos-multicast-links.service cotbridge.service gutcheck.service lighttpd.service 2>/dev/null || true
-      if systemctl is-enabled --quiet gdlcot.service 2>/dev/null; then
-        systemctl reset-failed gdlcot.service 2>/dev/null || true
-        systemctl restart gdlcot.service 2>/dev/null || true
-      fi
+      systemctl restart aryaos-tak-dp-importd.service aryaos-multicast-links.service cotbridge.service lighttpd.service 2>/dev/null || true
       # Fill missing gpsd defaults above without replacing its verified device.
       # Rerun discovery to exercise new classifiers and detect hardware changes;
       # an unchanged stable assignment takes the no-interruption fast path.
       systemctl restart aryaos-serial-assign.service 2>/dev/null || true
       # These are role-dependent, so refresh only instances that were already
       # running; package installation must not enable a new radio role.
-      systemctl try-restart lincot.service adsbcot.service aiscot.service \
-        aprscot.service acarsdec.service dronecot-dji.service \
+      systemctl try-restart lincot.service adsbcot.service \
+        dronecot-dji.service \
         dronecot-dronescout.service dronecot-wifi.service \
         dronecot-ble.service 2>/dev/null || true
       # aryaos-serial-assign already resumed gpsd with the detected device.

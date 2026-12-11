@@ -39,11 +39,11 @@ now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 # Entries may be GLOBS. They used to be a literal, hand-maintained list, and it
 # went stale: every gateway added after the list was written was silently left
 # out of the backup. Measured on a live box, these existed in /etc/default but
-# were NOT captured -- aprscot, sapientcot, ais-catcher, dronecot-ble,
+# were NOT captured -- aprscot, ais-catcher, dronecot-ble,
 # dronecot-wifi, dronecot-dronescout, readsb, dump1090-fa, dump978-fa.
 #
 # That is a data-loss bug in the one tool whose entire job is not losing data:
-# a factory reset and restore would come back with APRS, SAPIENT, Bluetooth
+# a factory reset and restore would come back with APRS, Bluetooth
 # Remote ID, Wi-Fi Remote ID, DroneScout and the AIS/ADS-B receiver settings all
 # reverted to defaults, and nothing would say so.
 #
@@ -59,7 +59,6 @@ etc/comitup.json
 etc/default/*cot*
 etc/default/*tak*
 etc/default/ais-catcher
-etc/default/acarsdec
 etc/default/gpsd
 etc/default/readsb
 etc/default/dump1090-fa

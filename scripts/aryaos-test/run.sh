@@ -85,6 +85,11 @@ if ! "${SSH[@]}" "${PI}" true; then
 fi
 
 EXPECTED_CAPABILITIES="${ARYAOS_EXPECT_CAPABILITIES:-}"
+EXPECT_NODERED_DISABLED="${ARYAOS_EXPECT_NODERED_DISABLED:-0}"
+if [[ "${EXPECT_NODERED_DISABLED}" != 0 && "${EXPECT_NODERED_DISABLED}" != 1 ]]; then
+	echo "ARYAOS_EXPECT_NODERED_DISABLED must be 0 or 1" >&2
+	exit 2
+fi
 if [[ ! "${EXPECTED_CAPABILITIES}" =~ ^[a-z0-9,_[:space:]-]*$ ]]; then
 	echo "ARYAOS_EXPECT_CAPABILITIES contains an invalid character" >&2
 	exit 2
@@ -140,7 +145,7 @@ for t in "${TEST_DIR}"/tests/*.sh; do
 	echo ""
 	echo "==> ${name}"
 	set +e
-	"${SSH[@]}" "${PI}" "export ARYAOS_TEST_TIER='${ARYAOS_TEST_TIER:-default}'; export ARYAOS_TEST_PROFILE='${ARYAOS_TEST_PROFILE:-default}'; export ARYAOS_EXPECT_CAPABILITIES='${EXPECTED_CAPABILITIES}'; export ARYAOS_VALIDATE_PORTAL='${REMOTE_STAGE}/validate_portal.py'; bash '${REMOTE_STAGE}/tests/${name}'"
+	"${SSH[@]}" "${PI}" "export ARYAOS_TEST_TIER='${ARYAOS_TEST_TIER:-default}'; export ARYAOS_TEST_PROFILE='${ARYAOS_TEST_PROFILE:-default}'; export ARYAOS_EXPECT_CAPABILITIES='${EXPECTED_CAPABILITIES}'; export ARYAOS_EXPECT_NODERED_DISABLED='${EXPECT_NODERED_DISABLED}'; export ARYAOS_VALIDATE_PORTAL='${REMOTE_STAGE}/validate_portal.py'; bash '${REMOTE_STAGE}/tests/${name}'"
 	rc=$?
 	set -e
 	if [[ "${rc}" -ne 0 ]]; then

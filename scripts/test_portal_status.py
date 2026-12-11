@@ -7,6 +7,7 @@ import importlib.util
 import io
 import json
 import socket
+import sys
 import tempfile
 import unittest
 from contextlib import ExitStack
@@ -18,15 +19,28 @@ SCRIPT = Path(__file__).parents[1] / "shared_files/aryaos/cgi-bin/aryaos-portal-
 LOADER = importlib.machinery.SourceFileLoader("aryaos_portal_status", str(SCRIPT))
 SPEC = importlib.util.spec_from_loader(LOADER.name, LOADER)
 PORTAL = importlib.util.module_from_spec(SPEC)
-LOADER.exec_module(PORTAL)
+with mock.patch.object(sys, "path", [str(Path(__file__).parents[1] / "shared_files/aryaos"), *sys.path]):
+    LOADER.exec_module(PORTAL)
 
 
 class CapabilitiesResponseTestCase(unittest.TestCase):
-    def cgi_response(self, config):
+    def test_target_only_exposes_public_multicast(self):
+        mesh = "udp+wo://239.2.3.1:6969"
+        self.assertEqual(self.cgi_response(None, mesh).get("cot_target"), {
+            "url": mesh, "label": "ATAK Mesh SA (1-way)",
+        })
+        self.assertNotIn("cot_target", self.cgi_response(None, "tls://not-a-real-pass@tak.example:8089"))
+        self.assertNotIn("cot_target", self.cgi_response(None, mesh, enabled=False))
+
+    def cgi_response(self, config, target=None, enabled=True):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
             config_path = Path(directory) / "aryaos-config.txt"
             if config is not None:
                 config_path.write_text(config, encoding="utf-8")
+            bridge = Path(directory) / "cotbridge.ini"
+            if target:
+                bridge.write_text(f"[lane:site-output]\nenabled={enabled}\negress_cot_url={target}\n")
+            stack.enter_context(mock.patch.object(PORTAL, "COTBRIDGE_INI", bridge, create=True))
             stack.enter_context(mock.patch.object(PORTAL, "SITE_CONFIG", config_path, create=True))
             stack.enter_context(mock.patch.dict(PORTAL.os.environ, {"REQUEST_METHOD": "GET"}))
             for name, value in {
@@ -46,7 +60,7 @@ class CapabilitiesResponseTestCase(unittest.TestCase):
     def test_only_capability_tokens_are_added_to_status(self):
         data = self.cgi_response(
             'ARYAOS_ROLE="maritime"\nARYAOS_CAPABILITIES=ais\n'
-            '#ARYAOS_CAPABILITIES=acars\nUNRELATED_PASSWORD=not-a-real-pass\n'
+            '#ARYAOS_CAPABILITIES=ais\nUNRELATED_PASSWORD=not-a-real-pass\n'
             'ARYAOS_CAPABILITIES="adsb  rid"\n'
         )
         self.assertEqual(data["capabilities"], ["adsb", "rid"])
@@ -293,13 +307,42 @@ class TakGatewayTestCase(unittest.TestCase):
         self.assertEqual(item["state"], "degraded")
         self.assertEqual(item["active_state"], "degraded")
 
-    def test_gateway_inventory_includes_acarscot(self):
+    def test_uat_only_aircraft_state_uses_the_978_decoder(self):
+        states = {
+            "adsbcot": ("loaded", "failed", "enabled", "exit-code"),
+            "dump978-fa": ("loaded", "active", "enabled", "success"),
+        }
+        with mock.patch.object(PORTAL, "read_capabilities", return_value=["uat"]), mock.patch.object(
+            PORTAL, "run", side_effect=self.systemctl_run(states)
+        ):
+            items = PORTAL.gather_tac_gateways()["items"]
+        aircraft = next(item for item in items if item["id"] == "adsbcot")
+        self.assertEqual(aircraft["state"], "up")
+        self.assertEqual(aircraft["label_short"], "UAT")
+        self.assertEqual([unit["id"] for unit in aircraft["units"]], ["dump978-fa"])
+
+    def test_mixed_aircraft_reports_decoder_and_gateway_states_separately(self):
+        states = {
+            "adsbcot": ("loaded", "inactive", "disabled", "success"),
+            "dump978-fa": ("loaded", "active", "enabled", "success"),
+        }
+        with mock.patch.object(PORTAL, "read_capabilities", return_value=["adsb", "uat"]), mock.patch.object(
+            PORTAL, "run", side_effect=self.systemctl_run(states)
+        ):
+            items = PORTAL.gather_tac_gateways()["items"]
+        aircraft = next(item for item in items if item["id"] == "adsbcot")
+        self.assertEqual(aircraft["label_short"], "ADS-B / UAT")
+        self.assertEqual(aircraft["state"], "degraded")
+        self.assertEqual({u["id"]: u["state"] for u in aircraft["units"]},
+                         {"adsbcot": "disabled", "dump978-fa": "up"})
+
+    def test_gateway_inventory_contains_only_public_items(self):
         with mock.patch.object(
             PORTAL, "_gateway_item", side_effect=lambda unit_id, *_args: {"id": unit_id}
         ):
             result = PORTAL.gather_tac_gateways()
 
-        self.assertIn("acarscot", {item["id"] for item in result["items"]})
+        self.assertEqual({item["id"] for item in result["items"]}, {"cotbridge", "lincot", "adsbcot", "aiscot", "dronecot", "sikw00fcot"})
 
 
 class HardwareAbsentExecConditionTestCase(unittest.TestCase):
@@ -391,15 +434,13 @@ class PortalMarkupTestCase(unittest.TestCase):
             'index-file.names = ( "index-v2.html", "index.html" )', config
         )
 
-    def test_sensor_strip_has_acars_and_sdr_chips(self):
+    def test_sensor_strip_has_sdr_chip(self):
         root = Path(__file__).parents[1] / "shared_files/aryaos/html"
         html = (root / "index.html").read_text(encoding="utf-8")
         javascript = (root / "js/portal-landing.js").read_text(encoding="utf-8")
 
-        self.assertIn('id="aos-tak-chip-acarscot"', html)
         self.assertIn('id="aos-tak-chip-sdr"', html)
         self.assertIn("function fillSdrChip(radios)", javascript)
-        self.assertIn('"acarscot"', javascript)
 
 
 if __name__ == "__main__":

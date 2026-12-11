@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Control AryaOS's DHCP-compatible Ethernet IPv4LL backup."""
+"""Manage Ethernet without DHCP."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def _set_config(enabled: bool) -> None:
     if pattern.search(text):
         text = pattern.sub(line, text, count=1)
     else:
-        text = text.rstrip() + "\n\n# DHCP-less Ethernet MANET fallback.\n" + line + "\n"
+        text = text.rstrip() + "\n\n# Ethernet without DHCP.\n" + line + "\n"
     _atomic_write(CONFIG_PATH, text)
 
 
@@ -238,7 +238,7 @@ def main() -> int:
         else:
             state = "enabled" if status["enabled"] else "disabled"
             pending = status["pending_profiles"]
-            print(f"IPv4LL MANET fallback: {state}")
+            print(f"Ethernet without DHCP: {state}")
             if pending:
                 print("Pending next activation: " + ", ".join(pending))
         return 0
@@ -253,7 +253,7 @@ def main() -> int:
     state = "enabled" if enabled else "disabled"
     action = "applied" if args.command == "apply" else state
     print(
-        f"IPv4LL MANET fallback {action}; changed {len(profiles)} Ethernet "
+        f"Ethernet without DHCP {action}; changed {len(profiles)} Ethernet "
         + (
             "profile(s) during boot."
             if args.command == "apply"

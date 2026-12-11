@@ -30,8 +30,8 @@ from pathlib import Path
 SERVICES = (
     "cotbridge", "gpscot", "gdlcot", "lincot", "gutcheck", "dronecot-dji",
     "dronecot-wifi", "dronecot-ble", "dronecot-dronescout",
-    "acarscot", "acarsdec", "readsb", "dump978-fa", "adsbcot",
-    "gpsd", "ais-catcher", "aryaos-ais-sdr", "aiscot", "aprscot", "sapientcot",
+    "readsb", "dump978-fa", "adsbcot",
+    "gpsd", "ais-catcher", "aryaos-ais-sdr", "aiscot", "aprscot",
     "sikw00fcot", "sikw00fscan", "sikw00fsentinel", "gutcheck",
     "aryaos-bt-pan", "aryaos-time-bootstrap", "aryaos-time-refresh",
     "aryaos-web-tls-init", "aryaos-gps-time-sync",
