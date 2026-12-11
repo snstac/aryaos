@@ -29,46 +29,16 @@ else
 	skip "mosquitto_sub not installed; local MQTT broker not configured by default"
 fi
 
-RFKILL="$(command -v rfkill || true)"
-[[ -z "${RFKILL}" && -x /usr/sbin/rfkill ]] && RFKILL=/usr/sbin/rfkill
-HCICONFIG="$(command -v hciconfig || true)"
-
-if [[ -d /sys/class/bluetooth/hci0 ]]; then
-	ok "Bluetooth hci0 present"
-
-	if [[ -n "${RFKILL}" ]]; then
-		BT_RFKILL="$("${RFKILL}" list 2>/dev/null | awk '
-			/^[0-9]+: hci0: Bluetooth/ { in_bt=1; print; next }
-			/^[0-9]+:/ { in_bt=0 }
-			in_bt { print }
-		')"
-		if grep -q 'Soft blocked: yes' <<<"${BT_RFKILL}"; then
-			fail "Bluetooth hci0 soft-blocked"
-		elif grep -q 'Hard blocked: yes' <<<"${BT_RFKILL}"; then
-			fail "Bluetooth hci0 hard-blocked"
-		else
-			ok "Bluetooth hci0 not rfkill-blocked"
-		fi
-	else
-		warn "rfkill not available"
-	fi
-
-	if command -v bluetoothctl >/dev/null; then
-		BT_SHOW="$(bluetoothctl show 2>/dev/null || true)"
-		grep -q 'Powered: yes' <<<"${BT_SHOW}" && ok "Bluetooth powered" || fail "Bluetooth not powered"
-		grep -q 'Discoverable: yes' <<<"${BT_SHOW}" && ok "Bluetooth discoverable" || fail "Bluetooth not discoverable"
-		grep -q 'Pairable: yes' <<<"${BT_SHOW}" && ok "Bluetooth pairable" || fail "Bluetooth not pairable"
-	else
-		warn "bluetoothctl not available"
-	fi
-
-	if [[ -n "${HCICONFIG}" ]]; then
-		"${HCICONFIG}" hci0 2>/dev/null | grep -q 'UP RUNNING' && ok "Bluetooth hci0 UP RUNNING" || fail "Bluetooth hci0 not UP RUNNING"
-	else
-		warn "hciconfig not available"
-	fi
+if ! capability_enabled ble-rid; then
+	skip "Passive BLE Remote ID capability not enabled"
+elif ! BT_SHOW="$(LC_ALL=C timeout 5 bluetoothctl show 2>/dev/null)" ||
+	! grep -Eq '^[[:space:]]*Powered: yes[[:space:]]*$' <<<"${BT_SHOW}"; then
+	fail "Passive BLE Remote ID: no powered Bluetooth controller"
+elif ! unit_active dronecot-ble; then
+	fail "Passive BLE Remote ID: dronecot-ble inactive"
 else
-	fail "Bluetooth hci0 not found (Bluetooth PAN needs BT adapter)"
+	# Readiness is not evidence of received Remote ID advertisements.
+	ok "Passive BLE Remote ID receiver ready"
 fi
 
 if test_profile uas; then

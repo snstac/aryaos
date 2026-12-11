@@ -906,14 +906,12 @@ def gather_tac_gateways():
         ("cotbridge", "CoT bridge", "Bridge", ("cotbridge",)),
         ("lincot", "GNSS→TAK", "GNSS", ("lincot",)),
         ("adsbcot", aircraft_label, aircraft_short, aircraft_units),
-        ("aiscot", "AIS→TAK", "AIS", ("aiscot",)),
         (
             "dronecot",
             "UAS / Remote ID→TAK",
             "UAS",
             ("dronecot-dji", "dronecot-wifi", "dronecot-ble", "dronecot-dronescout"),
         ),
-        ("sikw00fcot", "SiK→TAK", "SiK", ("sikw00fcot",)),
     )
     for unit_id, label, label_short, member_ids in specs:
         if unit_id == "adsbcot" and len(member_ids) > 1:
