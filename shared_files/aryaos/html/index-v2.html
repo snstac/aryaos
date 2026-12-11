@@ -51,7 +51,7 @@
       </a>
 
       <div class="aos-appbar-v2-right">
-        <span class="aos-online" id="aos-v2-online" title="Portal reachable">
+        <span class="aos-online" id="aos-v2-online" title="Dashboard reachable">
           <span class="aos-online-dot" aria-hidden="true"></span> ONLINE
         </span>
 
@@ -77,6 +77,10 @@
     </div>
 
     <!-- ── Main content ──────────────────────────────────────────────────── -->
+    <p id="aos-cot-target" hidden>
+      <strong>TAK target: <span id="aos-cot-target-label"></span></strong>
+      <small id="aos-cot-target-url"></small>
+    </p>
     <main class="aos-v2-deck">
 
       <!-- Authorized-use notice -->
@@ -98,7 +102,7 @@
            class="aos-tile aos-tile--pending uk-hidden"
            href="/admin/"
            aria-label="AIRCRAFT: …"
-           title="ADS-B aircraft tracking (adsbcot) — opens Cockpit admin">
+           title="Aircraft service state, not feed evidence. Opens Cockpit.">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
           <span class="aos-tile-glyph" aria-hidden="true">✈</span>
           <span class="aos-tile-name">AIRCRAFT</span>
@@ -110,24 +114,13 @@
            class="aos-tile aos-tile--pending uk-hidden"
            href="/admin/"
            aria-label="UAS: …"
-           title="UAS / drone detection (dronecot) — opens Cockpit admin">
+           title="Drone service state, not feed evidence. Opens Cockpit.">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
           <span class="aos-tile-glyph" aria-hidden="true">🚁</span>
           <span class="aos-tile-name">UAS</span>
           <span class="aos-tile-value">…</span>
         </a>
 
-        <!-- MARITIME — aiscot / AIS -->
-        <a id="aos-v2-tile-maritime"
-           class="aos-tile aos-tile--pending uk-hidden"
-           href="/admin/"
-           aria-label="MARITIME: …"
-           title="AIS maritime tracking (aiscot) — opens Cockpit admin">
-          <div class="aos-tile-indicator" aria-hidden="true"></div>
-          <span class="aos-tile-glyph" aria-hidden="true">⚓</span>
-          <span class="aos-tile-name">MARITIME</span>
-          <span class="aos-tile-value">…</span>
-        </a>
 
         <!-- SENSORS — active gateway count -->
         <a id="aos-v2-tile-sensors"
@@ -188,8 +181,8 @@
 
     </main><!-- /.aos-v2-deck -->
 
-    <script src="js/portal-capabilities.js?v=1" defer></script>
+    <script src="js/portal-capabilities.js?v=3" defer></script>
     <script src="js/portal-power.js?v=1" defer></script>
-    <script src="js/portal-v2.js?v=1.2.0" defer></script>
+    <script src="js/portal-v2.js?v=2.1.21-air" defer></script>
   </body>
 </html>

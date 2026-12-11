@@ -40,7 +40,7 @@ before login.
 
 ## Landing page features (current)
 
-- **Sensors & Gateways:** AIRCRAFT requires ADS-B (`adsb`). UAS requires Remote ID (`rid`) or DJI (`dji`). MARITIME requires AIS (`ais`). The detailed view also shows ACARS (`acars`) and SiK (`sik`) when configured. SENSORS excludes gateways that are disabled, absent, unavailable, or outside the configured capabilities.
+- **Sensors & Gateways:** AIRCRAFT requires ADS-B or UAT. UAS requires a Remote ID or DJI DroneID capability. SENSORS counts active visible gateways.
 - **Hero - system health:** Shows CPU temperature, load, and power state from `system` in JSON. The sandbox exposes only `/dev/vcio_gencmd` for Pi telemetry. Unavailable telemetry appears as **UNKNOWN**.
 - **Connection & status:** Shows hostname, FQDN, primary IP, IPv4 addresses, and uptime in grouped rows.
 - **GNSS:** Shows the gpsd position, altitude, accuracy, grid, satellites, motion, and fix-quality status.
@@ -59,18 +59,6 @@ before login.
 | `radios` | `{ ok, devices[] }` RF inventory. Known SDRs include structured `frequency_range_mhz` coverage. |
 
 Node-RED is **not** on the configuration critical path. Use Cockpit and Comitup for writes (see [node-red.md](node-red.md)).
-
-## AryaOS Neighbor Discovery
-
-LINCOT emits the local host beacon through COTBridge like every other AryaOS CoT
-producer. AryaOS adds a structured `<__aryaos>` detail element to that beacon via
-`/usr/local/sbin/aryaos-cot-detail`. The detail carries hostname, admin URL, source IP,
-roles, service states, and coarse system health.
-
-`gutcheck.service` listens on Mesh SA, DNS-SD/mDNS, and SSDP. It writes a TTL
-cache to `/run/gutcheck/neighbors.json`. LINCOT sends the single enriched AryaOS
-CoT beacon. The landing page reads the cache through
-`/cgi-bin/aryaos-neighbors`. It shows nearby AryaOS boxes and admin links.
 
 ## Deploy to a lab device (fast iteration)
 

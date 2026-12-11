@@ -48,7 +48,6 @@ PORTAL_STATUS = {
     "tak_gateways": {"ok": True, "items": [
         {"id": "adsbcot", "state": "up", "title": "adsbcot — active"},
         {"id": "aiscot", "state": "disabled", "title": "aiscot — disabled"},
-        {"id": "acarscot", "state": "disabled", "title": "acarscot — disabled"},
         {"id": "dronecot", "state": "up", "title": "dronecot — active"},
         {"id": "sikw00fcot", "state": "disabled", "title": "sikw00fcot — disabled"}]},
     "system": {"cpu_temp_c": 47.8, "load": {"1": 0.42, "5": 0.55, "15": 0.48},

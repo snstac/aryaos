@@ -7,7 +7,9 @@ Aircraft broadcast their position on two frequencies:
 - **1090 MHz - ADS-B (Mode S Extended Squitter).** The global standard for airliners and most turbine aircraft.
 - **978 MHz - UAT (Universal Access Transceiver).** A US-only band used by many general-aviation aircraft below 18,000 ft.
 
-AryaOS decodes both and feeds them to your COP through `adsbcot`.
+The standard ADS-B setup uses `adsbcot` for the aircraft feed.
+A standalone UAT selection runs the 978 MHz decoder without starting `adsbcot`.
+Its **UAT** status indicates decoder service state, not receipt in TAK.
 
 ## Hardware
 
@@ -26,10 +28,11 @@ AryaOS decodes both and feeds them to your COP through `adsbcot`.
 === "Web console"
 
     1. Open **Cockpit > AryaOS Site** (browse to `https://<host>/admin/` or `https://aryaos.local`).
-    2. In the **Device role** card, choose **Air** for a combined air picture, or **Manned** for ADS-B/UAT only.
+    2. In the **Device role** card, choose **Air** for a combined air picture or **Manned** for the ADS-B preset.
     3. Click **Apply role**.
 
-    Choosing Air enables the ADS-B decoder, `dump978-fa`, `adsbcot`, `gdlcot`, DJI DroneID, and DroneScout Remote ID, and stops the maritime pipeline. Choosing Manned enables only the ADS-B decoder, `dump978-fa`, `adsbcot`, and `gdlcot`.
+    **Air** adds DJI DroneID and DroneScout Remote ID to the **Manned** preset.
+    See [Device roles](../config/device-roles.md) for the capability sets.
 
 === "Command line"
 
@@ -38,7 +41,7 @@ AryaOS decodes both and feeds them to your COP through `adsbcot`.
     ```
 
     ```bash
-    aryaos-role list   # JSON: current role + each role's units
+    aryaos-role list   # JSON: operating class, exact preset match, and preset units
     ```
 
 ## Choose the ADS-B decoder
@@ -110,10 +113,11 @@ flowchart LR
 
 ## Related
 
-- [Multi-sensor](./multi-sensor.md) - run air alongside maritime and drone.
-- [ForeFlight / GDL90](./foreflight-gdl90.md) - the `air` role also serves the picture to EFB apps.
+- [Multi-sensor](./multi-sensor.md) - run aircraft and drone feeds together.
 - [Connect a TAK Server](./connect-tak-server.md) - forward the air picture upstream.
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
 
-!!! note "Air is manned plus unmanned"
-    `air` is the union of two narrower presets: `manned` (this page, ADS-B/UAT only) and `unmanned` (DJI DroneID and Remote ID, see [Counter-UAS](./counter-uas.md)). Pick `manned` on its own for a crewed-aircraft-only install. `air` adds passive drone detection to the same picture.
+!!! note "Air with one source class"
+    Use `air-manned` for the ADS-B preset, or `aryaos-role caps uat` for a dedicated 978 MHz receiver.
+    Use `air-unmanned` for the DJI DroneID and serial Remote ID preset.
+    The `air` label means at least one source of each class is configured.

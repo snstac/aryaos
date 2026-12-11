@@ -17,6 +17,8 @@ import zipfile
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from aryaos_cot_target import target_label
+
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.serialization import pkcs12
 
@@ -367,12 +369,14 @@ def import_package(path):
     )
     if os.environ.get("ARYAOS_IMPORT_TAK_DP_NO_RESTART") != "1":
         subprocess.run(["/usr/bin/systemctl", "try-restart", "cotbridge.service"], check=False)
+    cot_url = f"{scheme}://{meta['host']}:{meta['port']}"
     return {
         "ok": True,
         "description": meta["description"],
         "host": meta["host"],
         "port": meta["port"],
-        "cot_url": f"{scheme}://{meta['host']}:{meta['port']}",
+        "cot_url": cot_url,
+        "cot_url_label": target_label(cot_url),
         "cert": str(TLS_DIR / "client.pem"),
         "key": str(TLS_DIR / "client.key"),
         "ca": str(TLS_DIR / "ca.pem"),

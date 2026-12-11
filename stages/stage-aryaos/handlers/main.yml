@@ -31,11 +31,6 @@
     name: chrony
     state: restarted
 
-- name: Restart GutCheck
-  ansible.builtin.service:
-    name: gutcheck
-    state: restarted
-
 - name: Reload systemd and restart lighttpd
   ansible.builtin.systemd:
     name: lighttpd

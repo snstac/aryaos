@@ -21,7 +21,7 @@ AryaOS samples the browser clock after authorization. It pauses Chrony, sets the
 
 AryaOS also updates a hardware clock when one is present. This step is best effort because many devices lack one.
 
-Chrony can correct the clock later when GNSS, NTP, or a validated tactical peer becomes available.
+Chrony can correct the clock later when GNSS or NTP becomes available.
 
 !!! warning "Time changes affect security and records"
     A large time change can reorder logs and change certificate checks. Verify the browser clock before you confirm.
@@ -63,14 +63,13 @@ The **UAT serial** must differ from the 1090 MHz serial. See [Radios (RTL-SDR)](
 | Air | Manned and unmanned air picture (ADS-B/UAT + DJI DroneID + Remote ID) |
 | Manned | ADS-B 1090/978 aircraft |
 | Unmanned | Drone Remote ID and DJI DroneID |
-| Maritime | AIS vessels |
-| C-UAS | Drone detection |
-| Multi-sensor | All pipelines (ADS-B, AIS, drones) |
 | Relay | CoT routing only (no sensors) |
 
 The card lists the exact sensor services the selected role will enable ("Sensor services for this role. ..."). Press **Apply role**. You will be asked to confirm. This is because services outside the chosen role are **stopped and disabled at boot**.
 
-**Config key:** the choice is persisted as `ARYAOS_ROLE` in the site config and applied by the `aryaos-role set` helper. Full unit-by-unit detail is in [Device roles](../config/device-roles.md).
+**Config key:** the helper persists the selected capabilities as `ARYAOS_CAPABILITIES`.
+It stores a legacy preset alias in `ARYAOS_ROLE` when the capability set matches a preset.
+The operating class does not select or apply a preset. Full unit-by-unit detail is in [Device roles](../config/device-roles.md).
 
 !!! note "Applies immediately"
     Unlike the TAK destination fields, applying a role runs right away and does not wait for **Save & restart sensors**.
@@ -92,10 +91,10 @@ protect it. Press **Remove password (open AP)** to return to an open hotspot.
 
 ---
 
-## MANET fallback (IPv4LL)
+## Ethernet without DHCP
 
 **What it does.** Keeps ordinary Ethernet usable when it has carrier but the
-attached MANET has no DHCP server. With the checkbox enabled, NetworkManager
+attached Ethernet network has no DHCP server. With the checkbox enabled, NetworkManager
 assigns a `169.254.x.x/16` address only when no other IPv4 address is available.
 DHCP automatically replaces it when service appears.
 
@@ -105,7 +104,7 @@ Cockpit session you are using. The setting takes effect on the next Ethernet act
 Static profiles and the AntSDR sensor link are excluded.
 
 **Backend:** `aryaos-ipv4ll`, with persistent key `ARYAOS_IPV4LL_FALLBACK`. See
-[DHCP-less Ethernet and MANET fallback](../networking/manet-ipv4ll.md).
+[Ethernet without DHCP](../networking/manet-ipv4ll.md).
 
 ---
 
@@ -125,7 +124,7 @@ Serials must use 1-32 characters from `A-Z a-z 0-9 : . _ -`.
 **Backend:** the `aryaos-sdr` helper (`list` and `set-serial`).
 
 !!! warning "Replug the dongle after writing"
-    Writing a serial briefly **stops the SDR services** (readsb, dump1090-fa, dump978-fa, ais-catcher) and then restarts the ones that were running. The new serial is **not visible until you replug the dongle or reboot**, then rescan. Full guidance is in [Radios & SDRs](../config/radios-sdr.md).
+    Writing a serial briefly **stops the SDR services** (readsb, dump1090-fa, dump978-fa) and then restarts the ones that were running. The new serial is **not visible until you replug the dongle or reboot**, then rescan. Full guidance is in [Radios & SDRs](../config/radios-sdr.md).
 
 ---
 
@@ -166,7 +165,7 @@ The status table at the top of the card reports:
 
 - **Enrollment** - configured or not
 - **Import service** - ready or not
-- **TAK target** - the resulting `COT_URL`
+- **TAK target** - the primary site output, such as [ATAK Mesh SA (1-way)](../reference/glossary.md#mesh-sa). The URL appears next to the label.
 - **TLS material** - whether cert, key, and CA are present
 - **Last updated** / **Detail** when available
 
@@ -256,25 +255,6 @@ See [VPN (Tailscale)](../networking/vpn-tailscale.md).
 
 ---
 
-## Nearby AryaOS nodes
-
-**What it does.** Lists other AryaOS units heard on the local Mesh SA network, so you can see and reach neighbors without a central server.
-
-Each AryaOS box sends one structured `<__aryaos>` CoT beacon through LINCOT. Sensor gateways send tracks without separate receiver markers. GutCheck combines those beacons with DNS-SD and SSDP identity discovery. It caches nearby nodes. The table refreshes every 8 seconds and shows, per node:
-
-| Column | Meaning |
-|--------|---------|
-| Node | Hostname (or UID / source IP) |
-| Roles | ADS-B / AIS / UAS, or "base" |
-| Health | Load, memory %, CPU °C, and active/total sensor services |
-| Position | Latitude/longitude, or "no fix" |
-| Seen | Age of the last beacon |
-| Admin | **Open** link to that node's admin console |
-
-This is a **read-only** discovery view. Use the **Open** link to jump to a neighbor's Cockpit. See [Nearby nodes](../operations/neighbors.md).
-
----
-
 ## Save & restart {#save-restart}
 
 At the bottom of the page:
@@ -293,7 +273,7 @@ At the bottom of the page:
 
 At the very bottom, an expandable **Raw site config** section exposes the full `/etc/aryaos/aryaos-config.txt` in a text area for direct editing.
 
-Saving the form updates known keys in place and **preserves everything else. This includes comments**. So an edit here to a key the form does not manage (for example the Bluetooth PAN block, `PYTAK_MULTICAST_LOCAL_ADDR`, or `COT_HOST_ID`) is kept. Use this escape hatch for keys not surfaced as fields. The full key list is in [Site configuration](../config/site-config.md).
+Saving the form updates known keys in place and preserves other keys and comments. See [Site configuration](../config/site-config.md).
 
 !!! warning "Do not edit device identity keys"
     AryaOS sets `DEVICE_SUFFIX` and `COT_HOST_ID` on first boot. Do not change them by hand. See [Site configuration](../config/site-config.md).

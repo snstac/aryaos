@@ -16,8 +16,8 @@ AryaOS installs a small set of `aryaos-*` helper commands in `/usr/local/sbin`. 
 | [`aryaos-role {list\|set}`](#aryaos-role) | Switch the device's sensor role | set: yes | Device role |
 | [`aryaos-import-tak-dp`](#aryaos-import-tak-dp) | Import a TAK connection data package / enrollment | yes | TAK connection |
 | [`aryaos-config-backup {backup\|restore\|list}`](#aryaos-config-backup) | Back up / restore the full config set | yes | Backup & restore |
-| [`aryaos-factory-reset`](#aryaos-factory-reset) | Return the box to its just-flashed state | yes | Factory reset |
-| [`aryaos-zeroize`](#aryaos-zeroize) | Best-effort secure sanitize (decommission) | yes | Zeroize |
+| [`aryaos-factory-reset`](#aryaos-factory-reset) | Restore selected defaults without re-flashing | yes | Factory reset |
+| [`aryaos-zeroize`](#aryaos-zeroize) | Attempts to remove selected data and credentials | yes | Zeroize |
 | [`aryaos-firstboot.sh`](#aryaos-firstboot) | One-time first-boot personalization | yes | - (runs automatically) |
 
 Commands print JSON where a machine (Cockpit) consumes the output, and require `sudo` for anything that changes the system.
@@ -74,7 +74,7 @@ sudo aryaos-sdr set-serial 0 stx:1090:0     # write a new EEPROM serial to devic
 ```
 
 - AryaOS serial conventions: `stx:1090:0` for the ADS-B 1090 MHz path (`readsb`/`dump1090-fa`), `stx:978:0` for UAT 978 MHz (`dump978-fa`, `ARYAOS_UAT_978_DEVICE`).
-- `set-serial` stops any active SDR consumers (`readsb`, `dump1090-fa`, `dump978-fa`, `ais-catcher`), writes the serial, and restarts what it stopped.
+- `set-serial` stops any active SDR consumers (`readsb`, `dump1090-fa`, `dump978-fa`), writes the serial, and restarts what it stopped.
 - A serial is 1-32 characters of `[A-Za-z0-9:._-]`. **Replug the dongle (or reboot)** before the new serial is visible to consumers.
 
 See [Radios & SDRs](../config/radios-sdr.md).
@@ -90,18 +90,24 @@ sudo aryaos-role set air    # enable this role's units, disable the rest, persis
 
 | Role | Sensor pipelines |
 |---|---|
-| `multi` | All: ADS-B + UAT, AIS, drones |
-| `air` | Manned + unmanned (`adsb`, `dji`, `rid`) |
-| `manned` | ADS-B / UAT (`readsb` or `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot`) |
-| `unmanned` | Passive drone detection (`dronecot-dji`, `dronecot-dronescout`) |
-| `maritime` | AIS (`ais-catcher`, `aiscot`) |
-| `cuas` | Drones (`dronecot-dji`, other `dronecot-*`, `sikw00fcot`) |
-| `relay` | CoT routing only - no sensors |
+| `air` | Preset: `adsb dji rid` |
+| `air-manned` | Preset: `adsb` |
+| `air-unmanned` | Preset: `dji rid` |
+| `cuas` | Legacy drone sensor preset |
+| `relay` | CoT routing only (no sensors) |
 
-`air` is computed, not stored: it is the union of `manned` and `unmanned`, so it tracks any future change to either one. ACARS has no preset. Add it on top of `manned` with `aryaos-role caps adsb acars` once a VHF antenna is attached. The ADS-B decoder unit follows `ARYAOS_ADSB_DECODER` (`readsb` or `dump1090_fa`). Units missing from the image are skipped, not errors. See [Device roles](../config/device-roles.md).
+`manned` and `unmanned` are still accepted as preset inputs.
+`aryaos-role list` derives the Air label from the configured source classes, not an exact preset match.
+Use `sudo aryaos-role caps uat` for 978 MHz without a 1090 MHz decoder.
+Boot and package upgrades reapply the stored capability set.
+See [Device roles](../config/device-roles.md).
 
 !!! note "The Cockpit select lives in a companion package"
-    This file's `aryaos-role list` JSON is what the Cockpit "Device role" card reads to build and preselect its drop-down. The card markup itself ships in `cockpit-aryaos`, a separate repository and package from this one. Adding matching `<select>` options and labels for `manned`/`unmanned`/`air` needs a companion change there.
+    The `current` field reports the operating class.
+    The `current_preset` field reports an exact match of the public capability set, independent of order.
+    An empty `current_preset` means no preset matches. Show **Custom** in that case, even if `current` is `air`.
+    Each `roles` entry supplies explicit `capabilities`. Do not infer these tokens from units that presets can share.
+    If an older config has no capability entry, `list` uses a recognized legacy preset as a fallback.
 
 ## aryaos-import-tak-dp {#aryaos-import-tak-dp}
 
@@ -118,11 +124,11 @@ sudo aryaos-import-tak-dp --enrollment-url-file /path/to/tak-url.txt
 
 ## aryaos-config-backup {#aryaos-config-backup}
 
-Backs up and restores the full AryaOS configuration set. Site config, cotbridge lanes, gateway `/etc/default` files, saved networks, TAK certs, the Gutcheck web token, and Node-RED credentials - as a single tarball.
+Backs up AryaOS settings and credentials to an archive.
 
 ```bash
 sudo aryaos-config-backup backup                 # full backup (includes secrets)
-sudo aryaos-config-backup backup --no-secrets    # shareable; TLS, network, Gutcheck, and Node-RED secrets excluded
+sudo aryaos-config-backup backup --no-secrets    # omit credentials
 sudo aryaos-config-backup restore FILE           # restore an archive (prompts to confirm)
 sudo aryaos-config-backup restore FILE --service # restore without prompting (Cockpit card)
 aryaos-config-backup list                         # list existing backups (JSON)
@@ -132,13 +138,15 @@ aryaos-config-backup list                         # list existing backups (JSON)
 - `restore` validates the archive by its `MANIFEST.txt`, unpacks in place preserving perms, then `try-restart`s the CoT fleet and `lighttpd`. Recommends a reboot.
 
 !!! danger "A full backup contains private keys and Wi-Fi PSKs"
-    The default `backup` includes TAK certificates, TLS keys, NetworkManager PSKs, the GutCheck
-    token, and Node-RED credentials. Store it securely. Use `--no-secrets` for a shareable archive.
+    A full backup includes credentials. Store it securely.
     This is the same action as the **Backup & restore** card. See [Back up & restore](../operations/backup-restore.md).
 
 ## aryaos-factory-reset {#aryaos-factory-reset}
 
-Returns the box to its just-flashed, pre-first-boot state **without re-flashing**. Restores AryaOS config from `/usr/share/aryaos/defaults`, deletes uploaded TAK certs, clears device identity (so `aryaos-firstboot` re-runs and picks a new suffix/hostname), re-expires the login password, then reboots. Keeps the OS, packages, and - by default - the network.
+Restores selected defaults without re-flashing. It restores AryaOS config from
+`/usr/share/aryaos/defaults`, deletes uploaded TAK certificates, and clears device identity and
+first-boot markers. The helper requests a restart for first-boot setup unless you pass
+`--no-reboot`. It keeps the OS, packages, and, by default, saved network settings.
 
 ```bash
 sudo aryaos-factory-reset                  # keep network; type the hostname to confirm; reboot
@@ -147,28 +155,39 @@ sudo aryaos-factory-reset --service        # non-interactive (Cockpit card)
 sudo aryaos-factory-reset --no-reboot      # reset but don't reboot (testing)
 ```
 
-- **Not a secure erase** - it restores/clears config but does not sanitize the media. For decommission use [`aryaos-zeroize`](#aryaos-zeroize).
+- **Not a secure erase** - neither factory reset nor [`aryaos-zeroize`](#aryaos-zeroize) guarantees media sanitization.
 - Per-gateway `/etc/default/<svc>` files are reset via `apt-get --reinstall` **only when online**. Offline they are left as-is.
-- Sensor services are stopped, hardware autodetection is re-armed, and safe-mode/crash-counter state is cleared so the intentional reboot returns with attached hardware freshly detected.
+- The reset attempts to stop sensor services and clear safe-mode state and the crash counter.
+  It clears the hardware autodetection marker so first-boot setup can check attached hardware again.
 - Same action as the **Factory reset** card. See [Factory reset](../operations/factory-reset.md).
 
 ## aryaos-zeroize {#aryaos-zeroize}
 
-**Best-effort** sanitization for decommission or capture. It removes keys, credentials, logs,
-recorded tracks, and device identity. It restores the default site and COTBridge targets.
-It also replaces and expires the `pi` password, removes authorized keys, overwrites free space,
-and issues TRIM. The device then reboots to a clean first-boot state. Prior passwords and SSH keys
-no longer work.
+Zeroize attempts to delete selected files and credentials and clear device identity.
+These targets include selected keys, logs, and recorded tracks. Zeroize requests a restart
+unless you pass `--no-reboot`. A Cockpit start request does not confirm completion.
+
+!!! danger "Data loss and flash-media limitation"
+    You cannot undo Zeroize. Back up any data or configuration that you must keep.
+    Zeroize does not guarantee secure erasure. Flash media can retain old data.
+    Data and credentials can remain even with the default settings.
+    With `--keep-network`, saved network passwords can remain.
+    Do not rely on Zeroize alone before the media leaves your control.
+    If your organization requires media sanitization, follow its approved procedure.
+
+Direct shell use of `--service` skips the interactive warning and confirmation prompt.
+Cockpit asks for confirmation separately. That protection does not apply to shell commands.
+A failed request to keep networks can leave that option set for a later Zeroize service run in the same boot.
+Saved connections and the hotspot password can remain without `--keep-network` in service mode.
 
 ```bash
-sudo aryaos-zeroize                  # wipe everything incl. saved networks; type "ERASE <hostname>" to confirm; reboot
-sudo aryaos-zeroize --keep-network   # preserve saved Wi-Fi/NetworkManager connections (they hold PSKs)
-sudo aryaos-zeroize --service        # non-interactive (Cockpit card, which required a confirmation phrase)
-sudo aryaos-zeroize --no-reboot      # wipe but don't reboot (testing)
+sudo aryaos-zeroize                  # type "ERASE <hostname>" to confirm; attempts network removal and requests restart
+sudo aryaos-zeroize --keep-network   # skip removal of saved connections and the hotspot password
+sudo aryaos-zeroize --service        # no interactive warning or confirmation prompt
+sudo aryaos-zeroize --no-reboot      # skip the restart request
 ```
 
-!!! danger "Flash-media limitation"
-    On flash (microSD/eMMC/NVMe), wear-leveling means overwrite + TRIM are **best-effort, not a guarantee** that prior contents are unrecoverable. For a hard guarantee use full-disk encryption + crypto-erase (roadmap) or physically destroy the media. Same action as the **Zeroize** card. This requires a typed confirmation phrase. See [Zeroize](../operations/zeroize.md).
+See [Zeroize](../operations/zeroize.md) for the targets and confirmation steps.
 
 ## aryaos-firstboot.sh {#aryaos-firstboot}
 

@@ -12,13 +12,11 @@ Documentation=https://github.com/snstac/dronecot
 # would switch a sensor on across the whole fleet. Turn it on deliberately:
 #   sudo aryaos-role caps <existing caps...> ble-rid
 #
-# Coexists with aryaos-bt-pan: dronecot drives an LE scan over BlueZ D-Bus as an
-# ordinary client rather than seizing the adapter, so Classic PAN keeps working.
-#
 # CAPTURES LEGACY ADVERTISING ONLY. The ASTM long-range profile uses BT5
 # extended advertising on the Coded PHY, which the Pi's CYW43455 is not known to
 # receive — this complements a Sniffle dongle or DS101, it does not replace one.
-Wants=network.target
+Wants=network.target aryaos-bt-ready.service
+ConditionPathExists=!/etc/aryaos/emcon
 After=network.target bluetooth.service aryaos-bt-ready.service
 ConditionPathExistsGlob=/sys/class/bluetooth/hci*
 

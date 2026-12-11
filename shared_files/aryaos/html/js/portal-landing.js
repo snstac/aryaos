@@ -113,7 +113,10 @@
           });
         })
         .then(function (payload) {
-          setDpResult("ok", "Imported " + (payload.cot_url || "TAK Server connection") + ".");
+          var target = payload.cot_url_label
+            ? payload.cot_url_label + " (" + payload.cot_url + ")"
+            : payload.cot_url || "TAK Server connection";
+          setDpResult("ok", "Imported " + target + ".");
           loadStatus();
         })
         .catch(function (e) {
@@ -167,6 +170,14 @@
     var n = Number(v);
     if (!isFinite(n)) return null;
     return n.toFixed(dec);
+  }
+
+  function fillCotTarget(target) {
+    var row = document.getElementById("aos-cot-target");
+    if (!row) return;
+    row.hidden = !target;
+    document.getElementById("aos-cot-target-label").textContent = target ? target.label : "";
+    document.getElementById("aos-cot-target-url").textContent = target ? target.url : "";
   }
 
   function fillHost(d) {
@@ -358,7 +369,7 @@
   }
 
   function fillTakGateways(tg) {
-    var ids = ["adsbcot", "aiscot", "acarscot", "dronecot", "sikw00fcot"];
+    var ids = ["adsbcot", "dronecot"];
     if (!tg || tg.ok === false) {
       showTakErr(tg && tg.error ? tg.error : "TAK gateway status unavailable.");
       ids.forEach(function (id) {
@@ -379,7 +390,12 @@
         setTakChipState(chip, "unavailable", id + " (no data)");
         return;
       }
-      setTakChipState(chip, it.state, it.title || id);
+      if (chip && id === "adsbcot") {
+        var caption = chip.querySelector(".aos-tak-chip-label");
+        if (caption) caption.textContent = it.label_short || "ADS-B";
+      }
+      var title = [it.label, it.title].filter(Boolean).join(" · ");
+      setTakChipState(chip, it.state, title || id);
     });
   }
 
@@ -481,7 +497,6 @@
   function roleText(roles) {
     var out = [];
     if (truthy(roles && roles.adsb)) out.push("ADS-B");
-    if (truthy(roles && roles.ais)) out.push("AIS");
     if (truthy(roles && roles.uas)) out.push("UAS");
     return out.length ? out.join(" / ") : "base";
   }
@@ -640,9 +655,6 @@
   var capabilityChips = {
     adsbcot: "aos-tak-chip-adsbcot",
     dronecot: "aos-tak-chip-dronecot",
-    aiscot: "aos-tak-chip-aiscot",
-    acarscot: "aos-tak-chip-acarscot",
-    sikw00fcot: "aos-tak-chip-sikw00fcot",
   };
   function loadStatus() {
     fetch(api, { credentials: "same-origin", cache: "no-store" })
@@ -656,6 +668,7 @@
         var gateways = window.aryaosPortalGateways(d, capabilityChips);
         fillHero(d, gateways);
         fillHost(d);
+        fillCotTarget(d.cot_target);
         fillGps(d.gps || null);
         fillRadios(d.radios != null ? d.radios : { ok: true, devices: [], error: null });
         fillTakGateways(gateways);
@@ -663,6 +676,7 @@
         fillSystem(d.system != null ? d.system : null);
       })
       .catch(function (e) {
+        fillCotTarget(null);
         var detail = e && e.message ? " Detail: " + e.message : "";
         showErr("Status request failed for " + api + ". Examine the network connection and try again." + detail);
         setOnline(false);

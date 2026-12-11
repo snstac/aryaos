@@ -44,11 +44,6 @@ nodes. The `uas` profile additionally requires AntSDR Ethernet and is therefore
 wrong for an ADSBee plus DS110 box.
 
 ```bash
-# AryaSea: dAISy/AIS receiver
-ARYAOS_SSH=pi@192.168.0.44 ARYAOS_TEST_PROFILE=ais \
-  ARYAOS_EXPECT_CAPABILITIES="ais" \
-  ARYAOS_TEST_TIER=strict ./scripts/aryaos-test/run.sh
-
 # AryaAir: ADSBee, DroneScout, and GNSS
 ARYAOS_SSH=pi@192.168.0.45 ARYAOS_TEST_PROFILE=air \
   ARYAOS_TEST_TIER=strict \
@@ -57,10 +52,6 @@ ARYAOS_SSH=pi@192.168.0.199 ARYAOS_TEST_PROFILE=air \
   ARYAOS_TEST_TIER=strict \
   ./scripts/aryaos-test/run.sh
 
-# DragonEgg: LimeSDR, ACARS, and GNSS
-ARYAOS_SSH=pi@192.168.0.149 ARYAOS_EXPECT_CAPABILITIES="acars" \
-  ARYAOS_TEST_TIER=strict \
-  ./scripts/aryaos-test/run.sh
 ```
 
 The `air` profile requires `adsb` and `rid`. It tests ADSBee and DroneScout without running AntSDR checks.
@@ -171,9 +162,6 @@ scripts/aryaos-test/
     09-security.sh     # firewall, SSH, updates, swap, sudo log headroom, TLS
     10-storage.sh      # root/FAT symptoms, SD identity, cmdline, boot artifacts
     11-wifi-rid.sh     # enabled Wi-Fi RID adapter/service/data-path health
-    12-gutcheck.sh     # enabled capability API/dashboard/auth/runtime health
-    13-ais.sh          # enabled AIS serial isolation, ports, privacy, live NMEA
-    14-acars.sh        # enabled ACARS SDR, listener, channels, and live activity
     15-lifecycle.sh    # installed helpers, backup inventory/modes, redaction guard
 ```
 
@@ -192,7 +180,7 @@ Expectations live in **`expectations.yml`**. Update that file when image default
 - SSH unreachable
 - Any capability named by `ARYAOS_EXPECT_CAPABILITIES` is not enabled
 - Core units: `readsb`, `adsbcot`, `lighttpd`, `gpsd`
-- TAK gateway units expected by portal CGI: `cotbridge`, `lincot`, `adsbcot`, `aiscot`, and the explicit `dronecot-*` instances
+- Check `cotbridge`, `lincot`, `adsbcot`, and the supported `dronecot-*` instances.
 - Config: `COT_URL=udp+wo://127.0.0.1:28087`, adsbcot `FEED_URL`, cotbridge ingress (when present)
 - readsb `--help` includes RTL-SDR, SoapySDR, HackRF
 - `/run/adsb/aircraft.json` exists and is valid JSON
@@ -201,12 +189,6 @@ Expectations live in **`expectations.yml`**. Update that file when image default
 - Install media has a valid manufacturer identity. The boot command line is
   printable and names the mounted root PARTUUID. model-specific kernel and
   initramfs files are present and plausibly sized
-- When the AIS capability is enabled: AIS-catcher/AISCOT are stable, the
-  receiver uses a present by-id path distinct from GPS, local ports are open,
-  and AIS-catcher explicitly disables its internet community feed
-- When ACARS is enabled: ACARSDEC/ACARSCOT are stable, the configured SDR is
-  present and opened, the decoder path is loopback-only, and the expected UDP
-  listener and channel count are valid
 
 ### Warn / skip (exit 0)
 

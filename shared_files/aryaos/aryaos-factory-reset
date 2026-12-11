@@ -1,5 +1,6 @@
 #!/bin/bash
-# aryaos-factory-reset — return the box to its just-flashed, pre-first-boot state.
+# aryaos-factory-reset: Restores selected defaults without re-flashing.
+# It does not return the box to the state of a fresh image.
 #
 # Usage: aryaos-factory-reset [--wipe-network] [--service] [--no-reboot]
 #
@@ -15,7 +16,7 @@
 #                    confirmed with the operator). Otherwise prompts.
 #   --no-reboot      Do the reset but do not reboot (for testing).
 #
-# This does NOT securely erase anything — see aryaos-zeroize for sanitization.
+# Neither factory reset nor aryaos-zeroize guarantees secure erasure.
 #
 # Copyright Sensors & Signals LLC https://www.snstac.com/
 # SPDX-License-Identifier: Apache-2.0

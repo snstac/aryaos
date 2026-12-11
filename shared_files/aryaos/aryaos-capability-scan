@@ -15,8 +15,6 @@ Honesty rules, because guessing wrong is worse than saying "I don't know":
     streams as ambiguous.
   * ADSBee uses the generic Raspberry Pi Pico USB id. It must answer a read-only
     ADSBee-specific AT query before it is reported or selected for readsb.
-  * SAPIENT is a network sensor with no local hardware signature; it is never
-    auto-detected and must be configured deliberately.
 
 Usage:
   aryaos-capability-scan            # full JSON report
@@ -60,13 +58,11 @@ CONTENTION_PRIORITY = ("adsb", "ais")
 CAP_UNITS = {
     "adsb": "adsbcot",
     "ais": "aiscot",
-    "acars": "acarscot",
     "dji": "dronecot-dji",
     "wifi-rid": "dronecot-wifi",
     "ble-rid": "dronecot-ble",
     "rid": "dronecot-dronescout",
     "sik": "sikw00fcot",
-    "sapient": "sapientcot",
 }
 
 
@@ -295,34 +291,47 @@ def _read_serial(port, seconds=3, limit=65536):
     return {"status": status, "bytes": data}
 
 
-def _mavlink_message_types(data):
-    """Return message names from checksum-valid MAVLink v1/v2 frames."""
+def _mavlink_evidence(data):
+    """Return message names and receiver identity from valid MAVLink frames."""
     try:
         from pymavlink.dialects.v20 import all as mavlink
     except ImportError:
-        return []
+        return [], False
     parser = mavlink.MAVLink(None)
     parser.robust_parsing = True
-    found = []
+    found = set()
+    odid_heartbeat = False
     for byte in data:
         try:
             msg = parser.parse_char(bytes((byte,)))
         except Exception:  # pymavlink raises on malformed partial frames.
             continue
         if msg is not None and msg.get_type() != "BAD_DATA":
-            found.append(msg.get_type())
-    return sorted(set(found))
+            found.add(msg.get_type())
+            if (msg.get_type() == "HEARTBEAT"
+                    and msg.type == mavlink.MAV_TYPE_ODID
+                    and msg.autopilot == mavlink.MAV_AUTOPILOT_INVALID
+                    and msg.get_srcComponent() == mavlink.MAV_COMP_ID_ODID_TXRX_1):
+                odid_heartbeat = True
+    return sorted(found), odid_heartbeat
 
 
-def probe_mavlink_stream(port, seconds=3):
+def probe_mavlink_stream(port, seconds=3, native_usb=False):
     """Describe a serial stream and validate MAVLink checksums."""
     sample = _read_serial(port, seconds=seconds)
     data = sample.pop("bytes")
-    message_types = _mavlink_message_types(data)
+    message_types, odid_heartbeat = _mavlink_evidence(data)
+    # Some USB firmware inserts CR before LF, even inside a binary frame.
+    # Prefer the untouched stream; retry only for native USB when needed.
+    if (native_usb and not odid_heartbeat
+            and not RID_MAVLINK_TYPES.intersection(message_types) and b"\r\n" in data):
+        retried, odid_heartbeat = _mavlink_evidence(data.replace(b"\r\n", b"\n"))
+        message_types = sorted(set(message_types).union(retried))
     if message_types:
         sample["status"] = "mavlink"
     sample["bytes_read"] = len(data)
     sample["message_types"] = message_types
+    sample["odid_heartbeat"] = odid_heartbeat
     return sample
 
 
@@ -592,7 +601,7 @@ def scan():
         # readsb crash-looped exactly as before.
         #
         # manual_only is the mechanism the pipeline already has for "available,
-        # but never turn it on by itself" -- ble-rid and sapient both use it --
+        # but never turn it on by itself"
         # and it survives that recomputation because it is an INPUT to it.
         caps["adsb"]["manual_only"] = True
         caps["adsb"]["deferred_reason"] = (
@@ -621,8 +630,7 @@ def scan():
         "evidence": "; ".join(ais_ev) or "no AIS receiver detected",
     }
     if ais_available and not ais_serial:
-        # SDR-backed AIS is manual_only for exactly the reason ACARS is: the
-        # antenna, not the radio.
+        # An SDR alone does not identify the antenna.
         #
         # A dedicated NMEA/dAISy receiver IS evidence of intent -- somebody
         # attached an AIS receiver, so AIS auto-applies. A bare SDR is not. AIS
@@ -666,21 +674,22 @@ def scan():
         ),
     }
 
-    # DS101/DroneBeacon uses generic ESP32-S3 USB. A DS110 may be wired through
-    # an equally generic PL2303 adapter. Require an actual Remote-ID MAVLink
-    # payload in both cases so a SiKW00F or flight-controller cable is not
-    # auto-enabled as DroneScout merely because it also speaks MAVLink.
+    # Native USB shares a VID/PID with the SiKW00F. An ODID receiver heartbeat
+    # is enough on that transport; a generic MAVLink heartbeat is not. Keep
+    # the payload requirement for a generic UART bridge.
     rid = {"available": False, "evidence": "no DroneScout serial candidate"}
     sik = {"available": False, "evidence": "no ESP32-S3 serial device"}
     rid_serial = None
     rid_probes = []
     for port in dict.fromkeys(esp32 + ds110_uart):
-        result = probe_mavlink_stream(port)
+        result = probe_mavlink_stream(port, native_usb=port in esp32)
         result["port"] = port
         result["transport"] = "esp32-usb" if port in esp32 else "pl2303-uart"
         rid_probes.append(result)
         types = set(result["message_types"])
-        if result["status"] == "mavlink" and types.intersection(RID_MAVLINK_TYPES):
+        if result["status"] == "mavlink" and (
+                types.intersection(RID_MAVLINK_TYPES)
+                or (port in esp32 and result.get("odid_heartbeat"))):
             rid_serial = port
             break
     if rid_serial:
@@ -711,13 +720,6 @@ def scan():
     caps["rid"] = rid
     caps["sik"] = sik
 
-    # SAPIENT: network sensor, no local signature.
-    caps["sapient"] = {
-        "available": False,
-        "evidence": "network sensor — configure deliberately, never auto-detected",
-        "manual_only": True,
-    }
-
     # Bluetooth Remote ID: the ONLY capability needing no add-on hardware, which
     # makes it the only one where "available" must not imply "switch it on".
     # Every box has a Bluetooth radio, so auto-applying would turn a sensor on
@@ -741,41 +743,13 @@ def scan():
         ),
     }
 
-    # ACARS: needs an SDR, and needs it pointed at VHF.
-    #
-    # manual_only, and the reason is the antenna rather than the radio. ACARS
-    # lives around 131 MHz; ADS-B is at 1090 and AIS at 162. A box can see which
-    # SDRs are attached but has NO WAY to know what antenna is on the end of the
-    # coax, and the antenna decides everything here. Measured on a dragonegg box
-    # this session: identical software and SDR went from 0 usable ADS-B messages
-    # on a short indoor whip to 5173 on an outdoor antenna, and the same antenna
-    # that hears 131 MHz well is the wrong one for 1090.
-    #
-    # So auto-enabling ACARS because an SDR exists would, on most boxes, start a
-    # decoder that hears nothing and claim the capability while doing it. It is
-    # reported as available so an operator can find it, and waits to be asked.
-    caps["acars"] = {
-        "available": bool(sdrs),
-        "evidence": (
-            f"{len(sdrs)} SDR(s): " + _labels(sdrs) if sdrs else "no SDR detected"
-        ),
-        "manual_only": True,
-        "deferred_reason": (
-            "ACARS is VHF (~131 MHz) and needs an antenna to match; a 1090 MHz "
-            "ADS-B antenna will hear almost nothing. The box cannot detect which "
-            "antenna is attached, so enable it deliberately with "
-            "`aryaos-role caps ... acars`."
-        ),
-    }
-
     # Auto-apply must be conflict-free. Two capabilities that share one radio
     # would otherwise both be switched on and fight over it — on a single-SDR
     # box that means adsbcot and aiscot each grabbing the same dongle. Keep the
     # higher-priority one and say plainly why the other was held back; the JSON
     # still reports both as available so an operator can choose differently.
     # 'manual_only' capabilities are never auto-applied even when available —
-    # ble-rid's radio is present on every board, and SAPIENT is a deliberate
-    # network configuration, not a discovery.
+    # the onboard Bluetooth radio is present on every board.
     for key, cap in caps.items():
         cap["auto_apply"] = bool(cap.get("available")) and not cap.get("manual_only")
     for key in CONTENTION_PRIORITY:
@@ -853,6 +827,18 @@ def main():
         print(ports[0] if ports else "")
         return 0
     report = scan()
+    for cap, unit in (("ais", "aiscot"), ("sik", "sikw00fcot")):
+        if not any(Path(prefix, unit + ".service").is_file() for prefix in
+                   ("/etc/systemd/system", "/usr/lib/systemd/system", "/lib/systemd/system")):
+            report["capabilities"].pop(cap, None)
+            for key in ("detected", "auto_apply"):
+                report[key] = [item for item in report[key] if item != cap]
+            for row in report["capabilities"].values():
+                if "contended_with" in row:
+                    row["contended_with"] = [item for item in row["contended_with"] if item != cap]
+            if cap == "ais":
+                for key in ("ais_serial", "silent_ais_serial"):
+                    report["hardware"].pop(key, None)
     if "--rid-port" in sys.argv:
         print(report["hardware"].get("rid_serial") or "")
         return 0

@@ -2,7 +2,7 @@
 
 AryaOS uses **GutCheck Discovery** to find nearby AryaOS systems without a
 central server or a preconfigured address. Discovery works on ordinary LANs,
-isolated Layer-2 MANETs, the onboarding hotspot, and Bluetooth PAN links.
+isolated local networks and the onboarding hotspot.
 
 ## Discovery transports
 
@@ -14,7 +14,7 @@ GutCheck combines three complementary transports:
 - **DNS-SD/mDNS** advertises `_aryaos._tcp.local.` and the HTTPS landing/admin
   URLs. It makes the appliance browsable by hostname on a local link.
 - **SSDP** on `239.255.255.250:1900` supplies an additional Layer-2 discovery
-  path for MANET software that does not browse DNS-SD.
+  path for local-network software that does not browse DNS-SD.
 
 DNS-SD and SSDP publish identity and service URLs only. They do not expose
 position, health, capabilities, or credentials. Rich status remains on CoT and
@@ -33,7 +33,7 @@ flowchart LR
 ## DHCP-less Ethernet
 
 Multicast applications still need an IPv4 address to select an interface.
-When Ethernet is connected to a MANET with no DHCP server, AryaOS's optional
+When Ethernet is connected to a network with no DHCP server, AryaOS's optional
 RFC 3927 fallback gives the interface a `169.254.0.0/16` address. GutCheck then
 binds CoT, mDNS, and SSDP to that link. The feature is enabled by default and is
 controlled with:
@@ -43,7 +43,7 @@ sudo aryaos-ipv4ll enable
 sudo aryaos-ipv4ll disable
 ```
 
-See [DHCP-less MANET fallback](../networking/manet-ipv4ll.md).
+See [Ethernet without DHCP](../networking/manet-ipv4ll.md).
 
 ## Cache and portal
 
@@ -65,7 +65,7 @@ cat /run/gutcheck/neighbors.json
 ip -4 -brief address
 ```
 
-If a cable has carrier but no IPv4 address, verify IPv4LL is enabled. If CoT is
+If a cable has carrier but no IPv4 address, check that **Ethernet without DHCP** is on. If CoT is
 missing but identity discovery works, verify UDP 6969 and the site multicast
 configuration. If SSDP is missing, verify UDP 1900 is allowed by firewalld.
 

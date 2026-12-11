@@ -1,14 +1,14 @@
 # Factory reset
 
-A **factory reset** returns a box to its just-flashed, pre-first-boot state without re-flashing the
-media. It is the clean-slate button: hand a unit to a new operator, recover from a botched
-configuration. Alternatively, repurpose a box for a different mission. All without touching the OS
-or reinstalling packages.
+A **factory reset** restores selected defaults and clears device identity without re-flashing the
+media. Use it to recover from a configuration problem or prepare a box for reuse.
+It does not return the box to the state of a fresh image.
 
 !!! info "This is not a secure wipe"
-    Factory reset restores config and clears identity. It does **not** securely
-    erase anything from the media. To sanitize a box for decommission or before
-    It leaves your control, use **[Zeroize](./zeroize.md)** instead.
+    Factory reset restores settings and clears identity. Neither factory reset nor
+    [Zeroize](./zeroize.md) guarantees secure erasure. Do not rely on either before
+    the media leaves your control. Follow your organization's approved procedure
+    if it requires media sanitization.
 
 ## What it does - and does not
 
@@ -25,11 +25,10 @@ or reinstalling packages.
     - **Operator-uploaded TAK certificates** - deletes the files under
       `/etc/aryaos/tls`, `/etc/cotbridge/tls`, and the per-gateway `tls`
       directories (the directories themselves are kept).
-    - **Device identity** - removes the machine-id and firstboot markers so
-      `aryaos-firstboot` re-runs: the box gets a **new**
+    - **Device identity** - removes the machine-id and first-boot markers.
+      If first-boot setup runs, it regenerates the
       [`DEVICE_SUFFIX`](../reference/glossary.md#device_suffix), hostname, and
-      per-device web TLS certificate on the next boot, and the login password is
-      re-expired.
+      per-device web TLS certificate. It expires the default login password again.
     - **Sensor role state** - stops and disables the old sensor pipelines,
       clears the hardware-autodetection marker, and lets first boot
       protocol-probe attached hardware again before enabling its capabilities.
@@ -48,10 +47,9 @@ or reinstalling packages.
       You pass `--wipe-network`, so a remote box is not stranded off the network
       after a reset. (The AntSDR point-to-point link is always kept.)
 
-After the reset the box **reboots into first-boot setup**, exactly like a
-freshly flashed image - first boot re-derives identity and regenerates the web
-TLS certificate. Attached sensors are rediscovered and their protocol-specific
-transports are applied before their services start.
+Factory reset clears the first-boot markers and requests a restart unless you pass `--no-reboot`.
+If first-boot setup runs, it regenerates device identity and the web TLS certificate.
+First-boot setup also checks attached sensors and configures their transports.
 
 ## When to use it
 
@@ -71,8 +69,7 @@ transports are applied before their services start.
 
     1. Open **Cockpit > AryaOS Site > Factory reset**.
     2. Read the confirmation, which lists what will be cleared, and confirm.
-    3. The card runs the reset (`--service`) and the box reboots into first-boot
-       setup.
+    3. The card requests the reset service (`--service`). The reset requests a restart for first-boot setup.
 
 === "From the shell"
 
@@ -98,27 +95,26 @@ transports are applied before their services start.
 
 ## Factory reset vs. Zeroize
 
-Both return the box to a clean first-boot state, but they answer different
-questions:
+Factory reset restores selected defaults for reuse. Zeroize targets additional
+files and credentials. Neither action guarantees first-boot setup will succeed.
 
 | | Factory reset | [Zeroize](./zeroize.md) |
 | --- | --- | --- |
-| **Goal** | Clean slate for re-use | Secure sanitize for decommission/capture |
-| **Config & identity** | Restored to defaults / cleared | Destroyed |
-| **Certs & keys** | Uploaded TAK certs deleted | All key material shredded + overwritten |
-| **Logs / tracks / history** | Not specifically wiped | Shredded. free space overwritten + TRIMmed |
-| **Network** | **Kept** by default | **Wiped** by default (`--keep-network` to keep) |
-| **Secure erase?** | **No** | Best-effort (see the flash-media caveat) |
+| **Goal** | Restore selected defaults for reuse | Attempt to delete selected files and credentials |
+| **Config & identity** | Restores defaults and clears identity | Targets site settings and identity files |
+| **Certs & keys** | Targets uploaded TAK certificates | Targets selected certificates, keys, and local login credentials |
+| **Logs / tracks / history** | Targets recorded COTBridge tracks | Targets selected logs, tracks, and shell history |
+| **Network** | Keeps saved networks by default | Targets saved connections and the hotspot password unless it retains network settings. Saved passwords can remain. |
+| **Secure erase guaranteed?** | No | No. Flash media can retain old data. |
 
-If the box is going somewhere you do not control, use
-**[Zeroize](./zeroize.md)**, not factory reset.
+Zeroize cannot be undone. Data and credentials can remain even with the default settings.
 
 ## Related
 
 <div class="grid cards" markdown>
 
 - :material-content-save: **Back up & restore** - snapshot config before you reset. [Back up & restore](./backup-restore.md)
-- :material-nuke: **Zeroize** - the secure-erase counterpart for decommission. [Zeroize](./zeroize.md)
+- :material-nuke: **Zeroize** - attempts to remove selected data and credentials. It does not guarantee secure erasure. [Zeroize](./zeroize.md)
 - :material-console: **CLI helpers** - the full `aryaos-factory-reset` reference. [CLI helpers](../reference/cli-helpers.md#aryaos-factory-reset)
 - :material-restart: **First boot** - what the box does when it comes back up. [First boot & first login](../get-started/first-boot.md)
 

@@ -74,34 +74,24 @@ fi
 # container. These versions include the common #app root scroller, preventing
 # expanded Debug Logs and Advanced Details cards from being clipped.
 require_package_version adsbcot 9.2.2
-require_package_version aiscot 7.3.2
-require_package_version aprscot 8.3.1
 require_package_version lincot 1.3.9
 require_package_version pytak 7.6.0
 require_package_version gpscot 2.0.1
-require_package_version sikw00fcot 1.0.2
 require_package_version dronecot 2.3.10
-require_package_version sapientcot 0.1.3
-require_package_version gutcheck 0.4.2
 require_package_version cockpit-adsbcot 1.2.3
-require_package_version cockpit-aiscot 1.2.3
-require_package_version cockpit-aprscot 0.1.1
 require_package_version cockpit-cotbridge 1.2.2
 require_package_version cockpit-dronecot 1.3.0
 require_package_version cockpit-lincot 1.1.3
-require_package_version cockpit-sapientcot 0.1.1
-require_package_version cockpit-aryaos 2.3.0
+require_package_version cockpit-aryaos 2.3.1-1
 if grep -q 'class="aos-launcher"' /usr/share/cockpit/aryaos/index.html \
 	&& grep -q '\.aos-launch-tile::before' /usr/share/cockpit/aryaos/aryaos.css; then
 	ok "Cockpit AryaOS provides the v2-style workflow launcher"
 else
 	fail "Cockpit AryaOS v2-style workflow launcher missing"
 fi
-# GDLCOT 2.0.1 retains the NaN/Inf guards from 1.0.1 and also rebuilds its
-# custom PyTAK client in-process after transient CoT transport failures.
-require_package_version gdlcot 2.0.1
+require_package_version dump978-fa 0
 
-for plugin in adsbcot aiscot aprscot cotbridge dronecot lincot sapientcot; do
+for plugin in adsbcot cotbridge dronecot lincot; do
 	require_cockpit_root_scroll "${plugin}"
 	require_cockpit_stylesheets "${plugin}"
 done
@@ -114,13 +104,13 @@ for page in dji dronescout wifi ble; do
 		fail "Cockpit DroneCOT ${page} page is missing"
 	fi
 done
-for page in acarscot gdlcot sikw00fcot gutcheck; do
-	if [[ -r "/usr/share/cockpit/aryaos/${page}.html" ]] \
-		&& grep -q "\"path\": \"${page}\\.html\"" /usr/share/cockpit/aryaos/manifest.json; then
-		ok "Cockpit lists gateway ${page}"
-	else
-		fail "Cockpit gateway ${page} page is missing"
-	fi
-done
+# Stock profile only: an upgrade can retain separately installed software.
+if test_profile air; then
+	for pkg in aiscot ais-catcher aprscot direwolf sikw00fcot gdlcot gutcheck cockpit-aiscot cockpit-aiscatcher cockpit-aprscot cockpit-spyserver; do
+		if [[ "$(dpkg-query -W -f='${db:Status-Status}' "${pkg}" 2>/dev/null || true)" == installed ]]; then
+			fail "unexpected package installed on stock Air"
+		fi
+	done
+fi
 
 print_summary

@@ -129,18 +129,6 @@
     group: root
     mode: "0755"
 
-- name: Enable node-red service
+- name: Reload systemd without changing Node-RED service state
   ansible.builtin.systemd_service:
-    name: nodered.service
-    enabled: true
     daemon_reload: true
-
-# FIXME: Doesn't work in Docker?
-# - name: Test AryaOS Dashboard
-#   ansible.builtin.uri:
-#     url: http://localhost:1880/ui
-#     return_content: true
-#   register: aryaos_dashboard
-#   until: "'Dashboard' not in aryaos_dashboard.content"
-#   retries: 3
-#   when: ansible_virtualization_type != 'docker'

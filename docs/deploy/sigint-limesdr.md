@@ -19,7 +19,6 @@ alternatives, not a simultaneous list.
 | **UAT** | 978 MHz | aircraft decoded (`N93214`, light aircraft) |
 | **AIS** | 162 MHz | 15 vessels, incl. USCG base stations at −27 dBFS |
 | **APRS** | 144.39 MHz | 20 packets from 7 stations, MIC-E position reports |
-| **ACARS** | 130-132 MHz | 5 aircraft, incl. routes (`KSFO KABQ`) and ARINC-622 |
 | **Band survey** | 100 kHz-3.5 GHz | occupancy, noise floor, carrier detection |
 
 !!! warning "The antenna decides, not the SDR"
@@ -27,7 +26,7 @@ alternatives, not a simultaneous list.
     software and same SDR produced **0 usable ADS-B messages on a short indoor
     whip and 5,173 on an outdoor antenna**.
 
-    A 1090 MHz ADS-B antenna is nearly deaf at 131 MHz ACARS, and a VHF antenna
+    A 1090 MHz ADS-B antenna is poorly matched to the lower VHF bands, and a VHF antenna
     is poor at 1090. Budget for the antenna and its feedline before anything
     else, and expect to swap it when you change bands.
 
@@ -115,67 +114,6 @@ block was filled with a single `readStream()` call. This returns at most the dri
     repeated `reset SuperSpeed USB device` messages, then a fallback to high-speed, then a full
     disconnect requiring a reboot or re-plug to recover. If a capture stops without explanation,
     check `lsusb` and `dmesg` before suspecting the decoder. A powered hub is worth trying.
-
-### As the ACARS receiver
-
-ACARS is the VHF datalink airliners use for operational traffic: flight plans,
-position and weather reports, engine data, gate requests and crew messages.
-
-```bash
-sudo aryaos-role caps <existing caps> acars
-```
-
-That enables two units - `acarsdec` demodulates VHF, `acarscot` turns its JSON
-into CoT - mirroring the `readsb`/`adsbcot` split. Frequencies live in
-`/etc/default/acarsdec`. The defaults are the common US channels.
-
-**ARINC-622 is decoded** from `acarsdec 4.6-snstac2` onward, via
-[libacars](https://github.com/snstac/libacars): FANS-1/A **ADS-C** and **CPDLC**,
-MIAM, OHMA and Media Advisory. Verified on live traffic:
-
-```
-Aircraft reg: B-KPD   Flight id: CX0880
-/OAKODYA.DIS..B-KPD804741
-ADS-C disconnect request:
-```
-
-Cathay Pacific talking to Oakland Oceanic. Without libacars that line is an
-opaque string.
-
-!!! note "Most ACARS messages have no position"
-    Measured over San Francisco: **0 parseable positions in 48 messages**. The
-    payloads were mostly airline engine and maintenance blobs.
-
-    So `acarscot` emits nothing to the map for the majority of traffic, and that
-    is correct rather than broken - it refuses to invent a position. What ACARS
-    reliably adds is the operational context ADS-B cannot give you: tail number,
-    flight ID and route.
-
-#### Dedicated ACARSCOT TAK egress
-
-The normal AryaOS routing remains **ACARSCOT to COTBridge to TAK Server**. A box
-with a dedicated ACARS server identity can deliberately bypass COTBridge by
-putting its `tak://` enrollment URL in `/etc/default/acarscot`:
-
-```bash
-sudoedit /etc/default/acarscot
-# COT_URL='tak://com.atakmap.app/enroll?host=takserver.example.com&username=USER&token=TOKEN'
-sudo chmod 0600 /etc/default/acarscot
-```
-
-PyTAK resolves that URL to WSS and caches the issued client certificate below the service account's
-home. ACARSCOT `0.1.1` and newer create persistent state under `/var/lib/acarscot`. No local systemd
-drop-in is required. PyTAK `7.4.3` and newer retry an unavailable TAK endpoint in the same process
-with bounded, jittered exponential backoff. A server outage therefore leaves the unit active instead
-of driving a systemd restart storm. Extracted certificate PEMs are removed after every connection
-attempt instead of accumulating in tmpfs.
-
-Run `sudo systemctl restart acarscot`. `systemctl is-active acarscot` must
-remain `active` even while the server is unavailable. The journal will show the
-next retry delay. Once reachable, it must show a resolved
-`wss://.../takproto/1` destination plus both `WSTXWorker` and `WSRXWorker`.
-Keep the enrollment URL and cached certificate files private. Do not put either
-in a support bundle or source control.
 
 ### Audio-band decoders (APRS, pagers)
 

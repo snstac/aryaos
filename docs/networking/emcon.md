@@ -1,26 +1,18 @@
-# EMCON & radio control
+# Radio control
 
-An AryaOS box has two onboard radios that emit RF: **Wi-Fi** (the `aryaos-xxxx`
-onboarding hotspot, and any Wi-Fi client link) and **Bluetooth** (the PAN
-onboarding path). For low-probability-of-intercept / low-probability-of-detection
-(**LPI/LPD**) operation you often want to silence them - or just turn off the
-Wi-Fi hotspot once a unit is fielded on ethernet. The `aryaos-radio` helper and
-The **Radios** controls in Cockpit > AryaOS Site do both.
+Use **Radio control** in **Cockpit > AryaOS Site** or the `aryaos-radio` command.
+You can turn off just the Wi-Fi hotspot or turn off both Wi-Fi and Bluetooth.
 
-!!! info "Wired ethernet is never affected"
-    EMCON and the AP controls only touch the *onboard radios*. The wired
-    ethernet link keeps working, so a box you reach over ethernet (or
-    [Tailscale](vpn-tailscale.md) over ethernet) stays reachable.
+!!! info "Ethernet stays on"
+    You can still reach the device over Ethernet.
 
 ## Disable the Wi-Fi hotspot
 
-Once a box is fielded on Ethernet, you can stop it from broadcasting `aryaos-xxxx`
-at all. Disabling the hotspot stops the broadcast and keeps it off across reboots.
+If the device uses Ethernet, you can turn off the `aryaos-xxxx` hotspot. Disabling the hotspot stops the broadcast and keeps it off across reboots.
 
 === "In Cockpit"
 
-    **AryaOS Site > Radios > Wi-Fi hotspot > Disable.** Re-enable from the same
-    card.
+    In **AryaOS Site > Radio control**, select **Disable Wi-Fi hotspot**.
 
 === "From the shell"
 
@@ -31,40 +23,36 @@ at all. Disabling the hotspot stops the broadcast and keeps it off across reboot
     ```
 
 The Wi-Fi radio itself stays available (e.g. to join a Wi-Fi network as a
-client). Only the onboarding hotspot is turned off. To silence the radio
-entirely, use EMCON below.
+client). Only the hotspot is off. To turn off both Wi-Fi and Bluetooth, use radio silence.
 
-## EMCON (radio silence)
+## Radio silence
 
-EMCON blocks **both Wi-Fi and Bluetooth** at the `rfkill` level, so the onboard
-radios stop transmitting entirely. The block **persists across reboots**.
-`aryaos-radio-silence.service` applies `/etc/aryaos/emcon` before the network
-starts. Thus, an EMCON device emits no RF during boot.
+Radio silence turns off **Wi-Fi and Bluetooth**. Ethernet stays on.
+Receivers keep running. Radio silence stays on after a restart.
+AryaOS reapplies the radio block before it starts the network.
 
 === "In Cockpit"
 
-    **AryaOS Site > Radios > EMCON / radio silence > On.** The hotspot drops and
-    The Wi-Fi/Bluetooth adapters go dark. Toggle **Off** to restore.
+    If you are connected over Wi-Fi or Bluetooth, switching on radio silence disconnects you.
+    In **AryaOS Site > Radio control**, select **Turn on radio silence**.
+    To remove the block, select **Turn off radio silence**.
 
 === "From the shell"
 
     ```bash
-    sudo aryaos-radio silence on      # rfkill-block Wi-Fi + Bluetooth (persists)
-    sudo aryaos-radio silence off     # unblock and restore the hotspot
-    sudo aryaos-radio silence status  # show EMCON flag + rfkill state
+    sudo aryaos-radio silence on
+    sudo aryaos-radio silence off     # remove the block
+    sudo aryaos-radio silence status  # show radio silence status
     ```
 
-!!! warning "SDR receivers are not silenced by EMCON"
-    Software-defined radios (ADS-B/AIS/drone dongles) are **receive-only** - they
-    do not transmit, so they present no emissions signature and EMCON leaves them
-    running. If you want them powered down anyway, stop their services (e.g.
-    `sudo systemctl stop adsbcot dronecot`) or unplug them.
+!!! warning "Radio silence does not turn off receivers"
+    If you need to turn off an attached receiver, unplug it.
 
 ## Hotspot clients cannot reach the wired network
 
-Independent of EMCON, AryaOS **never bridges or routes** a wireless onboarding
+Whether radio silence is on or off, AryaOS **never bridges or routes** a wireless onboarding
 client onto the wired ethernet. The firewalld default zone ships with no
-intra-zone forwarding. A hotspot or Bluetooth PAN client can reach the device's
+intra-zone forwarding. A hotspot client can reach the device's
 onboarding and administration services. The firewall never routes that client
 to `eth0` or the upstream network. This rule also applies when the host enables
 `net.ipv4.ip_forward`. See

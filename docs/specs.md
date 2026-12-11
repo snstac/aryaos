@@ -19,9 +19,9 @@ The technical specifications of AryaOS: operating system, supported hardware, pr
 |---|---|
 | Single-board computer | Raspberry Pi 3, 4, 5 (`arm64`) |
 | Storage | microSD, 16 GB minimum, 32 GB recommended |
-| Radios | RTL-SDR (RTL2832U) for ADS-B / UAT / AIS. AntSDR for drones |
+| Radios | RTL-SDR (RTL2832U) for ADS-B / UAT. AntSDR for drones |
 | GPS | Any `gpsd`-compatible USB GNSS receiver |
-| Networking | Wi-Fi hotspot (comitup), Ethernet, Bluetooth PAN, Tailscale VPN |
+| Networking | Wi-Fi hotspot (comitup), Ethernet, Tailscale VPN |
 
 See [Hardware & requirements](get-started/hardware.md).
 
@@ -31,9 +31,8 @@ See [Hardware & requirements](get-started/hardware.md).
 |---|---|---|
 | Web admin (Cockpit) | HTTPS 9090 | Also via portal proxy on 443 > `/admin` |
 | Wi-Fi hotspot | `10.41.0.1/24`, SSID `AryaOS-xxxx` | comitup portal on 9080 |
-| Bluetooth PAN | `10.44.0.1/24` (`pan0`) | Local NAP, DHCP, no NAT |
 | Local CoT hub | `udp://127.0.0.1:28087` | COTBridge ingress |
-| Mesh SA | multicast `239.2.3.1:6969` | Default egress |
+| [ATAK Mesh SA (1-way)](reference/glossary.md#mesh-sa) | `udp+wo://239.2.3.1:6969` | Default site output |
 
 Full list: [Ports & protocols](reference/ports.md).
 
@@ -43,16 +42,12 @@ Full list: [Ports & protocols](reference/ports.md).
 |---|---|---|
 | Air | ADS-B (RTCA DO-260 family), 1090 MHz | `readsb` / `dump1090-fa` > [ADSBCOT](reference/software-suite.md) |
 | Air | UAT, 978 MHz | `dump978-fa` > ADSBCOT |
-| Air | APRS | [APRSCOT](reference/software-suite.md) |
-| Maritime | AIS (VHF) | `ais-catcher` > [AISCOT](reference/software-suite.md) |
 | Drone | Remote ID / Open Drone ID (ASTM) | [DroneCOT](reference/software-suite.md) |
 | Drone | DJI DroneID | DJICOT |
-| Drone | MAVLink (SiK radio telemetry) | SiKW00FCOT |
 | Position | NMEA / `gpsd` | [GPSCOT](reference/software-suite.md), LINCOT |
 | TAK | Cursor on Target (CoT) - XML & Protobuf | [PyTAK](reference/software-suite.md#pytak) / all gateways |
 | TAK | Mesh SA multicast | [COTBridge](reference/software-suite.md#cotbridge) |
 | TAK | TAK Server streaming (TLS/TCP) | COTBridge lanes |
-| EFB | GDL90 | [GDLCOT](reference/software-suite.md) |
 
 Definitions for each: [Glossary](reference/glossary.md).
 

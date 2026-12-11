@@ -73,7 +73,7 @@ No. AOS2 ships optional sensor services disabled. The first-boot capability
 scan enables receivers it can identify safely. Operators can then choose exact
 capabilities or apply an air, maritime, C-UAS, multi-sensor, or relay role.
 
-Network-only sensors such as SAPIENT are not auto-detected. One SDR also cannot
+One SDR cannot
 decode several frequencies simultaneously. Add receivers or retask the one you
 have.
 
@@ -87,8 +87,6 @@ Depending on attached hardware and configuration:
 - Remote ID through a dedicated MAVLink receiver such as DroneScout.
 - DJI DroneID through a compatible AntSDR integration.
 - SiK/MAVLink telemetry.
-- SAPIENT BSI Flex 335 reports.
-- position-bearing ACARS messages.
 - APRS over local RF.
 - GNSS position and time.
 
@@ -153,12 +151,10 @@ local listener caches those Mesh SA beacons, and the web console shows each
 neighbor's hostname, roles, capabilities, health, position, age, and admin link.
 No cloud inventory service is required.
 
-## What is EMCON mode?
+## What is radio silence?
 
-EMCON persistently rfkill-blocks onboard Wi-Fi and Bluetooth before the network
-stack starts. Wired Ethernet remains available. Receive-only SDR sensor services
-continue because they are not RF emitters. stop or unplug them if the mission
-also requires removing receiver power.
+Radio silence turns off Wi-Fi and Bluetooth. Ethernet stays on. Receivers keep running.
+Radio silence stays on after a restart.
 
 ## Is Bluetooth PAN a route to the upstream network?
 
