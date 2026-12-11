@@ -45,5 +45,13 @@ class PublicImageTests(unittest.TestCase):
             with self.subTest(path=next(iter(files))):
                 self.assertEqual(self.run_check(files).returncode, 1)
 
+    def test_full_image_stage_does_not_install_scanner_payload(self):
+        # The package-only overlay fixture misses files installed by stage-base.
+        # Model a vendor filename outside the overlay's extracted payload.
+        result = self.run_check({'usr/share/vendor/scripts/acars-helper.nse': ''})
+        self.assertEqual(result.returncode, 1)
+        packages = ROOT / 'stages/stage-base/00-install/00-packages'
+        self.assertNotIn('nmap', packages.read_text().splitlines())
+
     def test_rejects_dangling_unit_links(self):
         self.assertEqual(self.run_check({}, symlink='etc/systemd/system/test.target.wants/acarsdec.service').returncode, 1)
