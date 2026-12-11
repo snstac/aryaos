@@ -22,7 +22,7 @@ It does not return the box to the state of a fresh image.
       package step, even when the box is offline.
     - **Gateway package defaults** - Offline reset skips the package reinstall.
       An online reset attempts the package reinstall but does not guarantee restoration.
-      The best-effort request includes `adsbcot`, `dronecot`, `lincot`, `gpscot`,
+      The best-effort request includes `adsbcot`, `dronecot`, `lincot`,
       and `cotbridge` for current and legacy roles. If reinstall fails, reset
       attempts pending package configuration before reboot. The helper reports
       reinstall and recovery failures separately. A recovery warning does not

@@ -149,9 +149,9 @@ else
 fi
 
 if bash "$(dirname "${BASH_SOURCE[0]}")/verify-air-image.sh" "$MNT"; then
-	ok "stock Air package and file inventory"
+	ok "stock Air package and file inventory; Docker installed and disabled"
 else
-	fail "stock Air package or file inventory failed"
+	fail "stock Air inventory or Docker defaults failed"
 fi
 
 require_pkg aryaos-overlay
@@ -316,13 +316,6 @@ require_grep 'id="safe-mode-banner"' /usr/share/cockpit/aryaos/index.html "cockp
 require_grep 'id="card-ipv4ll"' /usr/share/cockpit/aryaos/index.html "cockpit-aryaos IPv4LL MANET fallback card"
 require_grep 'aryaos-ipv4ll' /usr/share/cockpit/aryaos/aryaos.js "cockpit-aryaos IPv4LL helper integration"
 
-# GPSCOT network GPS (package from stage-pytak)
-require_pkg gpscot
-require_path /usr/bin/gpscot
-require_path /lib/systemd/system/gpscot.service
-require_path /etc/default/gpscot
-require_path /usr/share/cockpit/gpscot/manifest.json
-
 # cotbridge cockpit page (ships inside the cotbridge deb >= 0.1.12)
 require_path /usr/share/cockpit/cotbridge/manifest.json
 require_path /etc/cotbridge.ini
@@ -354,7 +347,6 @@ require_pkg cockpit-dronecot
 require_pkg_version cockpit-dronecot 1.3.0
 require_pkg cockpit-cotbridge
 require_pkg_version cockpit-cotbridge 1.2.2
-require_pkg cockpit-gpscot
 require_pkg_version cockpit-aryaos 2.3.1-1
 for _drone_page in dji dronescout wifi ble; do
 	require_path "/usr/share/cockpit/dronecot/${_drone_page}.html"
@@ -364,8 +356,6 @@ done
 require_pkg dump978-fa
 require_pkg readsb
 require_pkg python3-gps
-require_pkg gpscot
-require_pkg_version gpscot 2.0.1
 require_pkg_version pytak 7.6.0
 require_pkg_version dronecot 2.3.10
 require_unit adsbcot.service

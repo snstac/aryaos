@@ -11,7 +11,6 @@ Every port, multicast group, and network address AryaOS uses. What each is for. 
 | 22 | TCP | SSH (`sshd`) | Optional remote shell. Hardened: no root login, `MaxAuthTries 4`, `fail2ban`. |
 | 443 | TCP | Portal / proxy (`lighttpd`) | HTTPS portal. Proxies `/admin` to Cockpit. Uses a per-device TLS certificate. |
 | 1880 | TCP | Node-RED | Low-code editor and dashboards. Admin API is password-protected via `adminAuth`. |
-| 4349 | TCP | GPSCOT | Default GPSCOT network-GPS / NMEA fan-out port. |
 | 9080 | TCP | Comitup portal | Captive Wi-Fi-onboarding web UI. Only listens while in hotspot mode. |
 | 9090 | TCP | Cockpit | The web admin surface (HTTPS). Also reachable via the 443 portal proxy at `/admin`. |
 | 28087 | UDP | COTBridge hub | Local CoT hub. Feeders write `udp+wo://127.0.0.1:28087`. COTBridge reads `udp+ro://127.0.0.1:28087`. **Localhost only.** |

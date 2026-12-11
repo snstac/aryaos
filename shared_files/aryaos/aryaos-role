@@ -9,7 +9,7 @@
 # boxes is the capability mix, and that is measured (aryaos-capability-scan).
 #
 # Capabilities map to sensor systemd units; a capability set enables the union of
-# those units and disables the rest. The CoT core (cotbridge, lincot, gpscot,
+# those units and disables the rest. The CoT core (cotbridge, lincot, and
 # gpsd) is never touched — it always runs.
 #
 # Subcommands:

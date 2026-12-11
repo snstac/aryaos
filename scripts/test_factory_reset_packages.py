@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 SOURCE = Path(__file__).resolve().parents[1] / "shared_files/aryaos/aryaos-factory-reset"
-EXPECTED = ["adsbcot", "dronecot", "lincot", "gpscot", "cotbridge"]
+EXPECTED = ["adsbcot", "dronecot", "lincot", "cotbridge"]
 
 
 class PackageResetTests(unittest.TestCase):

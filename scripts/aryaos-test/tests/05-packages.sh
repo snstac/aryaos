@@ -76,7 +76,6 @@ fi
 require_package_version adsbcot 9.2.2
 require_package_version lincot 1.3.9
 require_package_version pytak 7.6.0
-require_package_version gpscot 2.0.1
 require_package_version dronecot 2.3.10
 require_package_version cockpit-adsbcot 1.2.3
 require_package_version cockpit-cotbridge 1.2.2
@@ -106,7 +105,14 @@ for page in dji dronescout wifi ble; do
 done
 # Stock profile only: an upgrade can retain separately installed software.
 if test_profile air; then
-	for pkg in aiscot ais-catcher aprscot direwolf sikw00fcot gdlcot gutcheck cockpit-aiscot cockpit-aiscatcher cockpit-aprscot cockpit-spyserver; do
+	for pkg in docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; do
+		if [[ "$(dpkg-query -W -f='${db:Status-Status}' "${pkg}" 2>/dev/null || true)" == installed ]]; then
+			ok "${pkg} installed"
+		else
+			fail "${pkg} must be installed on stock Air"
+		fi
+	done
+	for pkg in gpscot cockpit-gpscot aiscot ais-catcher aprscot direwolf sikw00fcot gdlcot gutcheck cockpit-aiscot cockpit-aiscatcher cockpit-aprscot cockpit-spyserver; do
 		if [[ "$(dpkg-query -W -f='${db:Status-Status}' "${pkg}" 2>/dev/null || true)" == installed ]]; then
 			fail "unexpected package installed on stock Air"
 		fi

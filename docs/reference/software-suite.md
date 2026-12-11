@@ -3,7 +3,7 @@
 AryaOS ships the [Sensors & Signals](https://www.snstac.com) open-source TAK gateways and CoT tools. Each gateway has a touch-friendly [Cockpit](https://cockpit-project.org/) plugin. Every gateway uses [PyTAK](#pytak) and feeds the [COTBridge](#cotbridge) hub.
 
 !!! info "How the pieces fit together"
-    Local feeders (adsbcot, dronecot, lincot, gpscot) send CoT to COTBridge at `udp+wo://127.0.0.1:28087`. COTBridge listens on `udp+ro://127.0.0.1:28087` and forwards through `site-output`. This targets the Mesh SA multicast `udp+wo://239.2.3.1:6969` by default or a TAK Server selected in the AryaOS Site page. See [Ports & protocols](ports.md) and [Relay & routing](../deploy/relay-routing.md).
+    Local feeders (adsbcot, dronecot, lincot) send CoT to COTBridge at `udp+wo://127.0.0.1:28087`. COTBridge listens on `udp+ro://127.0.0.1:28087` and forwards through `site-output`. This targets the Mesh SA multicast `udp+wo://239.2.3.1:6969` by default or a TAK Server selected in the AryaOS Site page. See [Ports & protocols](ports.md) and [Relay & routing](../deploy/relay-routing.md).
 
 ## Foundation
 
@@ -37,7 +37,6 @@ Deploy: [Counter-UAS (drones)](../deploy/counter-uas.md).
 
 <div class="grid cards" markdown>
 
-- :material-crosshairs-gps: **[GPSCOT](https://github.com/snstac/gpscot)** - Streams `gpsd` position data to TAK as CoT, with NMEA fan-out for WinTAK.
 - :material-map-marker: **[LINCOT](https://github.com/snstac/lincot)** - Sends a Linux device's own position (GPS) to TAK.
 
 </div>
@@ -78,7 +77,6 @@ Every gateway on AryaOS is managed from a browser UI built on [Cockpit](https://
 | [cockpit-dronecot](https://github.com/snstac/cockpit-dronecot) | DJI, DroneScout, Wi-Fi, and Bluetooth DroneCOT services |
 | [cockpit-lincot](https://github.com/snstac/cockpit-lincot) | LINCOT (host position) |
 | [cockpit-gps](https://github.com/snstac/cockpit-gps) | GPS / `gpsd` |
-| [cockpit-gpscot](https://github.com/snstac/cockpit-gpscot) | GPSCOT (network GPS) |
 | [cockpit-cotbridge](https://github.com/snstac/cockpit-cotbridge) | COTBridge lane editor (routing) |
 
 All plugins share the [@snstac/cockpit-shared](https://github.com/snstac/cockpit-shared) component library for a consistent, glove-friendly UI.

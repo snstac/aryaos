@@ -128,7 +128,7 @@ else
 	ok "local decoder/system services excluded from network restart list"
 fi
 
-for gateway in cotbridge gpscot lincot adsbcot \
+for gateway in cotbridge lincot adsbcot \
 	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble; do
 	if service_in_inventory "${gateway}"; then
 		ok "${gateway} included in network gateway inventory"

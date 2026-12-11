@@ -55,3 +55,11 @@ class PublicImageTests(unittest.TestCase):
 
     def test_rejects_dangling_unit_links(self):
         self.assertEqual(self.run_check({}, symlink='etc/systemd/system/test.target.wants/acarsdec.service').returncode, 1)
+
+    def test_rejects_gpscot_packages_and_unit_links(self):
+        for package in ('gpscot', 'cockpit-gpscot'):
+            with self.subTest(package=package):
+                result = self.run_check({'var/lib/dpkg/status': f'Package: {package}\n'})
+                self.assertEqual(result.returncode, 1, result.stderr)
+        result = self.run_check({}, symlink='etc/systemd/system/multi-user.target.wants/gpscot.service')
+        self.assertEqual(result.returncode, 1, result.stderr)
