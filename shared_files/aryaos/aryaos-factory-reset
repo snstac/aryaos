@@ -77,11 +77,13 @@ done
 sed -i 's/\r$//; s/$/\r/' /etc/issue.net
 
 # 2. Best-effort reset of per-gateway /etc/default via package reinstall (online only).
+# Use the supported gateway set on every role (including legacy/default roles).
+# Retired aiscot/gdlcot are not image packages: never install them during reset.
 if command -v apt-get >/dev/null 2>&1 && ping -c1 -W2 deb.debian.org >/dev/null 2>&1; then
 	if DEBIAN_FRONTEND=noninteractive timeout --signal=TERM --kill-after=30s 5m \
 		apt-get -y --reinstall \
 		-o Dpkg::Options::=--force-confmiss -o Dpkg::Options::=--force-confnew \
-		install adsbcot aiscot dronecot lincot gpscot gdlcot cotbridge >/dev/null 2>&1; then
+		install adsbcot dronecot lincot gpscot cotbridge >/dev/null 2>&1; then
 		echo "reinstalled sensor package defaults"
 	else
 			echo "note: Sensor package reinstall failed. Some /etc/default files can keep their current values."
@@ -94,7 +96,7 @@ if command -v apt-get >/dev/null 2>&1 && ping -c1 -W2 deb.debian.org >/dev/null 
 				|| echo "warning: Pending package configuration recovery failed. Examine the apt and dpkg logs."
 	fi
 else
-	echo "note: offline — per-gateway /etc/default/<svc> left as-is (reset online to restore package defaults)"
+	echo "note: offline: skipped best-effort sensor package reinstall. Bundled default files are restored separately when present."
 fi
 
 # 3. Remove operator-uploaded TAK certificates (keep the directories).
