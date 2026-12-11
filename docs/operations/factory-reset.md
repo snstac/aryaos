@@ -17,11 +17,17 @@ It does not return the box to the state of a fresh image.
     - **Site config** - restores `/etc/aryaos/aryaos-config.txt` and
       `/etc/cotbridge.ini` from the packaged defaults in
       `/usr/share/aryaos/defaults`. It resets `issue`, `issue.net`, and `motd`.
-    - **Per-gateway `/etc/default/<svc>`** - reinstalled to package defaults
-      **when online** (via `apt-get --reinstall`). Offline, these are left as-is
-      - reset again online to restore them. If the best-effort reinstall fails
-      after unpacking a package, reset completes pending package configuration
-      before reboot so the package database remains consistent.
+    - **Bundled defaults** - restores `/etc/default/gpsd` and `/etc/default/dronecot-dji`
+      when their bundled default files are present. This happens before the
+      package step, even when the box is offline.
+    - **Gateway package defaults** - Offline reset skips the package reinstall.
+      An online reset attempts the package reinstall but does not guarantee restoration.
+      The best-effort request includes `adsbcot`, `dronecot`, `lincot`, `gpscot`,
+      and `cotbridge` for current and legacy roles. If reinstall fails, reset
+      attempts pending package configuration before reboot. The helper reports
+      reinstall and recovery failures separately. A recovery warning does not
+      force a nonzero exit status. Inspect apt and dpkg logs before relying on
+      package defaults.
     - **Operator-uploaded TAK certificates** - deletes the files under
       `/etc/aryaos/tls`, `/etc/cotbridge/tls`, and the per-gateway `tls`
       directories (the directories themselves are kept).
