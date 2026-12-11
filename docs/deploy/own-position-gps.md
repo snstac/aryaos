@@ -1,18 +1,9 @@
 # Own position & GPS
 
-Put the AryaOS box itself on the map. Share its GPS with your TAK client. This works in **every** role. The position core always runs. So your sensor gateway is also a self-locating node.
-
-AryaOS uses two cooperating tools for position:
-
-- **LINCOT** beacons the *host's own position* to TAK as a CoT marker, so the box shows up on the map like any other unit.
-- **GPSCOT** streams `gpsd` position data to the network as CoT and fans out NMEA for WinTAK. Giving a connected phone or laptop a GPS fix even when it has no receiver of its own.
-
-Both feed from **`gpsd`**, which reads a connected GNSS receiver.
+AryaOS reports its own position to TAK in every device role. `gpsd` reads the connected GNSS receiver. LINCOT sends the AryaOS position as a CoT marker. The stock image does not supply a GPS fix to the TAK client's own position input.
 
 !!! note "Always on"
-    `cotbridge`, `lincot`, `gpscot`, and `gpsd` are part of the CoT core. They run in every
-    [device role](../config/device-roles.md), including `relay`. You do not need a special role to
-    share position.
+    `cotbridge`, `lincot`, and `gpsd` run in every [device role](../config/device-roles.md), including `relay`.
 
 ## Hardware
 
@@ -27,43 +18,23 @@ Both feed from **`gpsd`**, which reads a connected GNSS receiver.
 flowchart LR
     G[GNSS receiver] --> D[gpsd]
     D --> L[LINCOT<br/>host beacon]
-    D --> T[GPSCOT<br/>network GPS + NMEA]
     L -->|CoT| H[COTBridge hub]
-    T -->|CoT / NMEA| E[ATAK / WinTAK]
-    H -->|Mesh SA 239.2.3.1:6969| E
+    H -->|Mesh SA 239.2.3.1:6969| E[ATAK / WinTAK]
 ```
-
-- **LINCOT > COTBridge > Mesh SA:** the box appears as a self-marker on every connected EUD.
-- **GPSCOT > EUD:** a phone or WinTAK laptop on the AryaOS network uses the box's GPS as its own position source.
 
 ## Share the box's position with TAK
 
-The common case needs no configuration. Connect a GNSS receiver and connect your EUD to the AryaOS
-hotspot. The box's marker appears through Mesh SA.
+Connect a GNSS receiver. Connect your TAK client device to the AryaOS hotspot. The AryaOS marker appears through Mesh SA.
 
 To confirm the pipeline:
 
 ```bash
-systemctl status gpsd lincot gpscot
+systemctl status gpsd lincot
 gpspipe -w -n 5        # raw gpsd JSON - check for TPV with lat/lon
 ```
 
 !!! tip "Identity on the map"
-    The box's marker uses `COT_HOST_ID` (set on first boot to `aryaos-<suffix>`) as its source identity. Override `COT_HOST_ID` in the site config to give a unit a mission-specific callsign.
-
-## Give your EUD a network GPS fix
-
-When your phone or WinTAK machine has no GPS (or a poor one indoors/in a vehicle), point it at GPSCOT:
-
-=== "WinTAK"
-
-    GPSCOT fans out NMEA that WinTAK can consume as an external GPS source. Thus, a laptop with no receiver gets a live fix from the box.
-
-=== "ATAK"
-
-    ATAK can take its position from the network via CoT/GPSCOT when running on a device without its own reliable fix.
-
-See the [GPSCOT](https://github.com/snstac/gpscot) project for client-side setup details. GPS integrity (spoof/jam) can be monitored from the **cockpit-gps** plugin.
+    The marker uses `COT_HOST_ID` as its source identity. First boot sets it to `aryaos-<suffix>`. Set `COT_HOST_ID` in the site config to give the AryaOS device a different callsign.
 
 ## Static position fallback
 

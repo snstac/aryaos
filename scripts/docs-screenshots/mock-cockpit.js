@@ -11,7 +11,7 @@ PYTAK_TLS_CLIENT_KEY=/etc/aryaos/tls/client.key
 PYTAK_TLS_CLIENT_CAFILE=/etc/aryaos/tls/ca.pem
 DEVICE_SUFFIX=a1b2
 COT_HOST_ID=aryaos-a1b2
-AOS_SERVICES="cotbridge gpscot aiscot lincot adsbcot dronecot"
+AOS_SERVICES="cotbridge aiscot lincot adsbcot dronecot"
 `;
   function proc(stdout) {
     const p = Promise.resolve(stdout || "");

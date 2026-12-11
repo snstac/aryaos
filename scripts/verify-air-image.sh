@@ -12,7 +12,7 @@ fi
 
 # Package records, including unpacked packages; do not confuse a package
 # description or a compatibility string in the overlay with shipped software.
-components='aiscot|ais-catcher|aiscatcher|aprscot|direwolf|sikw00fcot|gdlcot|gdl90|gutcheck|spyserver'
+components='aiscot|ais-catcher|aiscatcher|aprscot|direwolf|sikw00fcot|gdlcot|gdl90|gutcheck|spyserver|gpscot'
 rc=0
 grep -qiE "^Package: (cockpit-)?(${components})([-.:][a-z0-9+.-]+)?$" "$status" || rc=$?
 case $rc in
@@ -31,3 +31,18 @@ if [[ -n $hits ]]; then
     echo 'Unexpected path in stock Air image' >&2
     exit 1
 fi
+
+# Only the fresh-image HIL test can measure active state after boot.
+for package in docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; do
+    installed=$(dpkg-query --admindir="$root/var/lib/dpkg" -W -f='${db:Status-Status}' "$package" 2>/dev/null) || installed=
+    if [[ $installed != installed ]]; then
+        printf '%s must be installed in stock Air image\n' "$package" >&2
+        exit 1
+    fi
+done
+for unit in docker.service docker.socket containerd.service; do
+    if [[ $(systemctl --root="$root" is-enabled "$unit" 2>/dev/null || true) != disabled ]]; then
+        printf '%s must be installed and disabled in stock Air image\n' "$unit" >&2
+        exit 1
+    fi
+done

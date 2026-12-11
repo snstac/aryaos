@@ -90,7 +90,6 @@ class BurninSummaryTestCase(unittest.TestCase):
         )[0]
         for service in (
             "cotbridge",
-            "gpscot",
             "gdlcot",
             "gpsd",
             "dronecot-wifi",

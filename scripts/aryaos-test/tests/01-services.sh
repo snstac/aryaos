@@ -23,6 +23,18 @@ if [[ "${ARYAOS_EXPECT_NODERED_DISABLED:-0}" == 1 ]]; then
 	fi
 fi
 
+# The Air profile checks a fresh image before any Docker opt-in.
+if test_profile air; then
+	for unit in docker.service docker.socket containerd.service; do
+		if [[ "$(systemctl is-enabled "${unit}" 2>/dev/null || true)" == disabled ]] &&
+			[[ "$(systemctl is-active "${unit}" 2>/dev/null || true)" == inactive ]]; then
+			ok "${unit} installed, disabled, and inactive"
+		else
+			fail "${unit} must be installed, disabled, and inactive"
+		fi
+	done
+fi
+
 FAILED_UNITS="$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{print $1}' | paste -sd ' ' -)"
 if [[ -n "${FAILED_UNITS}" ]]; then
 	fail "system has failed units: ${FAILED_UNITS}"
@@ -61,7 +73,7 @@ if test_profile air; then
 	fi
 fi
 
-CORE_SERVICES=(lighttpd gpsd gpscot)
+CORE_SERVICES=(lighttpd gpsd)
 if capability_enabled adsb; then
 	CORE_SERVICES=(readsb adsbcot "${CORE_SERVICES[@]}")
 fi
@@ -134,7 +146,7 @@ else
 	done
 fi
 
-for svc in cotbridge gpscot lincot adsbcot \
+for svc in cotbridge lincot adsbcot \
 	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble; do
 	if ! unit_loaded "${svc}"; then
 		fail "TAK gateway unit ${svc} missing (portal expects it)"
@@ -146,7 +158,7 @@ for svc in cotbridge gpscot lincot adsbcot \
 		skip "TAK gateway ${svc} inactive (adsb capability disabled)"
 	elif test_profile uas && [[ "${svc}" == "adsbcot" ]]; then
 		skip "TAK gateway ${svc} inactive on UAS profile"
-	elif [[ "${svc}" == "cotbridge" || "${svc}" == "gpscot" || "${svc}" == "lincot" ]]; then
+	elif [[ "${svc}" == "cotbridge" || "${svc}" == "lincot" ]]; then
 		fail "TAK core ${svc} loaded but not active"
 	elif [[ "${svc}" == "dronecot-dronescout" ]] && capability_enabled rid; then
 		fail "TAK gateway ${svc} inactive for rid capability"

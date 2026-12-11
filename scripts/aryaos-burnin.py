@@ -28,7 +28,7 @@ import glob, json, os, subprocess, time
 from pathlib import Path
 
 SERVICES = (
-    "cotbridge", "gpscot", "gdlcot", "lincot", "gutcheck", "dronecot-dji",
+    "cotbridge", "gdlcot", "lincot", "gutcheck", "dronecot-dji",
     "dronecot-wifi", "dronecot-ble", "dronecot-dronescout",
     "readsb", "dump978-fa", "adsbcot",
     "gpsd", "ais-catcher", "aryaos-ais-sdr", "aiscot", "aprscot",

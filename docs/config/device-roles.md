@@ -8,7 +8,6 @@ Whatever role you choose, the **CoT core never stops**:
 
 - `cotbridge` - the CoT hub / router
 - `lincot` - this host's own beacon
-- `gpscot` - network GPS to TAK clients
 - `gpsd` - the GNSS receiver
 
 Roles only toggle the **sensor** units on top of that core. This means a unit always beacons its position and routes CoT, even in the sensor-free `relay` role.

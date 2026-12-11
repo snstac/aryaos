@@ -14,7 +14,15 @@ class AirImageInventory(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.status = self.root / 'var/lib/dpkg/status'
         self.status.parent.mkdir(parents=True)
-        self.status.write_text('Package: lincot\nStatus: install ok installed\n')
+        self.status.write_text('\n'.join(
+            f'Package: {pkg}\nStatus: install ok installed\nArchitecture: arm64\nVersion: 1\n'
+            for pkg in ('lincot', 'docker-ce', 'docker-ce-cli', 'containerd.io',
+                        'docker-buildx-plugin', 'docker-compose-plugin')))
+        self.units = self.root / 'usr/lib/systemd/system'
+        self.units.mkdir(parents=True)
+        for unit in ('docker.service', 'docker.socket', 'containerd.service'):
+            target = 'sockets.target' if unit.endswith('.socket') else 'multi-user.target'
+            (self.units / unit).write_text(f'[Install]\nWantedBy={target}\n')
 
     def check(self):
         return subprocess.run(['bash', str(GATE), str(self.root)],
@@ -37,3 +45,47 @@ class AirImageInventory(unittest.TestCase):
         units.mkdir(parents=True)
         (units / 'aryaos-bt-pan.service').symlink_to('/missing')
         self.assertEqual(self.check().returncode, 1)
+
+    def test_gpscot_packages_are_rejected(self):
+        stock = self.status.read_text()
+        for package in ('gpscot', 'cockpit-gpscot'):
+            with self.subTest(package=package):
+                self.status.write_text(stock + f'\nPackage: {package}\nStatus: install ok installed\n')
+                result = self.check()
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn('Unexpected package', result.stderr)
+
+    def test_gpscot_unit_is_rejected_without_package(self):
+        (self.units / 'gpscot.service').touch()
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('Unexpected path', result.stderr)
+
+    def test_docker_package_must_be_installed(self):
+        self.status.write_text(self.status.read_text().replace(
+            'Package: docker-ce\nStatus: install ok installed',
+            'Package: docker-ce\nStatus: deinstall ok config-files'))
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('docker-ce must be installed', result.stderr)
+
+    def test_docker_unit_must_exist(self):
+        (self.units / 'docker.socket').unlink()
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('docker.socket must be installed and disabled', result.stderr)
+
+    def test_docker_unit_cannot_be_enabled(self):
+        for unit in ('docker.service', 'docker.socket', 'containerd.service'):
+            with self.subTest(unit=unit):
+                target = 'sockets.target' if unit.endswith('.socket') else 'multi-user.target'
+                wants = self.root / 'etc/systemd/system' / f'{target}.wants'
+                wants.mkdir(parents=True, exist_ok=True)
+                link = wants / unit
+                link.symlink_to(f'/usr/lib/systemd/system/{unit}')
+                try:
+                    result = self.check()
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    self.assertIn(f'{unit} must be installed and disabled', result.stderr)
+                finally:
+                    link.unlink()

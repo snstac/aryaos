@@ -35,9 +35,8 @@ The Air role label describes the configured sources. It does not show whether th
 
 - **Offline operation:** A local TAK client can receive tracks over the AryaOS Wi-Fi hotspot without internet access.
 - **Browser setup:** Use the Cockpit web console for basic setup. You do not need a terminal for the quickstart.
-- **GPS position:** `gpsd` reads the GPS receiver. LINCOT sends the device position to TAK. GPSCOT shares GPS data with TAK clients.
+- **GPS position:** `gpsd` reads the GPS receiver. LINCOT sends the device position to TAK.
 - **TAK routing:** COTBridge routes CoT messages between configured TAK destinations.
-- **Node-RED:** The image includes Node-RED. It is off by default.
 
 ## Development
 

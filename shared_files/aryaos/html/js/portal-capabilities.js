@@ -26,7 +26,7 @@ window.aryaosPortalGateways = (function () {
     if (!tg || !Array.isArray(tg.items)) return tg;
     return Object.assign({}, tg, { items: tg.items.filter(function (item) {
       return item && (Object.prototype.hasOwnProperty.call(gatewayCaps, item.id) && applies(item.id) ||
-        item.id === "cotbridge" || item.id === "lincot" || item.id === "gpscot");
+        item.id === "cotbridge" || item.id === "lincot");
     }) });
   };
 })();

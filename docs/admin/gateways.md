@@ -17,7 +17,6 @@ Open any gateway page from Cockpit's left menu.
 | DroneCOT Bluetooth Remote ID | `dronecot-ble` | `/etc/default/dronecot-ble` | Bluetooth Remote ID > CoT |
 | lincot | `lincot` | `/etc/default/lincot` | This host's position/beacon > CoT |
 | gps | *(gpsd)* | - | On-board GNSS receiver |
-| gpscot | `gpscot` | `/etc/default/gpscot` | Network GPS to ATAK/WinTAK |
 
 The radio decoders send aircraft data to ADSBCOT. ADSBCOT sends it to COTBridge.
 

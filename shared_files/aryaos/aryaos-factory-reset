@@ -83,7 +83,7 @@ if command -v apt-get >/dev/null 2>&1 && ping -c1 -W2 deb.debian.org >/dev/null 
 	if DEBIAN_FRONTEND=noninteractive timeout --signal=TERM --kill-after=30s 5m \
 		apt-get -y --reinstall \
 		-o Dpkg::Options::=--force-confmiss -o Dpkg::Options::=--force-confnew \
-		install adsbcot dronecot lincot gpscot cotbridge >/dev/null 2>&1; then
+		install adsbcot dronecot lincot cotbridge >/dev/null 2>&1; then
 		echo "reinstalled sensor package defaults"
 	else
 			echo "note: Sensor package reinstall failed. Some /etc/default files can keep their current values."
