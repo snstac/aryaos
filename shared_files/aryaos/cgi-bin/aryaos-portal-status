@@ -711,7 +711,6 @@ def _gather_sdr_services(devices):
     if not (os.path.isfile(SYSTEMCTL) and os.access(SYSTEMCTL, os.X_OK)):
         return
     services = (
-        ("dump1090-fa", "ADS-B 1090 MHz (dump1090-fa)"),
         ("dump978-fa", "UAT 978 MHz (dump978-fa)"),
         ("readsb", "readsb ADS-B decoder"),
     )

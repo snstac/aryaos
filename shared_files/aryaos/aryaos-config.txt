@@ -62,10 +62,6 @@ WIFI_AP_IP=10.41.0.1
 #   sudo aryaos-role discover --apply    # or enable what the box can detect
 ARYAOS_CAPABILITIES=""
 
-# 1090 MHz ADS-B decoder: readsb or dump1090_fa (only one may be enabled). Must match image build
-# (vars.yml aryaos_adsb_decoder). Changing this alone does not reconfigure systemd — see docs/config.md.
-ARYAOS_ADSB_DECODER=readsb
-
 # Set by `aryaos-role discover --apply` when a protocol-verified ADSBee is the
 # 1090 MHz source. Empty means the normal RTL/Soapy receiver configuration.
 ARYAOS_ADSB_1090_SOURCE=auto
@@ -82,7 +78,7 @@ ARYAOS_ADSB_1090_DEVICE=""
 # off | full radio lockdown (default).
 ARYAOS_ADSBEE_RADIO=off
 
-# 1090 MHz ADS-B JSON directory (readsb --write-json and dump1090-fa --write-json). adsbcot FEED_URL uses aircraft.json here.
+# 1090 MHz ADS-B JSON directory (readsb --write-json). adsbcot FEED_URL uses aircraft.json here.
 ARYAOS_ADSB_JSON_DIR=/run/adsb
 
 # Network-facing CoT services to restart if network state changes.
@@ -92,7 +88,7 @@ AOS_SERVICES="cotbridge lincot adsbcot dronecot-dji dronecot-dronescout dronecot
 
 # RTL-SDR USB serial string for dump978-fa (UAT / 978 MHz). Factory default matches Nooelec
 # NESDR Nano 3 “978” EEPROM preset: stx:978:0 — do not use the same serial as the 1090 path
-# (readsb / dump1090-fa use adsb_sdr_sn in Ansible / image build). Override here on a running
+# (readsb uses adsb_sdr_sn in Ansible / image build). Override here on a running
 # system, then: sudo systemctl restart dump978-fa
 ARYAOS_UAT_978_DEVICE=auto
 

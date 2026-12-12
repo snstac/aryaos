@@ -40,7 +40,7 @@ now_iso() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 # went stale: every gateway added after the list was written was silently left
 # out of the backup. Measured on a live box, these existed in /etc/default but
 # were NOT captured -- aprscot, ais-catcher, dronecot-ble,
-# dronecot-wifi, dronecot-dronescout, readsb, dump1090-fa, dump978-fa.
+# dronecot-wifi, dronecot-dronescout, readsb, dump978-fa.
 #
 # That is a data-loss bug in the one tool whose entire job is not losing data:
 # a factory reset and restore would come back with APRS, Bluetooth
@@ -61,7 +61,6 @@ etc/default/*tak*
 etc/default/ais-catcher
 etc/default/gpsd
 etc/default/readsb
-etc/default/dump1090-fa
 etc/default/dump978-fa
 etc/adsbcot
 etc/aiscot

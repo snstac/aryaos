@@ -21,9 +21,29 @@ case $rc in
     *) echo 'Could not read stock Air package inventory' >&2; exit 2 ;;
 esac
 
+# The stock SDR policy is also run by verify-image.sh through this gate.
+# Check complete package names (not descriptions or the retained libhackrf0 ABI).
+soapy_extras='all|lms7|remote|bladerf|uhd|airspy|hackrf|audio|mirisdr|osmosdr|redpitaya|rfspace'
+sdr_extras='dump1090-fa|liblimesuite[a-z0-9.+-]*|limesuite[a-z0-9.+-]*|libbladerf[a-z0-9.+-]*|bladerf(-[a-z0-9.+-]+)?|libairspy[0-9]+|libmirisdr[0-9]+|libosmosdr[0-9]+|libuhd[0-9.]+|soapyosmo-common[0-9.]+|lib(hackrf|rtlsdr|soapysdr)-dev|python3-soapysdr|uhd-host|hackrf(-firmware)?|gnuradio(-[a-z0-9.+-]+)?|gr-(limesdr|osmosdr)'
+rc=0
+hits=$(grep -E "^Package: (${sdr_extras}|soapysdr[0-9.]*-module-(${soapy_extras}))$" "$status") || rc=$?
+case $rc in
+    0) printf 'Unexpected SDR packages in stock Air image:\n%s\n' "$hits" >&2; exit 1 ;;
+    1) ;;
+    *) echo 'Could not read stock SDR package inventory' >&2; exit 2 ;;
+esac
+if ! hits=$(find "$root/usr/share" -xdev -iname '*.rbf' -print -quit); then
+    echo 'Could not inventory stock SDR bitstreams' >&2
+    exit 2
+fi
+if [[ -n $hits ]]; then
+    printf 'Unexpected stock Air SDR bitstream: %s\n' "$hits" >&2
+    exit 1
+fi
+
 # Scan all image members, including orphaned files and dangling symlinks.
 if ! hits=$(find "$root" -xdev -regextype posix-extended -iregex \
-    ".*/[^/]*(${components}|aryaos-ais-sdr|bt-pan)[^/]*" -print -quit); then
+    ".*/[^/]*(${components}|aryaos-ais-sdr|bt-pan|dump1090-fa|aryaos-soapyremote)[^/]*" -print -quit); then
     echo 'Could not inventory stock Air image paths' >&2
     exit 2
 fi
@@ -40,7 +60,7 @@ if [[ ! -d $cockpit || -L $cockpit || ! -f $cockpit/aryaos.js ]]; then
     exit 2
 fi
 rc=0
-grep -riq 'gpscot' "$cockpit" || rc=$?
+grep -riEq 'gpscot|dump1090[-_]fa|adsb-decoder|ARYAOS_ADSB_DECODER' "$cockpit" || rc=$?
 case $rc in
     0) echo 'Unexpected Cockpit Air asset content' >&2; exit 1 ;;
     1) ;;

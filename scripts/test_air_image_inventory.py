@@ -38,6 +38,33 @@ class AirImageInventory(unittest.TestCase):
         self.status.unlink()
         self.assertEqual(self.check().returncode, 2)
 
+    def test_extra_sdr_package_families_are_independently_rejected(self):
+        stock = self.status.read_text()
+        suffixes = ('all', 'lms7', 'remote', 'bladerf', 'uhd', 'airspy',
+                    'hackrf', 'audio', 'mirisdr', 'osmosdr', 'redpitaya', 'rfspace')
+        packages = [f'{prefix}-module-{suffix}' for prefix in ('soapysdr', 'soapysdr0.8')
+                    for suffix in suffixes]
+        packages += ['dump1090-fa', 'liblimesuite22.09-1', 'liblimesuite23.11-1',
+                     'limesuite', 'limesuite-udev', 'libbladerf2', 'bladerf',
+                     'bladerf-fpga-hostedx40', 'libhackrf-dev', 'librtlsdr-dev',
+                     'libsoapysdr-dev', 'libairspy0', 'libmirisdr4', 'libosmosdr0',
+                     'libuhd4.8.0', 'soapyosmo-common0.8', 'python3-soapysdr']
+        for package in packages:
+            with self.subTest(package=package):
+                self.status.write_text(stock + f'\nPackage: {package}\nStatus: install ok installed\n')
+                result = self.check()
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(package, result.stderr)
+        self.status.write_text(stock)
+        self.assertEqual(self.check().returncode, 0)
+
+    def test_bladerf_bitstream_is_rejected_without_a_package(self):
+        blob = self.root / 'usr/share/decimate8-x40.rbf'
+        blob.touch()
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('.rbf', result.stderr)
+
     def test_retired_package_is_rejected(self):
         with self.status.open('a') as stream:
             stream.write('\nPackage: direwolf\nStatus: install ok installed\n')

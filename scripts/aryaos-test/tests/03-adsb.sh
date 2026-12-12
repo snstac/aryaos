@@ -35,6 +35,21 @@ else
 	fi
 fi
 
+DUMP978_RC=0
+DUMP978_HELP="$(dump978-fa --help 2>&1)" || DUMP978_RC=$?
+if [[ "${DUMP978_RC}" == 0 || "${DUMP978_RC}" == 64 ]] &&
+	grep -qE '(^|[[:space:]])--sdr([=[:space:]]|$)' <<< "${DUMP978_HELP}"; then
+	ok "dump978-fa exposes the --sdr input"
+else
+	fail "dump978-fa --help did not expose the --sdr input"
+fi
+if SOAPY_INFO="$(SoapySDRUtil --info 2>&1)" &&
+	grep -qE '^Available factories[.]+[[:space:]]+rtlsdr[[:space:]]*$' <<< "${SOAPY_INFO}"; then
+	ok "SoapySDR loads only the RTL-SDR factory (no receiver opened)"
+else
+	fail "SoapySDR did not load only the RTL-SDR factory"
+fi
+
 if ! capability_enabled adsb; then
 	skip "ADS-B runtime checks skipped (adsb capability disabled)"
 	print_summary
