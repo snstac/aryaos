@@ -32,6 +32,21 @@ if [[ -n $hits ]]; then
     exit 1
 fi
 
+# The package can be installed while its Cockpit JS still names a retired
+# service. Check the installed assets after the image's overlay patch runs.
+cockpit=$root/usr/share/cockpit/aryaos
+if [[ ! -d $cockpit || -L $cockpit || ! -f $cockpit/aryaos.js ]]; then
+    echo 'Missing Cockpit Air assets' >&2
+    exit 2
+fi
+rc=0
+grep -riq 'gpscot' "$cockpit" || rc=$?
+case $rc in
+    0) echo 'Unexpected Cockpit Air asset content' >&2; exit 1 ;;
+    1) ;;
+    *) echo 'Could not read Cockpit Air assets' >&2; exit 2 ;;
+esac
+
 # Only the fresh-image HIL test can measure active state after boot.
 for package in docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; do
     installed=$(dpkg-query --admindir="$root/var/lib/dpkg" -W -f='${db:Status-Status}' "$package" 2>/dev/null) || installed=

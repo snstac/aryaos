@@ -96,7 +96,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "cockpit-cotbridge": "1.2.2",
             "cockpit-dronecot": "1.3.0",
             "cockpit-lincot": "1.1.3",
-            "cockpit-aryaos": "2.3.1-1",
+            "cockpit-aryaos": "2.3.2-1",
         }
 
         for package, version in minimums.items():

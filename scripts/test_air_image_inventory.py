@@ -23,6 +23,9 @@ class AirImageInventory(unittest.TestCase):
         for unit in ('docker.service', 'docker.socket', 'containerd.service'):
             target = 'sockets.target' if unit.endswith('.socket') else 'multi-user.target'
             (self.units / unit).write_text(f'[Install]\nWantedBy={target}\n')
+        self.cockpit = self.root / 'usr/share/cockpit/aryaos'
+        self.cockpit.mkdir(parents=True)
+        (self.cockpit / 'aryaos.js').write_text('const CORE_SERVICES = ["cotbridge", "lincot", "gpsd"];\n')
 
     def check(self):
         return subprocess.run(['bash', str(GATE), str(self.root)],
@@ -60,6 +63,18 @@ class AirImageInventory(unittest.TestCase):
         result = self.check()
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn('Unexpected path', result.stderr)
+
+    def test_retired_name_in_installed_cockpit_asset_is_rejected(self):
+        (self.cockpit / 'aryaos.js').write_text('const CORE_SERVICES = ["cotbridge", "gpscot"];\n')
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('Unexpected Cockpit Air asset content', result.stderr)
+
+    def test_missing_cockpit_assets_cannot_pass(self):
+        (self.cockpit / 'aryaos.js').unlink()
+        self.cockpit.rmdir()
+        result = self.check()
+        self.assertEqual(result.returncode, 2, result.stderr)
 
     def test_docker_package_must_be_installed(self):
         self.status.write_text(self.status.read_text().replace(
