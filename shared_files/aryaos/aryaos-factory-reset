@@ -76,27 +76,90 @@ done
 # Preserve the SSH pre-auth Windows-terminal line-ending contract.
 sed -i 's/\r$//; s/$/\r/' /etc/issue.net
 
-# 2. Best-effort reset of per-gateway /etc/default via package reinstall (online only).
-# Use the supported gateway set on every role (including legacy/default roles).
-# Retired aiscot/gdlcot are not image packages: never install them during reset.
-if command -v apt-get >/dev/null 2>&1 && ping -c1 -W2 deb.debian.org >/dev/null 2>&1; then
+# 2. Restore only the four managed gateway conffiles. The image bundles the
+# exact packaged bytes and versions; never reset unrelated /etc/default files.
+# Do not install retired gateways. If installed versions differ, online reinstall
+# is a fallback, but a disconnected box must fail plainly rather than use stale
+# image defaults. Keep originals on a failed transaction.
+GATEWAYS=(adsbcot dronecot lincot cotbridge)
+GATEWAY_BUNDLE="${DEFAULTS}/gateway"
+gateway_reinstall=()
+bundle_current=1
+for pkg in "${GATEWAYS[@]}"; do
+	installed_ver="$(dpkg-query -W -f='${Version}' "${pkg}" 2>/dev/null || true)"
+	[[ -z "${installed_ver}" ]] || gateway_reinstall+=("${pkg}=${installed_ver}")
+	bundled_ver="$(awk -v name="${pkg}" '$1 == name {print $2}' "${GATEWAY_BUNDLE}/versions" 2>/dev/null || true)"
+	packaged_md5="$(dpkg-query -W -f='${Conffiles}' "${pkg}" 2>/dev/null \
+		| awk -v path="/etc/default/${pkg}" '$1 == path {print $2}' || true)"
+	bundle_md5="$(md5sum "${GATEWAY_BUNDLE}/${pkg}" 2>/dev/null | awk '{print $1}' || true)"
+	[[ -n "${installed_ver}" && "${installed_ver}" == "${bundled_ver}" \
+		&& -n "${packaged_md5}" && "${bundle_md5}" == "${packaged_md5}" ]] || bundle_current=0
+done
+if [[ "${bundle_current}" == 1 ]]; then
+	for pkg in "${GATEWAYS[@]}"; do
+		install -D -m 0644 -o root -g root "${GATEWAY_BUNDLE}/${pkg}" "/etc/default/${pkg}"
+		if ! cmp -s "${GATEWAY_BUNDLE}/${pkg}" "/etc/default/${pkg}"; then
+			echo "warning: gateway default byte check failed: ${pkg}" >&2
+			exit 1
+		fi
+	done
+	echo "restored and verified managed gateway defaults from image bundle"
+elif [[ ${#gateway_reinstall[@]} == ${#GATEWAYS[@]} ]] \
+	&& command -v apt-get >/dev/null 2>&1 && ping -c1 -W2 deb.debian.org >/dev/null 2>&1; then
+	backup_dir="$(mktemp -d)"
+	# Save every original before removing any; preserve absent paths on failure.
+	for pkg in "${GATEWAYS[@]}"; do
+		if [[ -e "/etc/default/${pkg}" ]]; then
+			cp -p "/etc/default/${pkg}" "${backup_dir}/${pkg}"
+		fi
+	done
+	for pkg in "${GATEWAYS[@]}"; do
+		rm -f "/etc/default/${pkg}"
+	done
 	if DEBIAN_FRONTEND=noninteractive timeout --signal=TERM --kill-after=30s 5m \
-		apt-get -y --reinstall \
-		-o Dpkg::Options::=--force-confmiss -o Dpkg::Options::=--force-confnew \
-		install adsbcot dronecot lincot cotbridge >/dev/null 2>&1; then
-		echo "reinstalled sensor package defaults"
+		apt-get -y --reinstall --no-remove --no-install-recommends \
+		-o Dpkg::Options::=--force-confmiss \
+		install "${gateway_reinstall[@]}" >/dev/null 2>&1; then
+		for pkg in "${GATEWAYS[@]}"; do
+			# dpkg records the packaged checksum, independent of local edits.
+			packaged_md5="$(dpkg-query -W -f='${Conffiles}' "${pkg}" 2>/dev/null \
+				| awk -v path="/etc/default/${pkg}" '$1 == path {print $2}' || true)"
+			actual_md5="$(md5sum "/etc/default/${pkg}" 2>/dev/null | awk '{print $1}' || true)"
+			if [[ -z "${packaged_md5}" || "${actual_md5}" != "${packaged_md5}" ]]; then
+				for saved in "${GATEWAYS[@]}"; do
+					if [[ -f "${backup_dir}/${saved}" ]]; then
+						cp -p "${backup_dir}/${saved}" "/etc/default/${saved}"
+					else
+						rm -f "/etc/default/${saved}"
+					fi
+				done
+				echo "warning: gateway default byte check failed: ${pkg}" >&2
+				rm -rf "${backup_dir}"
+				exit 1
+			fi
+		done
+		rm -rf "${backup_dir}"
+		echo "reinstalled and verified managed gateway defaults"
 	else
-			echo "note: Sensor package reinstall failed. Some /etc/default files can keep their current values."
-			# apt can fail after unpacking one or more gateways. Never carry a
-			# half-configured dpkg database into the reset reboot: finish any
-			# pending postinst work even though restoring defaults was best-effort.
-			DEBIAN_FRONTEND=noninteractive timeout --signal=TERM --kill-after=30s 5m \
-				dpkg --force-confmiss --force-confnew --configure -a >/dev/null 2>&1 \
-				&& echo "recovered pending package configuration" \
-				|| echo "warning: Pending package configuration recovery failed. Examine the apt and dpkg logs."
+		for pkg in "${GATEWAYS[@]}"; do
+			if [[ -f "${backup_dir}/${pkg}" ]]; then
+				cp -p "${backup_dir}/${pkg}" "/etc/default/${pkg}"
+			else
+				rm -f "/etc/default/${pkg}"
+			fi
+		done
+		rm -rf "${backup_dir}"
+		echo "warning: Sensor package reinstall failed; managed defaults not verified." >&2
+		# An interrupted apt transaction can leave packages half-configured.
+		DEBIAN_FRONTEND=noninteractive timeout --signal=TERM --kill-after=30s 5m \
+			dpkg --configure -a >/dev/null 2>&1 \
+			&& echo "recovered pending package configuration" \
+			|| echo "warning: Pending package configuration recovery failed. Examine the apt and dpkg logs." >&2
+		exit 1
 	fi
 else
-	echo "note: offline: skipped best-effort sensor package reinstall. Bundled default files are restored separately when present."
+	echo "warning: offline or missing gateway bundle: managed defaults not restored." >&2
+	exit 1
 fi
 
 # 3. Remove operator-uploaded TAK certificates (keep the directories).

@@ -194,17 +194,18 @@ class SerialRoleWiringTestCase(unittest.TestCase):
         self.assertIn(".capabilities-autodetect-tries", reset)
         self.assertIn("aryaos-role caps none", reset)
         self.assertIn("aryaos-safe-mode reset-for-factory", reset)
-        self.assertIn("dpkg --force-confmiss --force-confnew --configure -a", reset)
-        self.assertIn("--force-confnew", reset)
+        self.assertIn("dpkg --configure -a", reset)
+        self.assertIn("--force-confmiss", reset)
+        self.assertNotIn("--force-confnew", reset)
         self.assertNotIn("--force-confask", reset)
         self.assertIn("timeout --signal=TERM --kill-after=30s 5m", reset)
 
         verifier = (
             pathlib.Path(__file__).parent.parent / "scripts/verify-image.sh"
         ).read_text()
-        self.assertIn(
-            "dpkg --force-confmiss --force-confnew --configure -a", verifier
-        )
+        self.assertIn("'dpkg --configure -a' /usr/local/sbin/aryaos-factory-reset", verifier)
+        self.assertIn("'Dpkg::Options::=--force-confmiss' /usr/local/sbin/aryaos-factory-reset", verifier)
+        self.assertNotIn("dpkg --force-confmiss --force-confnew --configure -a", verifier)
 
         safe_mode = (
             pathlib.Path(__file__).parent.parent

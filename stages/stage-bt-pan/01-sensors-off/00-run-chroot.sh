@@ -18,6 +18,10 @@
 # Copyright Sensors & Signals LLC https://www.snstac.com/
 # SPDX-License-Identifier: Apache-2.0
 
+# This runs in the LAST stage after all gateway packages have been installed.
+# Fail the image build if any packaged default cannot be bundled.
+/usr/src/bundle-gateway-defaults.sh
+
 SENSOR_UNITS="
 readsb
 dump978-fa

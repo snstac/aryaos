@@ -256,6 +256,21 @@ if [[ -n "${RESET_HOST}" ]]; then
 		echo "${RESET_HOST}: factory reset did not regenerate a device hostname" >&2
 		exit 1
 	fi
+	# Hard gate before the archive restore: compare all four live default hashes
+	# with dpkg's packaged conffile hashes, not with the pre-reset fixture.
+	gateway_check='set -euo pipefail
+for pkg in adsbcot dronecot lincot cotbridge; do
+  expected=$(dpkg-query -W -f="\${Conffiles}" "$pkg" | awk -v path="/etc/default/$pkg" '\''$1 == path {print $2}'\'')
+  actual=$(md5sum "/etc/default/$pkg" | awk '\''{print $1}'\'')
+  [[ -n "$expected" && "$actual" == "$expected" ]] || exit 1
+  printf "%s %s\n" "$pkg" "$actual"
+done'
+	printf -v gateway_check_q '%q' "${gateway_check}"
+	if ! remote "${RESET_HOST}" "sudo -n bash -c ${gateway_check_q}" \
+		>"${host_dir}/gateway-defaults-after-reset.txt"; then
+		echo "${RESET_HOST}: post-reset gateway defaults differ from packaged bytes; no restore" >&2
+		exit 1
+	fi
 	plain="${host_dir}/factory-restore.tar.gz"
 	decrypt_backup "${FULL_ENCRYPTED[${RESET_HOST}]}" "${plain}"
 	remote_tmp="/tmp/aryaos-lifecycle-${STAMP}.tar.gz"

@@ -20,14 +20,15 @@ It does not return the box to the state of a fresh image.
     - **Bundled defaults** - restores `/etc/default/gpsd` and `/etc/default/dronecot-dji`
       when their bundled default files are present. This happens before the
       package step, even when the box is offline.
-    - **Gateway package defaults** - Offline reset skips the package reinstall.
-      An online reset attempts the package reinstall but does not guarantee restoration.
-      The best-effort request includes `adsbcot`, `dronecot`, `lincot`,
-      and `cotbridge` for current and legacy roles. If reinstall fails, reset
-      attempts pending package configuration before reboot. The helper reports
-      reinstall and recovery failures separately. A recovery warning does not
-      force a nonzero exit status. Inspect apt and dpkg logs before relying on
-      package defaults.
+    - **Gateway package defaults** - restores `adsbcot`, `dronecot`,
+      `lincot`, and `cotbridge` from packaged bytes bundled in the image.
+      This works offline and applies to every role. The helper checks each
+      installed package version and bundled checksum before it copies files.
+      If the bundle does not match, an online reset tries to reinstall the current versions.
+      It removes only those four managed conffiles before reinstalling them.
+      A failed reinstall restores the previous files and attempts pending dpkg
+      configuration. Offline mismatches and failed byte checks stop the reset
+      with a warning and nonzero status. Unrelated settings remain unchanged.
     - **Operator-uploaded TAK certificates** - deletes the files under
       `/etc/aryaos/tls`, `/etc/cotbridge/tls`, and the per-gateway `tls`
       directories (the directories themselves are kept).

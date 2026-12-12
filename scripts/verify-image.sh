@@ -579,7 +579,13 @@ require_path /usr/local/sbin/aryaos-factory-reset
 require_grep '\.capabilities-autodetected' /usr/local/sbin/aryaos-factory-reset "factory reset re-arms hardware discovery"
 require_grep 'aryaos-role caps none' /usr/local/sbin/aryaos-factory-reset "factory reset releases sensor devices before discovery"
 require_grep 'aryaos-safe-mode reset-for-factory' /usr/local/sbin/aryaos-factory-reset "factory reset clears false crash-loop state"
-require_grep 'dpkg --force-confmiss --force-confnew --configure -a' /usr/local/sbin/aryaos-factory-reset "factory reset recovers interrupted gateway configuration noninteractively"
+require_grep 'GATEWAY_BUNDLE=' /usr/local/sbin/aryaos-factory-reset "factory reset selects bundled gateway defaults"
+require_grep 'cmp -s' /usr/local/sbin/aryaos-factory-reset "factory reset byte-checks bundled gateway defaults"
+require_grep 'Dpkg::Options::=--force-confmiss' /usr/local/sbin/aryaos-factory-reset "factory reset online fallback restores missing gateway conffiles"
+require_grep 'gateway_reinstall\[@\]' /usr/local/sbin/aryaos-factory-reset "factory reset online fallback pins installed gateway versions"
+require_grep 'actual_md5=' /usr/local/sbin/aryaos-factory-reset "factory reset byte-checks reinstalled gateway defaults"
+require_grep 'dpkg --configure -a' /usr/local/sbin/aryaos-factory-reset "factory reset recovers interrupted gateway configuration noninteractively"
+forbid_grep 'Dpkg::Options::=--force-confnew' /usr/local/sbin/aryaos-factory-reset "factory reset does not overwrite unrelated conffiles"
 require_path /usr/local/sbin/aryaos-zeroize
 require_grep 'wipe /etc/aryaos/aryaos-config.txt /etc/cotbridge.ini' /usr/local/sbin/aryaos-zeroize "zeroize removes the persisted TAK target"
 require_grep '/usr/share/aryaos/defaults/cotbridge.ini /etc/cotbridge.ini' /usr/local/sbin/aryaos-zeroize "zeroize restores the default COTBridge target"
@@ -589,6 +595,23 @@ require_grep 'rm -f /etc/sudoers.d/aryaos-lab' /usr/local/sbin/aryaos-zeroize "z
 require_path /etc/systemd/system/aryaos-factory-reset.service
 require_path /etc/systemd/system/aryaos-zeroize.service
 require_path /usr/share/aryaos/defaults/cotbridge.ini
+# Every managed gateway default must be bundled from the installed package.
+# Package conffile metadata is independent of mutable /etc/default bytes.
+for pkg in adsbcot dronecot lincot cotbridge; do
+    bundle="${MNT}/usr/share/aryaos/defaults/gateway/${pkg}"
+    version="$(dpkg-query --admindir="${MNT}/var/lib/dpkg" -W -f='${Version}' "${pkg}" 2>/dev/null || true)"
+    bundled_version="$(awk -v name="${pkg}" '$1 == name {print $2}' \
+        "${MNT}/usr/share/aryaos/defaults/gateway/versions" 2>/dev/null || true)"
+    packaged_md5="$(dpkg-query --admindir="${MNT}/var/lib/dpkg" -W -f='${Conffiles}' "${pkg}" 2>/dev/null \
+        | awk -v path="/etc/default/${pkg}" '$1 == path {print $2}' || true)"
+    bundled_md5="$(md5sum "${bundle}" 2>/dev/null | awk '{print $1}' || true)"
+    if [[ -n "${version}" && "${version}" == "${bundled_version}" \
+        && -n "${packaged_md5}" && "${packaged_md5}" == "${bundled_md5}" ]]; then
+        ok "${pkg} bundled default equals installed package conffile"
+    else
+        fail "${pkg} bundled default missing or differs from installed package conffile"
+    fi
+done
 
 # Radios: WiFi hotspot control + EMCON/radio-silence (Cockpit -> AryaOS Site)
 require_path /usr/local/sbin/aryaos-radio
