@@ -527,27 +527,25 @@ require_path /usr/local/sbin/aryaos-set-nodered-password
 require_path /usr/local/sbin/aryaos-sdr
 require_path /usr/local/sbin/aryaos-role
 require_pkg rtl-sdr
-# LimeSDR (dragonegg: AryaOS + LimeSDR Mini + GPS) — SoapySDR lms7 driver + tools
-# + SoapyRemote for network SIGINT access (scripts/readsb-use-lime.sh drives ADS-B off it).
-require_pkg soapysdr-module-lms7
-require_pkg limesuite
-require_pkg soapysdr-module-remote
+require_path /usr/bin/rtl_test
+require_path /usr/bin/rtl_eeprom
+require_pkg librtlsdr0
+require_pkg libhackrf0
+require_pkg soapysdr-module-rtlsdr
+require_pkg soapysdr0.8-module-rtlsdr
+require_pkg skyaware978
+require_path /usr/share/skyaware978/html/index.html
+require_path /etc/lighttpd/conf-enabled/89-skyaware978.conf
 
-# Network SDR sharing (aryaos-sdr share): rtl_tcp per-dongle + SoapyRemote, both
-# on-demand and NOT firewalled by default (raw unauthenticated SDR = opt-in).
+# RTL network sharing is on demand and the firewall stays closed by default.
 require_grep 'share INDEX' /usr/local/sbin/aryaos-sdr "aryaos-sdr share subcommand"
 require_unit aryaos-rtltcp@.service
-require_unit aryaos-soapyremote.service
 require_path /etc/firewalld/services/aryaos-rtltcp.xml
-require_path /etc/firewalld/services/aryaos-soapyremote.xml
 # SDR re-tasking (aryaos-sdr task): move a dongle between adsb/uat/ais; RTL-mode
 # AIS via a dedicated unit; persisted jobs re-applied at boot.
 require_grep 'task INDEX' /usr/local/sbin/aryaos-sdr "aryaos-sdr task subcommand"
 require_unit aryaos-sdr-tasks.service
-# Universal SDR (DragonEgg): aryaos-sdr enumerates/tasks any SoapySDR device
-# (Airspy/HackRF/Lime), not just RTL. Generic AIS unit for non-RTL SDRs.
-require_grep 'SoapySDRUtil' /usr/local/sbin/aryaos-sdr "aryaos-sdr universal SoapySDR enumeration"
-require_grep 'device-type soapy' /usr/local/sbin/aryaos-sdr "aryaos-sdr tasks non-RTL SDRs via SoapySDR"
+require_grep 'SoapySDRUtil' /usr/local/sbin/aryaos-sdr "aryaos-sdr SoapySDR enumeration"
 require_pkg soapysdr-tools
 for z in public aryaos-hotspot; do
 	if grep -qsE '<service name="aryaos-(rtltcp|soapyremote|spyserver)"' "${MNT}/etc/firewalld/zones/${z}.xml"; then
@@ -612,7 +610,7 @@ require_pkg uhubctl
 # Every sensor unit aryaos-safe-mode stops must also carry the gate, or systemd
 # restarts it while safe mode holds USB power off. The gate also covers
 # the individual Remote ID instances.
-for svc in readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in readsb dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	require_grep 'ConditionPathExists=!/etc/aryaos/safe-mode' "/etc/systemd/system/${svc}.service.d/safe-mode.conf" "${svc} withheld in safe mode"
 done
 # Exiting safe mode must restore the CAPABILITY SET, not a legacy role. A

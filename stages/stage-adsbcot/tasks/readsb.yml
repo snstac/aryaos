@@ -16,26 +16,26 @@
 # limitations under the License.
 #
 
-- name: Install readsb from the snstac apt repository
+- name: Install packaged readsb with the named RTL Soapy runtime
   ansible.builtin.apt:
-    name: readsb
+    name:
+      - readsb
+      - librtlsdr0
+      - rtl-sdr
+      - soapysdr-tools
+      - soapysdr-module-rtlsdr
+      - soapysdr0.8-module-rtlsdr
+      - libhackrf0
+    install_recommends: false
     state: present
   notify: Restart READSB
 
-- name: Install readsb SDR runtime and build packages (Debian)
+- name: Install the explicitly selected Soapy plugin on a variant host
   ansible.builtin.apt:
-    name:
-      - librtlsdr0
-      - librtlsdr-dev
-      - rtl-sdr
-      - libsoapysdr-dev
-      - soapysdr-tools
-      - soapysdr-module-airspy
-      - soapysdr-module-hackrf
-      - libhackrf-dev
-      - libhackrf0
+    name: "{{ readsb_variant_soapy_package }}"
+    install_recommends: false
     state: present
-  when: ansible_os_family == "Debian"
+  when: readsb_variant_soapy_package | default('') | length > 0
 
 - name: Hold readsb (Debian archive ships an SDR-less readsb that must not replace it)
   ansible.builtin.dpkg_selections:
@@ -85,3 +85,10 @@
     regexp: '^ADSB_JSON='
     line: "ADSB_JSON={{ aryaos_adsb_json_dir }}"
   notify: Restart READSB
+
+- name: Enable readsb on the host
+  ansible.builtin.systemd:
+    name: readsb.service
+    enabled: true
+    daemon_reload: true
+  when: ansible_virtualization_type != 'docker'

@@ -20,7 +20,6 @@
 
 SENSOR_UNITS="
 readsb
-dump1090-fa
 dump978-fa
 adsbcot
 dronecot

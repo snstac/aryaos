@@ -119,7 +119,7 @@ service_in_inventory() {
 }
 
 local_service_present=0
-for service in readsb dump1090-fa dump978-fa gpsd nodered tar1090; do
+for service in readsb dump978-fa gpsd nodered tar1090; do
 	service_in_inventory "${service}" && local_service_present=1
 done
 if [[ "${local_service_present}" == 1 ]]; then

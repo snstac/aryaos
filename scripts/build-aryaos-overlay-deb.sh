@@ -124,7 +124,7 @@ install_file 0644 "${SHARED}/aryaos/systemd/aryaos-zeroize.service" "/etc/system
 for unit in aryaos-crash-guard.service aryaos-safe-mode.service aryaos-boot-stable.service aryaos-boot-stable.timer; do
 	install_file 0644 "${SHARED}/aryaos/systemd/${unit}" "/etc/systemd/system/${unit}"
 done
-for svc in readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in readsb dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install_file 0644 "${SHARED}/aryaos/systemd/safe-mode.conf" "/etc/systemd/system/${svc}.service.d/safe-mode.conf"
 done
 for svc in adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout lincot aircot; do
@@ -187,6 +187,7 @@ install_file 0644 "${SHARED}/aryaos/fail2ban/aryaos.local" "/etc/fail2ban/jail.d
 install_file 0644 "${SHARED}/aryaos/apt/20auto-upgrades" "/etc/apt/apt.conf.d/20auto-upgrades"
 install_file 0644 "${SHARED}/aryaos/apt/52unattended-upgrades-aryaos" "/etc/apt/apt.conf.d/52unattended-upgrades-aryaos"
 for svc_xml in "${SHARED}/aryaos/firewalld/services/"*.xml; do
+	[[ "${svc_xml##*/}" != aryaos-soapyremote.xml ]] || continue
 	install_file 0644 "${svc_xml}" "/etc/firewalld/services/$(basename "${svc_xml}")"
 done
 for zone_xml in "${SHARED}/aryaos/firewalld/zones/"*.xml; do

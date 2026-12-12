@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Patch packaged cockpit-aryaos with AryaOS overlay-only UI panels."""
 
+import re
 from pathlib import Path
 
 PLUGIN_DIR = Path("/usr/share/cockpit/aryaos")
@@ -563,7 +564,12 @@ def apply_operator_copy(kind, text):
 
 def patch_index():
     text = INDEX.read_text(encoding="utf-8")
-    changed = False
+    stock = re.sub(r'(?m)^      <label>ADS-B decoder\n'
+                   r'        <select id="adsb-decoder">\n[\s\S]*?'
+                   r'^        </select>\n      </label>\n', '', text)
+    stock = stock.replace('(readsb / dump1090-fa)', '(readsb)')
+    changed = stock != text
+    text = stock
     upgraded = add_launcher_html(text)
     if upgraded != text:
         text = upgraded
@@ -621,7 +627,13 @@ def patch_index():
 
 def patch_js():
     text = JS.read_text(encoding="utf-8")
-    changed = False
+    stock = re.sub(r'(?m)^    const dec = getKey\(text, "ARYAOS_ADSB_DECODER"\);\n'
+                   r'^    if \(dec\) \$\("adsb-decoder"\)\.value = dec;\n', '', text)
+    stock = re.sub(r'(?m)^    if \(\$\("adsb-decoder"\)\.value\) '
+                   r'out = setKey\(out, "ARYAOS_ADSB_DECODER", \$\("adsb-decoder"\)\.value\);\n', '', stock)
+    stock = stock.replace('"readsb", "dump1090-fa",', '"readsb",')
+    changed = stock != text
+    text = stock
     upgraded = upgrade_time_js(text)
     if upgraded != text:
         text = upgraded

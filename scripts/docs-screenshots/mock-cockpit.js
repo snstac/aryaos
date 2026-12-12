@@ -3,7 +3,6 @@
 (function () {
   const CONFIG = `# AryaOS site configuration (demo)
 COT_URL=udp+wo://127.0.0.1:28087
-ARYAOS_ADSB_DECODER=readsb
 ARYAOS_UAT_978_DEVICE=stx:978:0
 ARYAOS_ROLE=multi
 PYTAK_TLS_CLIENT_CERT=/etc/aryaos/tls/client.pem

@@ -23,7 +23,6 @@
 #   set ROLE             Back-compat: apply a legacy role as a capability preset.
 #
 # Capability keys are listed in CAPS below.
-# The ADS-B decoder unit follows ARYAOS_ADSB_DECODER (readsb | dump1090_fa).
 # Units missing from the image are skipped, not errors.
 #
 # Backend for the "Device role" card in Cockpit -> AryaOS Site.
@@ -70,16 +69,6 @@ config_set() {
 	fi
 }
 
-adsb_decoder_unit() {
-	local decoder
-	decoder="$(config_get ARYAOS_ADSB_DECODER)"
-	if [[ "${decoder}" == "dump1090_fa" ]]; then
-		echo "dump1090-fa"
-	else
-		echo "readsb"
-	fi
-}
-
 # Capability -> systemd sensor units.
 cap_units() {
 	case "$1" in
@@ -89,9 +78,9 @@ cap_units() {
 			# for dump978 to open, and doing so would create a permanent restart
 			# loop on an otherwise healthy ADSBee box.
 			if [[ "$(config_get ARYAOS_ADSB_1090_SOURCE)" == "adsbee" ]]; then
-				echo "$(adsb_decoder_unit) adsbcot gdlcot"
+				echo "readsb adsbcot gdlcot"
 			else
-				echo "$(adsb_decoder_unit) dump978-fa adsbcot gdlcot"
+				echo "readsb dump978-fa adsbcot gdlcot"
 			fi
 			;;
 		uat)      echo "dump978-fa" ;;
@@ -202,7 +191,7 @@ operating_class() {
 }
 
 all_managed_units() {
-	echo "readsb dump1090-fa dump978-fa adsbcot adsbxcot gdlcot ais-catcher aiscot aprscot \
+	echo "readsb dump978-fa adsbcot adsbxcot gdlcot ais-catcher aiscot aprscot \
 		dronecot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout spotcot sikw00fcot"
 }
 
@@ -376,7 +365,6 @@ configure_detected_inputs() {
 					printf 'RECEIVER_OPTIONS="--device-type modesbeast --beast-serial %s --beast-baudrate 115200"\n' "${adsbee}" >> /etc/default/readsb
 				fi
 			fi
-			config_set ARYAOS_ADSB_DECODER readsb
 			config_set ARYAOS_ADSB_1090_SOURCE adsbee
 			config_set ARYAOS_ADSB_1090_DEVICE "${adsbee}"
 			echo "configure readsb <- ADSBee ${adsbee} (Mode-S Beast)"
