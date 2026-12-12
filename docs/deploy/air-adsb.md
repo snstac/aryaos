@@ -8,8 +8,9 @@ Aircraft broadcast their position on two frequencies:
 - **978 MHz - UAT (Universal Access Transceiver).** A US-only band used by many general-aviation aircraft below 18,000 ft.
 
 The standard ADS-B setup uses `adsbcot` for the aircraft feed.
-A standalone UAT selection runs the 978 MHz decoder without starting `adsbcot`.
-Its **UAT** status indicates decoder service state, not receipt in TAK.
+On the stock image, a separate 978 MHz RTL-SDR provides local UAT decoding only.
+Its decoded tracks do not reach TAK, even when a 1090 MHz RTL-SDR also runs.
+The **UAT** status indicates decoder service state, not receipt in TAK.
 
 ## Hardware
 
@@ -88,12 +89,13 @@ flowchart LR
       A2[Antenna 978] --> S2[SDR stx:978:0] --> U[dump978-fa]
     end
     R -->|aircraft.json| ADSB[adsbcot]
-    U --> ADSB
+    U -->|Local UAT tracks| M[SkyAware 978]
     ADSB -->|CoT| H[COTBridge hub]
 ```
 
-- **One SDR (1090 only):** Decode ADS-B and leave `dump978-fa` idle. This is the most common setup.
-- **Two SDRs (1090 + 978):** add a second dongle serialed `stx:978:0` and a 978 MHz antenna to also see UAT traffic.
+- **One RTL-SDR (1090 only):** The 1090 MHz decoder supplies the TAK feed. On an RTL-SDR setup, the `adsb` capability also starts `dump978-fa`. Without a 978 MHz receiver, `dump978-fa` can fail and retry.
+- **Two RTL-SDRs (1090 + 978):** Add a 978 MHz antenna and a separate dongle with serial `stx:978:0` for local UAT decoding. The stock setup sends only the 1090 MHz tracks to TAK.
+- **ADSBee:** This receiver sends both bands to `readsb` over one Beast link. It does not use the separate `dump978-fa` decoder.
 
 ## Verify tracks
 
@@ -106,7 +108,7 @@ flowchart LR
     ls -l /run/adsb/aircraft.json          # ARYAOS_ADSB_JSON_DIR
     ```
 
-    A growing, recently-modified `aircraft.json` means the decoder is receiving. `adsbcot` then converts those tracks to CoT and sends them to the COTBridge hub at `udp+wo://127.0.0.1:28087`.
+    A recent `aircraft.json` timestamp shows that the 1090 MHz decoder writes the file. Check the aircraft list for tracks. `adsbcot` reads the file and sends CoT to the COTBridge hub at `udp+wo://127.0.0.1:28087`. Confirm receipt in your TAK client.
 
 !!! tip "No aircraft yet?"
     Check the antenna connection first, then confirm the SDR serial matches the band. If nothing decodes even with good signal, verify the correct decoder is enabled for `ARYAOS_ADSB_DECODER` and re-apply the role.
@@ -118,6 +120,7 @@ flowchart LR
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
 
 !!! note "Air with one source class"
-    Use `air-manned` for the ADS-B preset, or `aryaos-role caps uat` for a dedicated 978 MHz receiver.
+    Use `air-manned` for the ADS-B preset.
+    Use `aryaos-role caps uat` for local 978 MHz decoding only. That selection does not start `adsbcot`.
     Use `air-unmanned` for the DJI DroneID and serial Remote ID preset.
     The `air` label means at least one source of each class is configured.
