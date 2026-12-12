@@ -123,7 +123,7 @@ else
 fi
 
 if test_profile uas; then
-	for svc in readsb adsbcot dump1090-fa dump978-fa; do
+	for svc in readsb adsbcot dump978-fa; do
 		if unit_active "${svc}"; then
 			fail "${svc} active on UAS profile"
 		elif systemctl is-active "${svc}" 2>/dev/null | grep -qE 'activating|reloading|deactivating'; then

@@ -1,14 +1,9 @@
-dump1090-fa
 dump978-fa
+skyaware978
 git wget unzip
 git wget unzip curl build-essential python3-dev socat python3-venv ncurses-dev ncurses-bin zlib1g-dev zlib1g
 python3-websockets
 librtlsdr0
-librtlsdr-dev
 rtl-sdr
-libsoapysdr-dev
 soapysdr-tools
-soapysdr-module-airspy
-soapysdr-module-hackrf
-libhackrf-dev
 libhackrf0

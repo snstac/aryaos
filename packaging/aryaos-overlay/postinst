@@ -122,6 +122,12 @@ case "$1" in
       case "$configured_role|$configured_caps" in
         "air|adsb") aryaos_caps_migration="adsb rid" ;;
       esac
+      # Retire the old selector before reapplying capabilities. Do not purge
+      # vendor packages or change receiver settings on an existing system.
+      if grep -Eq "^ARYAOS_ADSB_DECODER=(dump1090_fa|\"dump1090_fa\"|'dump1090_fa')[[:space:]]*$" "$aryaos_config"; then
+        systemctl disable --now dump1090-fa.service 2>/dev/null || true
+        sed -i "s/^ARYAOS_ADSB_DECODER=\(dump1090_fa\|\"dump1090_fa\"\|'dump1090_fa'\)[[:space:]]*$/ARYAOS_ADSB_DECODER=readsb/" "$aryaos_config"
+      fi
       # Older discovery releases configured a protocol-verified ADSBee as a
       # Pico Beast serial input but had no persistent source marker. Preserve
       # that evidence so Cockpit and HIL distinguish it from a generic SDR.

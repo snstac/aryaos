@@ -13,7 +13,7 @@ AryaOS runs the same image everywhere. A mission's needs come down to which radi
 
 | Mission | Deploy guide | Radio | Antenna | GPS | Device role |
 |---|---|---|---|---|---|
-| Aircraft (ADS-B 1090 MHz) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | RTL-SDR | 1090 MHz ADS-B | Optional | `air` |
+| Aircraft (ADS-B 1090 MHz) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | RTL-SDR or ADSBee | 1090 MHz ADS-B | Optional | `air` |
 | Aircraft (UAT 978 MHz, US) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | Second RTL-SDR | 978 MHz (or wideband ADS-B) | Optional | `air` |
 | Drones (Remote ID / DroneID) | [Counter-UAS (drones)](../deploy/counter-uas.md) | AntSDR (or Wi-Fi/BT sniffer) | 2.4/5.8 GHz per hardware | Optional | `cuas` |
 | Own position on the map | [Own position (GPS)](../deploy/own-position-gps.md) | - | - | USB GNSS puck | any |
@@ -64,7 +64,7 @@ AryaOS decodes signals with software-defined radio (SDR) dongles on USB.
 
     | Band | Frequency | Decoder | AryaOS serial convention |
     |---|---|---|---|
-    | ADS-B | 1090 MHz | `readsb` / `dump1090-fa` | `stx:1090:0` |
+    | ADS-B | 1090 MHz | `readsb` | `stx:1090:0` |
     | UAT (US) | 978 MHz | `dump978-fa` | `stx:978:0` |
 
     A blog-favorite is the Nooelec NESDR series. The factory UAT preset on AryaOS matches the NESDR Nano 3 "978" EEPROM serial `stx:978:0`.

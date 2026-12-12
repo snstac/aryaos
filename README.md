@@ -16,8 +16,8 @@ AryaOS is an open-source Raspberry Pi image. It receives signals from nearby air
 
 | Source | Capability |
 |--------|------------|
-| ADS-B at 1090 MHz | `adsb` |
-| UAT at 978 MHz | `uat` |
+| ADS-B at 1090 MHz (RTL-SDR or ADSBee) | `adsb` |
+| UAT at 978 MHz (RTL-SDR for local decoding) | `uat` |
 | Remote ID over Wi-Fi | `wifi-rid` |
 | Remote ID over Bluetooth LE | `ble-rid` |
 | Remote ID from a serial receiver | `rid` |

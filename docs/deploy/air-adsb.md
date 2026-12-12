@@ -10,13 +10,14 @@ Aircraft broadcast their position on two frequencies:
 The standard ADS-B setup uses `adsbcot` for the aircraft feed.
 On the stock image, a separate 978 MHz RTL-SDR provides local UAT decoding only.
 Its decoded tracks do not reach TAK, even when a 1090 MHz RTL-SDR also runs.
+For local UAT tracks, open `/skyaware978/` on the device.
 The **UAT** status indicates decoder service state, not receipt in TAK.
 
 ## Hardware
 
 | Part | Notes |
 |------|-------|
-| RTL-SDR (RTL2832U) dongle | One per band. `readsb`, `dump1090-fa`, and `dump978-fa` all use RTL-SDR. |
+| RTL-SDR (RTL2832U) dongle | Use one per band: `readsb` for 1090 MHz and `dump978-fa` for 978 MHz. |
 | 1090 MHz antenna | A tuned 1090 MHz ADS-B antenna beats a stock whip by a wide margin. |
 | 978 MHz antenna | Only if you decode UAT. Use a separate SDR + antenna for the second band. |
 | Low-loss coax + optional LNA/filter | A 1090 MHz SAW filter/LNA reduces out-of-band overload near cities. |
@@ -45,19 +46,11 @@ The **UAT** status indicates decoder service state, not receipt in TAK.
     aryaos-role list   # JSON: operating class, exact preset match, and preset units
     ```
 
-## Choose the ADS-B decoder
+## 1090 MHz decoder
 
-AryaOS ships two 1090 MHz decoders. **exactly one** runs at a time, selected by `ARYAOS_ADSB_DECODER` in the site config:
-
-| Value | Decoder | Notes |
-|-------|---------|-------|
-| `readsb` | `readsb` | Default. Broad SDR support (RTL-SDR / SoapySDR / HackRF). `apt-mark hold` so updates do not change it under you. |
-| `dump1090_fa` | `dump1090-fa` | FlightAware's decoder. |
-
-Set it from the **TAK destination** card's **ADS-B decoder** dropdown, or edit `ARYAOS_ADSB_DECODER` directly.
-
-!!! warning "A decoder switch needs a role re-apply"
-    Changing `ARYAOS_ADSB_DECODER` alone does not reconfigure systemd. Re-apply the role (`aryaos-role set air`, or **Apply role** in the console) so the unused decoder is disabled and the chosen one is enabled. Both decoders write aircraft JSON to `ARYAOS_ADSB_JSON_DIR` (default `/run/adsb`), which `adsbcot` reads.
+Stock Air uses `readsb` for 1090 MHz with an RTL-SDR or ADSBee receiver.
+`adsbcot` reads the `readsb` aircraft JSON from `/run/adsb/aircraft.json`.
+The image holds `readsb` to keep the SDR-enabled package installed.
 
 ## SDR serials (dual-SDR setups)
 
@@ -65,7 +58,7 @@ AryaOS selects dongles by their **EEPROM serial** so the right SDR handles the r
 
 | Band | Serial | Used by |
 |------|--------|---------|
-| ADS-B 1090 MHz | `stx:1090:0` | `readsb` / `dump1090-fa` |
+| ADS-B 1090 MHz | `stx:1090:0` | `readsb` |
 | UAT 978 MHz | `stx:978:0` | `dump978-fa` (via `ARYAOS_UAT_978_DEVICE`) |
 
 The 978 MHz serial is configurable from the **UAT (978 MHz) RTL-SDR serial** field on the **TAK destination** card, or via `ARYAOS_UAT_978_DEVICE` in the site config (default `stx:978:0`, which matches the Nooelec NESDR Nano 3 "978" EEPROM preset).
@@ -83,7 +76,7 @@ For SDR discovery, EEPROM re-serialing, and antenna wiring, see the [Radios](../
 ```mermaid
 flowchart LR
     subgraph 1090["1090 MHz path"]
-      A1[Antenna 1090] --> S1[SDR stx:1090:0] --> R[readsb / dump1090-fa]
+      A1[Antenna 1090] --> S1[SDR stx:1090:0] --> R[readsb]
     end
     subgraph 978["978 MHz path (optional)"]
       A2[Antenna 978] --> S2[SDR stx:978:0] --> U[dump978-fa]
@@ -104,7 +97,7 @@ flowchart LR
 3. On the box, confirm the pipeline:
 
     ```bash
-    systemctl status readsb adsbcot        # or dump1090-fa
+    systemctl status readsb adsbcot
     ls -l /run/adsb/aircraft.json          # ARYAOS_ADSB_JSON_DIR
     ```
 

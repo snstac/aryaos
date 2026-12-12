@@ -121,6 +121,7 @@ install -v -m 0644 "${SHARED_FILES}/aryaos/apt/52unattended-upgrades-aryaos" "${
 ## firewalld: explicit inbound allowlist (Cockpit Networking -> Firewall manages it)
 install -d -m 0755 "${ROOTFS_DIR}/etc/firewalld/services" "${ROOTFS_DIR}/etc/firewalld/zones"
 for svc_xml in "${SHARED_FILES}/aryaos/firewalld/services/"*.xml; do
+	[[ "${svc_xml##*/}" != aryaos-soapyremote.xml ]] || continue
 	install -v -m 0644 "${svc_xml}" "${ROOTFS_DIR}/etc/firewalld/services/"
 done
 for zone_xml in "${SHARED_FILES}/aryaos/firewalld/zones/"*.xml; do
@@ -165,7 +166,7 @@ install -v -D -m 0644 "${SHARED_FILES}/aryaos/udev/99-aryaos-serial-hotplug.rule
 
 # Stop hopeless sensor units from crash-looping forever (and from hiding the
 # fact, since a unit that restarts endlessly never enters `failed`).
-for _u in readsb dump1090-fa dump978-fa adsbcot \
+for _u in readsb dump978-fa adsbcot \
 	dronecot dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-startlimit.conf" \
 		"${ROOTFS_DIR}/etc/systemd/system/${_u}.service.d/aryaos-startlimit.conf"
@@ -198,21 +199,6 @@ install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-factory-reset.service"
 install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-zeroize.service" \
 	"${ROOTFS_DIR}/etc/systemd/system/aryaos-zeroize.service"
 
-## Spectrum survey: band-occupancy measurement with any SoapySDR receiver.
-# Not a decoder and not a service -- an operator-invoked instrument. It answers
-# "which bands are busy here" on a box whose SDR has no applicable decoder, or
-# where the decoders have nothing in range to hear. Installed in sbin next to
-# the other aryaos-* tools; no unit, nothing enabled.
-install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-spectrum-survey" \
-	"${ROOTFS_DIR}/usr/local/sbin/aryaos-spectrum-survey"
-
-## NBFM demodulator: the missing front end for every audio-domain decoder on a
-# non-RTL radio. direwolf (APRS) and multimon-ng (POCSAG/FLEX/AFSK) consume PCM,
-# and the usual source is rtl_fm, which only speaks to RTL dongles. Debian
-# packages no SoapySDR equivalent, so this is it. Operator-invoked, no unit.
-install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-sdr-fm" \
-	"${ROOTFS_DIR}/usr/local/sbin/aryaos-sdr-fm"
-
 ## Radios: WiFi hotspot control + EMCON/radio-silence (Cockpit-driven)
 install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-radio" "${ROOTFS_DIR}/usr/local/sbin/aryaos-radio"
 install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-radio-silence.service" \
@@ -233,7 +219,7 @@ for unit in aryaos-crash-guard.service aryaos-safe-mode.service aryaos-boot-stab
 done
 # Safe-mode gate: sensor/SDR services must not start while /etc/aryaos/safe-mode
 # exists (kept in sync with aryaos-safe-mode MANAGED_UNITS / aryaos-role).
-for svc in readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in readsb dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install -v -D -m 0644 "${SHARED_FILES}/aryaos/systemd/safe-mode.conf" \
 		"${ROOTFS_DIR}/etc/systemd/system/${svc}.service.d/safe-mode.conf"
 done
@@ -254,12 +240,9 @@ install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-serial-assign.service"
 	"${ROOTFS_DIR}/etc/systemd/system/aryaos-serial-assign.service"
 
 ## Network SDR sharing (on-demand via `aryaos-sdr share`; NOT enabled by default,
-## firewall NOT opened — see the network-SDR docs). rtl_tcp per-dongle template +
-## SoapyRemote (all SoapySDR devices); firewalld service defs auto-install above.
+## firewall NOT opened; firewalld service definitions auto-install above).
 install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-rtltcp@.service" \
 	"${ROOTFS_DIR}/etc/systemd/system/aryaos-rtltcp@.service"
-install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-soapyremote.service" \
-	"${ROOTFS_DIR}/etc/systemd/system/aryaos-soapyremote.service"
 ## Reapply persisted per-dongle SDR jobs at boot.
 install -v -m 0644 "${SHARED_FILES}/aryaos/systemd/aryaos-sdr-tasks.service" \
 	"${ROOTFS_DIR}/etc/systemd/system/aryaos-sdr-tasks.service"
