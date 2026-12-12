@@ -203,9 +203,9 @@ class SerialRoleWiringTestCase(unittest.TestCase):
         verifier = (
             pathlib.Path(__file__).parent.parent / "scripts/verify-image.sh"
         ).read_text()
-        self.assertIn(
-            "dpkg --force-confmiss --force-confnew --configure -a", verifier
-        )
+        self.assertIn("'dpkg --configure -a' /usr/local/sbin/aryaos-factory-reset", verifier)
+        self.assertIn("'Dpkg::Options::=--force-confmiss' /usr/local/sbin/aryaos-factory-reset", verifier)
+        self.assertNotIn("dpkg --force-confmiss --force-confnew --configure -a", verifier)
 
         safe_mode = (
             pathlib.Path(__file__).parent.parent
