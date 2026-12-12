@@ -591,6 +591,23 @@ require_grep 'rm -f /etc/sudoers.d/aryaos-lab' /usr/local/sbin/aryaos-zeroize "z
 require_path /etc/systemd/system/aryaos-factory-reset.service
 require_path /etc/systemd/system/aryaos-zeroize.service
 require_path /usr/share/aryaos/defaults/cotbridge.ini
+# Every managed gateway default must be bundled from the installed package.
+# Package conffile metadata is independent of mutable /etc/default bytes.
+for pkg in adsbcot dronecot lincot cotbridge; do
+    bundle="${MNT}/usr/share/aryaos/defaults/gateway/${pkg}"
+    version="$(dpkg-query --admindir="${MNT}/var/lib/dpkg" -W -f='${Version}' "${pkg}" 2>/dev/null || true)"
+    bundled_version="$(awk -v name="${pkg}" '$1 == name {print $2}' \
+        "${MNT}/usr/share/aryaos/defaults/gateway/versions" 2>/dev/null || true)"
+    packaged_md5="$(dpkg-query --admindir="${MNT}/var/lib/dpkg" -W -f='${Conffiles}' "${pkg}" 2>/dev/null \
+        | awk -v path="/etc/default/${pkg}" '$1 == path {print $2}' || true)"
+    bundled_md5="$(md5sum "${bundle}" 2>/dev/null | awk '{print $1}' || true)"
+    if [[ -n "${version}" && "${version}" == "${bundled_version}" \
+        && -n "${packaged_md5}" && "${packaged_md5}" == "${bundled_md5}" ]]; then
+        ok "${pkg} bundled default equals installed package conffile"
+    else
+        fail "${pkg} bundled default missing or differs from installed package conffile"
+    fi
+done
 
 # Radios: WiFi hotspot control + EMCON/radio-silence (Cockpit -> AryaOS Site)
 require_path /usr/local/sbin/aryaos-radio
