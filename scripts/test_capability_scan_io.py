@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Regression tests for bounded serial I/O during capability discovery."""
 
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import os
 import time
 import unittest
@@ -17,6 +19,27 @@ spec = importlib.util.spec_from_loader(
 )
 scanner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scanner)
+
+
+class ScannerCliTestCase(unittest.TestCase):
+    def test_caps_prints_verified_sensors_with_retired_units_absent(self):
+        """A sensor scan must reach --caps even without retired service units."""
+        report = {
+            "capabilities": {"adsb": {}, "rid": {}, "ais": {}, "sik": {}},
+            "hardware": {"ais_serial": None, "silent_ais_serial": None},
+            "detected": ["adsb", "rid"],
+            "auto_apply": ["adsb", "rid"],
+        }
+        output = io.StringIO()
+        with mock.patch.object(scanner, "scan", return_value=report), mock.patch.object(
+            scanner.Path, "is_file", return_value=False
+        ), mock.patch(
+            "sys.argv", ["aryaos-capability-scan", "--caps"]
+        ), contextlib.redirect_stdout(output):
+            self.assertEqual(scanner.main(), 0)
+        self.assertEqual(output.getvalue(), "adsb rid\n")
+        self.assertNotIn("ais", report["capabilities"])
+        self.assertNotIn("sik", report["capabilities"])
 
 
 class SerialIoTestCase(unittest.TestCase):
