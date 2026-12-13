@@ -710,11 +710,21 @@ def _gather_lsusb_extra(devices):
 def _gather_sdr_services(devices):
     if not (os.path.isfile(SYSTEMCTL) and os.access(SYSTEMCTL, os.X_OK)):
         return
+    caps = read_capabilities()
+    if not any(cap in caps for cap in ("adsb", "uat")):
+        return
     services = (
         ("dump978-fa", "UAT 978 MHz (dump978-fa)"),
         ("readsb", "readsb ADS-B decoder"),
     )
+    adsbee_without_uat = (
+        "adsb" in caps and "uat" not in caps and read_adsb_source() == "adsbee"
+    )
     for unit, desc in services:
+        if unit == "readsb" and "adsb" not in caps:
+            continue
+        if unit == "dump978-fa" and adsbee_without_uat:
+            continue
         out, code, _ = run([SYSTEMCTL, "is-active", unit], timeout=2)
         active = out.strip() == "active" and code == 0
         devices.append(
@@ -1095,6 +1105,22 @@ def gather_gps():
         out["grid"] = maidenhead(lat, lon)
 
     return out
+
+
+def read_adsb_source():
+    """Read the last literal ADS-B source setting without running the config."""
+    key = "ARYAOS_ADSB_1090_SOURCE="
+    value = ""
+    try:
+        with open(SITE_CONFIG, encoding="utf-8", errors="replace") as config:
+            for line in config:
+                if line.startswith(key):
+                    value = line[len(key):].rstrip("\n")
+    except OSError:
+        return ""
+    if len(value) >= 2 and value[0] in "\"'" and value[-1] == value[0]:
+        value = value[1:-1]
+    return value if value == "adsbee" else ""
 
 
 def read_capabilities():
