@@ -44,7 +44,7 @@ Full list: [Ports & protocols](reference/ports.md).
 | Air | UAT, 978 MHz | `dump978-fa` > ADSBCOT |
 | Drone | Remote ID / Open Drone ID (ASTM) | [DroneCOT](reference/software-suite.md) |
 | Drone | DJI DroneID | DJICOT |
-| Position | NMEA / `gpsd` | [GPSCOT](reference/software-suite.md), LINCOT |
+| Position | NMEA / `gpsd` | [LINCOT](reference/software-suite.md) |
 | TAK | Cursor on Target (CoT) - XML & Protobuf | [PyTAK](reference/software-suite.md#pytak) / all gateways |
 | TAK | Mesh SA multicast | [COTBridge](reference/software-suite.md#cotbridge) |
 | TAK | TAK Server streaming (TLS/TCP) | COTBridge lanes |

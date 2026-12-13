@@ -14,7 +14,7 @@ The single most important thing this file sets is where local feeders send CoT -
 
 ```mermaid
 flowchart LR
-  feeders[Feeders<br/>adsbcot, dronecot, lincot, gpscot] -->|COT_URL<br/>udp+wo://127.0.0.1:28087| cotbridge[(COTBridge hub)]
+  feeders[Feeders<br/>adsbcot, dronecot, lincot] -->|COT_URL<br/>udp+wo://127.0.0.1:28087| cotbridge[(COTBridge hub)]
   cotbridge -->|lane| mesh[Mesh SA<br/>239.2.3.1:6969]
   cotbridge -.->|lane| tak[TAK Server]
 ```
@@ -49,7 +49,7 @@ See [Radios & SDRs](./radios-sdr.md) for the serial conventions and decoder-swit
 | `PYTAK_MULTICAST_LOCAL_ADDR` | `10.41.0.1` | Legacy single-interface setting, used only when the plural setting is absent. `0.0.0.0` lets Linux select one route. It does not mean all interfaces. |
 | `ARYAOS_IPV4LL_FALLBACK` | `1` | Enable Ethernet without DHCP on profiles that use automatic addressing. Manage with the AryaOS Site card or `aryaos-ipv4ll`. |
 | `WIFI_AP_IP` | `10.41.0.1` | **Deprecated** legacy setting. |
-| `AOS_SERVICES` | `"cotbridge gpscot lincot adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"` | Gateway services eligible for restart after network or site changes. |
+| `AOS_SERVICES` | `"cotbridge lincot adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"` | Gateway services eligible for restart after network or site changes. |
 
 !!! note "AOS_SERVICES and the Site page"
     The **Save & restart sensors** button uses `AOS_SERVICES`. The Sensor services card uses the complete health inventory.
