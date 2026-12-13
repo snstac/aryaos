@@ -130,6 +130,30 @@
   margin: 0 auto;
 }
 
+/* ── TAK destination ──────────────────────────────────────────────────── */
+.aos-v2-cot-target {
+  font-family: var(--aos-label);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--aos-muted);
+  border: var(--sns-rule) solid var(--aos-panel-border);
+  border-radius: var(--sns-radius);
+  padding: 0.55rem 0.85rem;
+  margin: 0 0 var(--sns-gutter);
+  background: var(--aos-panel-2);
+}
+
+.aos-v2-cot-target strong {
+  color: var(--aos-text);
+}
+
+.aos-v2-cot-target small {
+  display: block;
+  font-family: var(--aos-mono);
+  font-size: 0.68rem;
+  overflow-wrap: anywhere;
+}
+
 /* ── Tile grid ───────────────────────────────────────────────────────── */
 
 .aos-tile-grid {
