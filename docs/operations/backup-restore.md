@@ -89,7 +89,7 @@ Backups are written to **`/var/lib/aryaos/backups/`** as
     The prompt).
 
 The restore validates the archive, unpacks it in place preserving permissions. Ownership, runs
-`systemctl daemon-reload`, and does a `try-restart` of the CoT fleet (`cotbridge`, `gpscot`,
+`systemctl daemon-reload`, and does a `try-restart` of the CoT fleet (`cotbridge`,
 `lincot`, `adsbcot`, and `dronecot` instances) plus `lighttpd`.
 
 !!! warning "Restore is additive"
