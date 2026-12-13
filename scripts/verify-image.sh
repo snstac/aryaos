@@ -480,6 +480,8 @@ require_path /etc/systemd/system/multi-user.target.wants/fail2ban.service
 require_grep 'zone=trusted' /etc/NetworkManager/system-connections/aryaos-antsdr.nmconnection "AntSDR link in trusted firewall zone"
 require_path /usr/local/sbin/aryaos-web-tls-init
 require_path /etc/systemd/system/aryaos-web-tls-init.service
+require_path /etc/systemd/system/aryaos-web-tls-init.timer
+require_path /etc/systemd/system/timers.target.wants/aryaos-web-tls-init.timer
 require_path /etc/systemd/system/multi-user.target.wants/aryaos-web-tls-init.service
 require_grep 'web-tls-regenerated' /usr/local/sbin/aryaos-web-tls-init \
 	"deferred helper mints the per-device web TLS cert"
@@ -573,7 +575,7 @@ require_grep 'aryaos-serial-assign' /usr/local/sbin/aryaos-serial-hotplug "hotpl
 
 # Lifecycle helpers (Cockpit -> AryaOS Site: backup/restore, factory reset, zeroize)
 require_path /usr/local/sbin/aryaos-config-backup
-require_grep 'make-ssl-cert generate-default-snakeoil --force-overwrite' /usr/local/sbin/aryaos-config-backup "backup restore repairs missing per-device web TLS"
+require_grep '/usr/local/sbin/aryaos-web-tls-init' /usr/local/sbin/aryaos-config-backup "backup restore repairs missing per-device web TLS"
 require_grep 'snakeoil-combined.pem' /usr/local/sbin/aryaos-config-backup "backup restore reinstalls the lighttpd certificate"
 require_path /usr/local/sbin/aryaos-factory-reset
 require_grep '\.capabilities-autodetected' /usr/local/sbin/aryaos-factory-reset "factory reset re-arms hardware discovery"

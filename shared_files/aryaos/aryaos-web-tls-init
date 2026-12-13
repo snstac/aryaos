@@ -1,21 +1,126 @@
-#!/bin/bash
-# Mint the per-device portal certificate only after the boot clock attempt.
+#!/usr/bin/python3
+"""Mint a device-local HTTPS leaf and reconcile its IP SANs on DHCP changes.
 
-set -euo pipefail
+The self-signed leaf changes on renewal, so clients pinning its exact bytes
+must re-trust it. Never replace an older, unmarked/customized identity merely
+because an address changed. No private key is written to logs.
+"""
+import argparse
+import grp
+import hashlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import re
+import ssl
+import subprocess
+import tempfile
 
-MARKER="/etc/aryaos/.web-tls-regenerated"
-[[ -f "${MARKER}" ]] && exit 0
-command -v make-ssl-cert >/dev/null 2>&1 || exit 0
 
-make-ssl-cert generate-default-snakeoil --force-overwrite
-(
-	umask 077
-	install -d -m 0755 /etc/lighttpd/ssl
-	cat /etc/ssl/certs/ssl-cert-snakeoil.pem /etc/ssl/private/ssl-cert-snakeoil.key \
-		>/etc/lighttpd/ssl/snakeoil-combined.pem.tmp
-	mv -f /etc/lighttpd/ssl/snakeoil-combined.pem.tmp /etc/lighttpd/ssl/snakeoil-combined.pem
-)
-chmod 0640 /etc/lighttpd/ssl/snakeoil-combined.pem
-chgrp ssl-cert /etc/lighttpd/ssl/snakeoil-combined.pem 2>/dev/null || true
-touch "${MARKER}"
-echo "Per-device web TLS certificate generated after the boot clock attempt."
+def addresses(ip_json):
+    values = set()
+    for interface in json.loads(ip_json):
+        if interface.get("ifname") == "lo":
+            continue
+        for entry in interface.get("addr_info", []):
+            if entry.get("family") not in ("inet", "inet6"):
+                continue
+            try:
+                ip = ipaddress.ip_address(entry["local"].split("%", 1)[0])
+            except (KeyError, ValueError):
+                continue
+            if not ip.is_loopback and not ip.is_unspecified:
+                values.add(str(ip))
+    return sorted(values)
+
+
+def run(*args):
+    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    # Fixture overrides are restricted to an isolated root, never used by the unit.
+    parser.add_argument("--root", default="/")
+    parser.add_argument("--hostname")
+    parser.add_argument("--ip-json")
+    args = parser.parse_args()
+    root = Path(args.root)
+    marker = root / "etc/aryaos/.web-tls-regenerated"
+    pem = root / "etc/lighttpd/ssl/snakeoil-combined.pem"
+    cert = root / "etc/ssl/certs/ssl-cert-snakeoil.pem"
+    key = root / "etc/ssl/private/ssl-cert-snakeoil.key"
+    hostname = args.hostname or run("hostname", "-s").strip().lower()
+    if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", hostname):
+        raise ValueError("invalid node hostname for TLS certificate")
+    ip_json = args.ip_json if args.ip_json is not None else run("ip", "-j", "address", "show")
+    ips = addresses(ip_json)
+    desired = {("DNS", hostname), ("DNS", hostname + ".local")}
+    desired.update(("IP Address", address) for address in ips)
+    recorded = marker.read_text().strip() if marker.exists() else ""
+    managed = recorded.startswith("managed-san-v1:")
+    # Older first-boot leaves and operator identities must not silently rotate.
+    if pem.is_file() and marker.exists() and not managed:
+        return
+    if managed and pem.is_file() and cert.is_file():
+        digest = hashlib.sha256(cert.read_bytes()).hexdigest()
+        if recorded != "managed-san-v1:" + digest or not pem.read_bytes().startswith(cert.read_bytes()):
+            return  # The operator replaced the leaf: leave the custom identity alone.
+
+        try:
+            parsed = ssl._ssl._test_decode_cert(str(cert))
+            present = {(kind, str(ipaddress.ip_address(value)) if kind == "IP Address" else value)
+                       for kind, value in parsed.get("subjectAltName", ())}
+            if present == desired:
+                return
+        except (OSError, ValueError, ssl.SSLError):
+            pass
+    cert.parent.mkdir(parents=True, exist_ok=True)
+    key.parent.mkdir(parents=True, exist_ok=True)
+    pem.parent.mkdir(parents=True, exist_ok=True)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    os.umask(0o077)
+    temporary = []
+    try:
+        def temp(directory):
+            fd, name = tempfile.mkstemp(prefix=".aryaos-tls-", dir=directory)
+            os.close(fd)
+            temporary.append(Path(name))
+            return Path(name)
+
+        new_key = None
+        if not managed or not key.is_file():
+            new_key = temp(key.parent)
+            run("openssl", "genrsa", "-out", str(new_key), "2048")
+        signing_key = new_key or key
+        new_cert = temp(cert.parent)
+        san = ",".join(["DNS:" + hostname, "DNS:" + hostname + ".local"]
+                       + ["IP:" + value for value in ips])
+        run("openssl", "req", "-new", "-x509", "-sha256", "-days", "3650",
+            "-key", str(signing_key), "-out", str(new_cert),
+            "-subj", "/CN=" + hostname, "-addext", "subjectAltName=" + san)
+        new_pem = temp(pem.parent)
+        new_pem.write_bytes(new_cert.read_bytes() + signing_key.read_bytes())
+        if new_key:
+            os.chmod(new_key, 0o600)
+            os.replace(new_key, key)
+        os.chmod(new_pem, 0o640)
+        if root == Path("/"):
+            os.chown(new_pem, 0, grp.getgrnam("ssl-cert").gr_gid)
+        certificate_digest = hashlib.sha256(new_cert.read_bytes()).hexdigest()
+        os.replace(new_cert, cert)
+        os.replace(new_pem, pem)
+        marker.write_text("managed-san-v1:" + certificate_digest + "\n")
+        if root == Path("/") and subprocess.run(
+                ["systemctl", "is-active", "--quiet", "lighttpd.service"],
+                check=False).returncode == 0:
+            subprocess.run(["systemctl", "try-reload-or-restart", "lighttpd.service"], check=True)
+        print("Device web TLS certificate reconciled (self-signed trust still required).")
+    finally:
+        for path in temporary:
+            path.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()

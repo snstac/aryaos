@@ -1,0 +1,10 @@
+[Unit]
+Description=AryaOS: reconcile web certificate SANs after address changes
+
+[Timer]
+OnBootSec=8min
+OnUnitActiveSec=5min
+Unit=aryaos-web-tls-init.service
+
+[Install]
+WantedBy=timers.target

@@ -9,7 +9,6 @@ Before=lighttpd.service
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
 ExecStart=/usr/local/sbin/aryaos-web-tls-init
 
 [Install]
