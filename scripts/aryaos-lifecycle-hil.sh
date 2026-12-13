@@ -112,7 +112,10 @@ wait_for_ssh() {
 
 config_digest() {
 	local host="$1"
-	remote "${host}" "sudo -n sh -c 'for p in /etc/aryaos /etc/cotbridge.ini /etc/cotbridge /etc/default/*cot*; do [ ! -e \"\$p\" ] || find \"\$p\" -type f -print0; done | sort -z | xargs -0 sha256sum'" \
+	# The first-boot sensor scan increments this retry counter on a reboot
+	# when no hardware is found. It is runtime state, not a restored setting.
+	# Exclude only this exact file; hash every other AryaOS and gateway file.
+	remote "${host}" "sudo -n sh -c 'for p in /etc/aryaos /etc/cotbridge.ini /etc/cotbridge /etc/default/*cot*; do [ ! -e \"\$p\" ] || find \"\$p\" -type f ! -path /etc/aryaos/.capabilities-autodetect-tries -print0; done | sort -z | xargs -0 sha256sum'" \
 		| sha256sum | awk '{print $1}'
 }
 
