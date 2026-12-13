@@ -25,6 +25,23 @@ with mock.patch.object(sys, "path", [str(Path(__file__).parents[1] / "shared_fil
 
 
 class CapabilitiesResponseTestCase(unittest.TestCase):
+    def test_relay_radios_do_not_report_sensor_decoders_down(self):
+        with mock.patch.object(PORTAL, "read_capabilities", return_value=[]), mock.patch.object(
+            PORTAL, "SYSTEMCTL", sys.executable
+        ), mock.patch.object(PORTAL, "run", return_value=("inactive", 3, "")):
+            devices = []
+            PORTAL._gather_sdr_services(devices)
+        self.assertFalse(any(dev["state"] == "down" for dev in devices))
+
+    def test_in_role_radio_failure_is_still_reported(self):
+        with mock.patch.object(PORTAL, "read_capabilities", return_value=["adsb", "uat"]), mock.patch.object(
+            PORTAL, "SYSTEMCTL", sys.executable
+        ), mock.patch.object(PORTAL, "run", return_value=("inactive", 3, "")):
+            devices = []
+            PORTAL._gather_sdr_services(devices)
+        self.assertEqual({dev["label"] for dev in devices if dev["state"] == "down"},
+                         {"readsb", "dump978-fa"})
+
     def test_target_only_exposes_public_multicast(self):
         mesh = "udp+wo://239.2.3.1:6969"
         self.assertEqual(self.cgi_response(None, mesh).get("cot_target"), {

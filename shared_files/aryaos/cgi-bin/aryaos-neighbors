@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 
@@ -20,9 +21,10 @@ def main() -> int:
         with open(CACHE_PATH, encoding="utf-8") as fp:
             payload = json.load(fp)
     except (OSError, json.JSONDecodeError) as exc:
+        logging.warning("Neighbor cache is unavailable: %s", exc)
         payload = {
             "ok": False,
-            "error": str(exc),
+            "error": None,
             "updated_at": int(time.time()),
             "items": [],
         }

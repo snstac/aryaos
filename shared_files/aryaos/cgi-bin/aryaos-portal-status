@@ -710,11 +710,16 @@ def _gather_lsusb_extra(devices):
 def _gather_sdr_services(devices):
     if not (os.path.isfile(SYSTEMCTL) and os.access(SYSTEMCTL, os.X_OK)):
         return
+    caps = read_capabilities()
+    if not any(cap in caps for cap in ("adsb", "uat")):
+        return
     services = (
         ("dump978-fa", "UAT 978 MHz (dump978-fa)"),
         ("readsb", "readsb ADS-B decoder"),
     )
     for unit, desc in services:
+        if unit == "readsb" and "adsb" not in caps:
+            continue
         out, code, _ = run([SYSTEMCTL, "is-active", unit], timeout=2)
         active = out.strip() == "active" and code == 0
         devices.append(

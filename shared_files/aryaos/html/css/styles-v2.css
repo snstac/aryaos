@@ -60,6 +60,12 @@
   gap: 0.75rem;
 }
 
+/* Keep the admin control in view on narrow phones. The detailed view
+   still shows the hostname in Connection. */
+@media (max-width: 480px) {
+  .aos-appbar-v2-host { display: none; }
+}
+
 /* Gear / settings icon button */
 .aos-v2-settings-btn {
   display: flex;
