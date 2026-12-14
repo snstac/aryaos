@@ -18,7 +18,7 @@ class CutoverReplay(unittest.TestCase):
             snapshot = root / "snapshot"
             snapshot.mkdir()
             migrate = root / "migrate"
-            migrate.write_text("#!/bin/sh\nprintf 'migrated\\n' >> \"$FIXTURE/log\"\n")
+            migrate.write_text("#!/bin/sh\nprintf 'migrated\\n' >> \"$FIXTURE/log\"\nsed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=1/' \"$FIXTURE/candidate\"\n")
             migrate.chmod(0o700)
             site = root / "site"
             site.write_text('AOS_SERVICES="cotbridge lincot"\n' if inventory else 'OTHER=keep\n')
@@ -46,6 +46,9 @@ systemctl() {
     'is-enabled lincot.service') printf 'enabled\\n';;
     'is-active lincot.service') printf 'active\\n';;
     'daemon-reload') if [ "$FAILURE" = interrupt ] && [ ! -e "$FIXTURE/interrupted" ]; then touch "$FIXTURE/interrupted"; exit 97; fi ;;
+    'start gutcheck.service') if [ "$FAILURE" = activation ]; then printf 'inactive\\n' > "$FIXTURE/publisher"; return 1; fi; printf 'gutcheck\\n' > "$FIXTURE/publisher" ;;
+    'start lincot.service'|'enable --now lincot.service') printf 'lincot\\n' > "$FIXTURE/publisher" ;;
+    'is-active gutcheck.service') if [ -e "$FIXTURE/publisher" ] && [ "$(cat "$FIXTURE/publisher")" = gutcheck ]; then printf 'active\\n'; else printf 'inactive\\n'; return 3; fi ;;
     'disable --now lincot.service') if [ "$FAILURE" = stop ]; then return 1; fi ;;
     'mask lincot.service') if [ "$FAILURE" = mask ]; then return 1; fi ;;
   esac
@@ -57,8 +60,30 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
             def invoke():
                 return subprocess.run(["sh", "-c", manager + branch], env=env,
                                       text=True, capture_output=True)
+            if failure == "rollback":
+                (snapshot / "prior-systemd").write_text("enabled\nactive\n")
+                (snapshot / "complete").touch()
+                candidate.write_text("POSITION_ENABLED=0\n")
+                (root / "log").write_text("manual rollback\n")
+                rollback = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+                checkpoint_clear = next(line for line in rollback.splitlines()
+                                        if line.startswith('rm -f "$snapshot/complete"'))
+                cleared = subprocess.run(["sh", "-c", 'snapshot="$FIXTURE/snapshot"\n' + checkpoint_clear],
+                                         env=env, capture_output=True, text=True)
+                self.assertEqual(cleared.returncode, 0, cleared.stderr)
+                self.assertFalse((snapshot / "prior-systemd").exists())
             first = invoke()
-            if failure == "interrupt":
+            if failure == "rollback":
+                self.assertEqual(first.returncode, 0, first.stderr)
+                self.assertIn("migrated", (root / "log").read_text())
+                self.assertIn("POSITION_ENABLED=1", candidate.read_text())
+                self.assertTrue((snapshot / "complete").exists())
+            elif failure == "activation":
+                self.assertNotEqual(first.returncode, 0)
+                self.assertEqual((root / "publisher").read_text().strip(), "lincot")
+                self.assertFalse((snapshot / "complete").exists())
+                self.assertEqual(site.read_text(), 'AOS_SERVICES="cotbridge lincot"\n')
+            elif failure == "interrupt":
                 self.assertEqual(first.returncode, 97, first.stderr)
                 self.assertNotIn("start gutcheck.service", (root / "log").read_text())
                 second = invoke()
@@ -81,6 +106,12 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 second = invoke()
                 self.assertEqual(second.returncode, 0, second.stderr)
                 self.assertIn("gutcheck", site.read_text())
+
+    def test_activation_failure_restores_the_prior_publisher(self):
+        self.replay("activation")
+
+    def test_configure_after_manual_rollback_remigrates_position(self):
+        self.replay("rollback")
 
     def test_interrupted_configure_retries_without_re_migrating(self):
         self.replay("interrupt")

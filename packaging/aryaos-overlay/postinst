@@ -301,6 +301,22 @@ case "$1" in
         fi
         old_enabled="$(sed -n '1p' "$snapshot")"
         old_active="$(sed -n '2p' "$snapshot")"
+        restore_previous_publisher() {
+          systemctl stop gutcheck.service 2>/dev/null || true
+          if [ "$old_enabled" = not-found ]; then
+            return 0
+          fi
+          systemctl unmask lincot.service 2>/dev/null || return 1
+          case "$old_enabled" in
+            enabled|enabled-runtime) systemctl enable lincot.service 2>/dev/null || return 1 ;;
+            disabled|static|indirect) systemctl disable lincot.service 2>/dev/null || return 1 ;;
+            masked|masked-runtime) systemctl mask lincot.service 2>/dev/null || return 1 ;;
+          esac
+          if [ "$old_active" = active ]; then
+            systemctl start lincot.service 2>/dev/null || return 1
+            systemctl is-active --quiet lincot.service 2>/dev/null || return 1
+          fi
+        }
         systemctl daemon-reload || true
         case "$old_enabled" in
           disabled|masked|masked-runtime)
@@ -308,14 +324,22 @@ case "$1" in
           *) systemctl enable gutcheck.service 2>/dev/null || true ;;
         esac
         if [ -d /run/systemd/system ]; then
-          if ! systemctl start gutcheck.service 2>/dev/null; then
-            printf '%s\n' 'aryaos-overlay: GutCheck activation failed; cutover incomplete.' >&2
+          if ! systemctl start gutcheck.service 2>/dev/null \
+            || ! systemctl is-active --quiet gutcheck.service 2>/dev/null; then
+            if ! restore_previous_publisher; then
+              printf '%s\n' 'aryaos-overlay: GutCheck activation failed; LINCOT restoration also failed.' >&2
+            else
+              printf '%s\n' 'aryaos-overlay: GutCheck activation failed; LINCOT restored.' >&2
+            fi
             exit 1
           fi
           if [ "$old_enabled" != not-found ] \
             && ! systemctl disable --now lincot.service 2>/dev/null; then
-            systemctl stop gutcheck.service 2>/dev/null || true
-            printf '%s\n' 'aryaos-overlay: LINCOT stop/disable failed; cutover incomplete.' >&2
+            if ! restore_previous_publisher; then
+              printf '%s\n' 'aryaos-overlay: LINCOT stop/disable failed; restoration also failed.' >&2
+            else
+              printf '%s\n' 'aryaos-overlay: LINCOT stop/disable failed; LINCOT restored.' >&2
+            fi
             exit 1
           fi
         elif [ "$old_enabled" != not-found ] \
@@ -324,11 +348,11 @@ case "$1" in
           exit 1
         fi
         if ! systemctl mask lincot.service 2>/dev/null; then
-          systemctl stop gutcheck.service 2>/dev/null || true
-          if [ "$old_active" = active ]; then
-            systemctl enable --now lincot.service 2>/dev/null || true
+          if ! restore_previous_publisher; then
+            printf '%s\n' 'aryaos-overlay: LINCOT mask failed; restoration also failed.' >&2
+          else
+            printf '%s\n' 'aryaos-overlay: LINCOT mask failed; LINCOT restored.' >&2
           fi
-          printf '%s\n' 'aryaos-overlay: LINCOT mask failed; cutover incomplete.' >&2
           exit 1
         fi
         if [ -f "$aryaos_config" ]; then

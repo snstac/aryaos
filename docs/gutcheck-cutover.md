@@ -16,9 +16,9 @@ Set `POSITION_ENABLED=0` to stop the position output. This does not stop GutChec
 
 ## Optional link discovery and detail
 
-Discovery is off by default. Enable `DISCOVERY_ENABLED=1` only for a trusted link. It can announce the device on that link. Keep it off on untrusted networks.
+Discovery is off by default. Set `DISCOVERY_ENABLED=1` and `DISCOVERY_INTERFACE=<trusted-interface>` to select a trusted link. Keep discovery off on untrusted networks.
 
-Rich capability and health detail is off by default. Set `POSITION_DETAIL_ENABLED=1` only after you set COTBridge to a designated TAK destination. Do not send rich detail to a multicast output. The detail producer reads local device state. It does not prove that a remote TAK destination received a marker.
+Rich capability and health detail is off by default. Set `POSITION_DETAIL_ENABLED=1` only after approving a separate TLS destination. Set `POSITION_DETAIL_COT_URL=tls://<approved-host>:<port>` and set `POSITION_DETAIL_APPROVED_URL` to the same URL. An optional detail connection failure does not stop ordinary position output. Never use the local COTBridge ingress as the detail destination. Check receipt at the approved destination. Local queue status does not prove receipt.
 
 ## Upgrade and rollback
 
