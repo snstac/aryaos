@@ -33,6 +33,67 @@ class WebTlsTest(unittest.TestCase):
         return subprocess.check_output(["openssl", "x509", "-in", str(self.cert),
                                         "-noout", "-ext", "subjectAltName"], text=True)
 
+    def san_entries(self):
+        lines = self.san().splitlines()[1:]
+        return {entry.strip() for line in lines for entry in line.split(",") if entry.strip()}
+
+    def identity_check(self, kind, value):
+        # OpenSSL's own host name or IP matching against the minted leaf, which is
+        # its only trust anchor. Only the exit status and the error line are used.
+        flag = {"dns": "-verify_hostname", "ip": "-verify_ip"}[kind]
+        return subprocess.run(["openssl", "verify", "-no-CApath", "-no-CAstore",
+                               "-CAfile", str(self.cert), flag, value, str(self.cert)],
+                              capture_output=True, text=True)
+
+    def assertIdentityMatches(self, kind, value):
+        result = self.identity_check(kind, value)
+        self.assertEqual(result.returncode, 0, f"{value} should match: {result.stderr}")
+
+    def assertIdentityDoesNotMatch(self, kind, value):
+        result = self.identity_check(kind, value)
+        self.assertNotEqual(result.returncode, 0, f"{value} should not match")
+        mismatch = {"dns": "hostname mismatch", "ip": "IP address mismatch"}[kind]
+        self.assertIn(mismatch, result.stdout + result.stderr)
+
+    def test_minted_leaf_matches_only_its_own_names_and_addresses(self):
+        self.run_helper("192.0.2.7 2001:db8::7")
+        for kind, value in (("dns", "aryaos-55ef"), ("dns", "aryaos-55ef.local"),
+                            ("ip", "192.0.2.7"), ("ip", "2001:db8::7")):
+            with self.subTest(match=value):
+                self.assertIdentityMatches(kind, value)
+        for kind, value in (("dns", "aryaos-99aa"), ("dns", "aryaos-99aa.local"),
+                            ("ip", "192.0.2.8"), ("ip", "2001:db8::8")):
+            with self.subTest(mismatch=value):
+                self.assertIdentityDoesNotMatch(kind, value)
+        self.assertEqual(self.san_entries(), {
+            "DNS:aryaos-55ef", "DNS:aryaos-55ef.local",
+            "IP Address:192.0.2.7", "IP Address:2001:DB8:0:0:0:0:0:7"})
+
+    def test_loopback_and_unspecified_addresses_are_not_minted(self):
+        data = [
+            {"ifname": "lo", "addr_info": [
+                {"family": "inet", "local": "127.0.0.1"},
+                {"family": "inet6", "local": "::1"}]},
+            {"ifname": "eth0", "addr_info": [
+                {"family": "inet", "local": "0.0.0.0"},
+                {"family": "inet6", "local": "::"},
+                {"family": "inet", "local": "127.0.1.1"},
+                {"family": "inet6", "local": "::1"},
+                {"family": "inet", "local": "192.0.2.7"}]},
+        ]
+        subprocess.run(["python3", str(HELPER), "--root", str(self.root),
+                        "--hostname", "aryaos-55ef", "--ip-json", json.dumps(data)],
+                       capture_output=True, text=True, check=True)
+        for kind, value in (("dns", "aryaos-55ef"), ("dns", "aryaos-55ef.local"),
+                            ("ip", "192.0.2.7")):
+            with self.subTest(match=value):
+                self.assertIdentityMatches(kind, value)
+        for address in ("127.0.0.1", "::1", "127.0.1.1", "0.0.0.0", "::"):
+            with self.subTest(omitted=address):
+                self.assertIdentityDoesNotMatch("ip", address)
+        self.assertEqual(self.san_entries(), {
+            "DNS:aryaos-55ef", "DNS:aryaos-55ef.local", "IP Address:192.0.2.7"})
+
     def test_initial_identity_and_permissions(self):
         self.run_helper("192.0.2.7 2001:db8::7 169.254.2.3")
         san = self.san()
