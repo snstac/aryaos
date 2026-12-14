@@ -28,8 +28,11 @@ Use a factory reset to recover from a configuration problem or to prepare a devi
       If first-boot setup runs, it regenerates the
       [`DEVICE_SUFFIX`](../reference/glossary.md#device_suffix), hostname, and
       per-device web TLS certificate. It can require a password change at the next login.
-    - **Sensor settings** - attempts to stop and disable the previous sensor services.
-      It clears the marker that prevents automatic sensor detection at startup.
+    - **Sensor settings** - stops and disables the previous sensor services.
+      It clears the automatic detection marker and retry counter. After restart, first boot scans attached hardware.
+      The scan can repeat three times before it writes detected capabilities to `ARYAOS_CAPABILITIES`.
+      If every scan is empty, first boot can retry on the next two starts.
+      Detection can miss attached hardware. Check the configured capabilities after startup.
     - **Safe-mode state** - attempts to clear safe mode and its boot counter.
       It also attempts to restore USB power.
     - **Local state** - drops update, support-bundle, and config-backup state
@@ -99,11 +102,12 @@ First-boot setup also checks attached sensors and configures their transports.
 
 ## Check the device after the reset
 
-1. If the device starts again, find it by its current address or hostname.
-2. Before you sign in remotely, verify the device identity and establish trust through your organization's approved procedure.
-3. For sign-in steps, see [First boot & first login](../get-started/first-boot.md).
-4. Check the device role and the settings that the device needs for operation.
-5. If the device does not start or you cannot sign in, see [Troubleshooting](../troubleshooting.md).
+1. After the reset restart, find the device by its current address or hostname. The suffix can change.
+2. Before remote sign-in, verify the device identity through your organization's approved procedure.
+3. Follow [First boot & first login](../get-started/first-boot.md) for sign-in.
+4. Check the configured `ARYAOS_CAPABILITIES` after the hardware scan completes.
+5. Check the required site settings, gateway defaults, and TAK connection.
+6. If startup or sign-in fails, see [Troubleshooting](../troubleshooting.md).
 
 Do not bypass a browser certificate warning or an SSH host key warning to regain access.
 

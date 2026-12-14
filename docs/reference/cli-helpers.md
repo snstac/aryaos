@@ -136,7 +136,7 @@ sudo aryaos-config-backup backup                 # full backup (includes secrets
 sudo aryaos-config-backup backup --no-secrets    # omit selected secrets
 sudo aryaos-config-backup restore FILE           # restore an archive (prompts to confirm)
 sudo aryaos-config-backup restore FILE --service # restore without prompting (Cockpit card)
-aryaos-config-backup list                         # list existing backups (JSON)
+sudo aryaos-config-backup list                    # list existing backups (JSON)
 ```
 
 - Archives land in `/var/lib/aryaos/backups/` as `aryaos-config_<hostname>_<timestamp>.tar.gz`, mode **`0600`** (dir `0700`). Keeps the **five newest**. Records the latest in `/var/lib/aryaos/config-backup.json`.

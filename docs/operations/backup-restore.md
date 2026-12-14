@@ -96,12 +96,16 @@ A completed restore does not verify that the services work.
 ## Check the device after a restore
 
 1. After a successful restore, start the device again to apply network and identity changes.
-2. If the address or hostname changed, use the current address or hostname.
+2. Find the device by its current address or hostname. A previous reset can change the suffix.
 3. If the certificate changed, verify it through your organization's approved procedure before you reconnect.
-4. Check the site settings, saved networks, device role, and TAK connection that you need.
-5. If the restore reports an error or you cannot reconnect, see [Troubleshooting](../troubleshooting.md).
+4. Check the site settings, saved networks, configured `ARYAOS_CAPABILITIES`, and TAK connection.
+5. Check the required services separately from the saved settings.
+6. If the restore reports an error or you cannot reconnect, see [Troubleshooting](../troubleshooting.md).
 
-A restore does not make the device an exact copy of the backup. A factory reset before a restore does not guarantee an exact copy either.
+A restore overlays saved files. Files outside the archive can remain.
+A factory reset before restore does not guarantee an exact copy of the earlier device.
+The lifecycle test excludes `/etc/aryaos/.capabilities-autodetect-tries` from its configuration digest because the counter can advance after restart.
+A matching digest does not prove that the services run or that TAK receives data.
 
 ## Migrating to a replacement box
 
