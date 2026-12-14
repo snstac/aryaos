@@ -77,7 +77,7 @@ wipe() {
 # 1. TAK / TLS key material (site, cotbridge, per-gateway, web).
 wipe /etc/aryaos/tls /etc/cotbridge/tls \
 	/etc/adsbcot/tls /etc/aiscot/tls /etc/dronecot/tls /etc/lincot/tls \
-	/etc/ssl/private/ssl-cert-snakeoil.key /etc/lighttpd/ssl
+	/etc/ssl/private/ssl-cert-snakeoil.key /etc/ssl/certs/ssl-cert-snakeoil.pem /etc/lighttpd/ssl
 echo "wiped TLS key material"
 
 # 2. SSH host keys (regenerated below so SSH still works after reboot).

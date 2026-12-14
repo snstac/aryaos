@@ -63,7 +63,7 @@ else
 	fail "support bundle secret-redaction guard is missing"
 fi
 
-if grep -Fq 'make-ssl-cert generate-default-snakeoil --force-overwrite' \
+if grep -Fq '/usr/local/sbin/aryaos-web-tls-init' \
 	/usr/local/sbin/aryaos-config-backup 2>/dev/null \
 	&& grep -Fq 'snakeoil-combined.pem' /usr/local/sbin/aryaos-config-backup 2>/dev/null; then
 	ok "backup restore repairs missing per-device web TLS"
