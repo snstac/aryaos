@@ -46,5 +46,7 @@ elif [ "$old_active" != inactive ] && [ "$old_active" != failed ]; then
     echo "Unknown previous LINCOT activity: $old_active" >&2
     exit 1
 fi
+# A later overlay configure can retry the cutover after manual rollback.
+rm -f "$snapshot/complete"
 # The snapshot is retained for audit and repeatability. A marker receipt at
 # the approved destination, not a successful systemctl call, proves rollback.

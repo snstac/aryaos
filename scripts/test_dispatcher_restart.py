@@ -20,13 +20,21 @@ class DispatcherRestartTest(unittest.TestCase):
         block = 'new_aos_services=' + block
         defaults = ROOT / 'shared_files/aryaos/aryaos-config.txt'
         with tempfile.TemporaryDirectory() as temp:
+            complete = Path(temp) / 'complete'
+            block = block.replace('/var/lib/aryaos/gutcheck-migration/complete', str(complete))
             config = Path(temp) / 'config'
             for before, after in [(OLD_STOCK_SERVICES, STOCK_SERVICES),
                                   ('custom-a lincot custom-b adsbcot', 'custom-a lincot custom-b adsbcot'),
                                   ('', ''), (None, STOCK_SERVICES)]:
                 with self.subTest(before=before):
+                    complete.unlink(missing_ok=True)
                     config.write_text('OTHER=unchanged\n' +
                                       (f'AOS_SERVICES="{before}"\n' if before is not None else ''))
+                    subprocess.run(['sh', '-ec', 'aryaos_config=$1; aryaos_defaults=$2;\n' + block,
+                                    'fixture', str(config), str(defaults)], check=True)
+                    if before == OLD_STOCK_SERVICES:
+                        self.assertIn(f'AOS_SERVICES="{before}"', config.read_text())
+                    complete.touch()
                     for _ in range(2):
                         subprocess.run(['sh', '-ec', 'aryaos_config=$1; aryaos_defaults=$2;\n' + block,
                                         'fixture', str(config), str(defaults)], check=True)

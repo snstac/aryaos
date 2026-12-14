@@ -1,0 +1,99 @@
+"""Rootless replay of the shipped postinst handoff under interruption/failure."""
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+POSTINST = Path(__file__).resolve().parents[1] / "packaging/aryaos-overlay/postinst"
+
+
+class CutoverReplay(unittest.TestCase):
+    def replay(self, failure, inventory=True):
+        src = POSTINST.read_text()
+        start = src.index("      if [ -x /usr/local/sbin/aryaos-gutcheck-migrate ]")
+        end = src.index("\n    fi", start)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snapshot = root / "snapshot"
+            snapshot.mkdir()
+            migrate = root / "migrate"
+            migrate.write_text("#!/bin/sh\nprintf 'migrated\\n' >> \"$FIXTURE/log\"\n")
+            migrate.chmod(0o700)
+            site = root / "site"
+            site.write_text('AOS_SERVICES="cotbridge lincot"\n' if inventory else 'OTHER=keep\n')
+            legacy = root / "legacy"
+            legacy.write_text("ENABLED=1\n")
+            candidate = root / "candidate"
+            candidate.write_text("POSITION_ENABLED=1\n")
+            branch = src[start:end]
+            for old, new in (
+                ("/var/lib/aryaos/gutcheck-migration", str(snapshot)),
+                ("/usr/local/sbin/aryaos-gutcheck-migrate", str(migrate)),
+                ("/usr/local/sbin/aryaos-gutcheck-rollback", str(root / "rollback")),
+                ("/etc/default/lincot", str(legacy)),
+                ("/etc/default/gutcheck", str(candidate)),
+                ("/run/systemd/system", str(snapshot)),
+            ):
+                branch = branch.replace(old, new)
+            self.assertNotIn("/etc/default/", branch)
+            self.assertNotIn("/usr/local/sbin/", branch)
+            manager = '''
+set -e
+systemctl() {
+  printf '%s\\n' "$*" >> "$FIXTURE/log"
+  case "$*" in
+    'is-enabled lincot.service') printf 'enabled\\n';;
+    'is-active lincot.service') printf 'active\\n';;
+    'daemon-reload') if [ "$FAILURE" = interrupt ] && [ ! -e "$FIXTURE/interrupted" ]; then touch "$FIXTURE/interrupted"; exit 97; fi ;;
+    'disable --now lincot.service') if [ "$FAILURE" = stop ]; then return 1; fi ;;
+    'mask lincot.service') if [ "$FAILURE" = mask ]; then return 1; fi ;;
+  esac
+}
+aryaos_config="$FIXTURE/site"
+new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
+'''
+            env = dict(os.environ, FIXTURE=tmp, FAILURE=failure)
+            def invoke():
+                return subprocess.run(["sh", "-c", manager + branch], env=env,
+                                      text=True, capture_output=True)
+            first = invoke()
+            if failure == "interrupt":
+                self.assertEqual(first.returncode, 97, first.stderr)
+                self.assertNotIn("start gutcheck.service", (root / "log").read_text())
+                second = invoke()
+                self.assertEqual(second.returncode, 0, second.stderr)
+                log = (root / "log").read_text()
+                self.assertIn("start gutcheck.service", log)
+                self.assertIn("mask lincot.service", log)
+                self.assertEqual(log.count("migrated"), 1)
+                self.assertIn("gutcheck", site.read_text())
+                third = invoke()
+                self.assertEqual(third.returncode, 0, third.stderr)
+                self.assertEqual(log, (root / "log").read_text())
+            else:
+                self.assertNotEqual(first.returncode, 0)
+                self.assertIn("LINCOT", first.stderr)
+                self.assertEqual(site.read_text(),
+                                 'AOS_SERVICES="cotbridge lincot"\n' if inventory else 'OTHER=keep\n')
+                self.assertIn("stop gutcheck.service", (root / "log").read_text())
+                env["FAILURE"] = "none"
+                second = invoke()
+                self.assertEqual(second.returncode, 0, second.stderr)
+                self.assertIn("gutcheck", site.read_text())
+
+    def test_interrupted_configure_retries_without_re_migrating(self):
+        self.replay("interrupt")
+
+    def test_missing_inventory_stays_unchanged_on_failed_mask_then_recovers(self):
+        self.replay("mask", inventory=False)
+
+    def test_failed_lincot_stop_refuses_inventory_change_then_retries(self):
+        self.replay("stop")
+
+    def test_failed_lincot_mask_refuses_inventory_change_then_retries(self):
+        self.replay("mask")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -112,8 +112,14 @@ case "$1" in
       # add services to a list the operator explicitly left empty.
       if [ -n "$new_aos_services" ]; then
         if ! grep -q '^AOS_SERVICES=' "$aryaos_config"; then
-          printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
-        elif [ "$configured_aos_services" = "$old_aos_services" ]; then
+          # An older box without an inventory keeps its old publisher until
+          # the handoff succeeds. Fresh images have no LINCOT conffile.
+          if [ ! -f /etc/default/lincot ] \
+            || [ -e /var/lib/aryaos/gutcheck-migration/complete ]; then
+            printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
+          fi
+        elif [ "$configured_aos_services" = "$old_aos_services" ] \
+          && [ -e /var/lib/aryaos/gutcheck-migration/complete ]; then
           sed -i "s|^AOS_SERVICES=.*|$new_aos_services|" "$aryaos_config"
         fi
       fi
@@ -274,46 +280,69 @@ case "$1" in
       systemctl start aryaos-ipv4ll-apply.service aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-web-tls-init.timer 2>/dev/null || true
       # Prepare one identity and destination before replacing the old publisher.
       # A failed migration leaves the old unit intact; failed activation reverts.
-      # Do not rerun the legacy migration after the first handoff: LINCOT is
-      # masked then, and reading its new inactive state would mute GutCheck.
+      # The snapshot records the ORIGINAL state, not completion. An interrupted
+      # configure must resume the service handoff without re-migrating settings.
       if [ -x /usr/local/sbin/aryaos-gutcheck-migrate ] \
-        && [ ! -e /var/lib/aryaos/gutcheck-migration/prior-systemd ]; then
-        if /usr/local/sbin/aryaos-gutcheck-migrate; then
-          snapshot=/var/lib/aryaos/gutcheck-migration/prior-systemd
-          if [ ! -e "$snapshot" ]; then
-            old_enabled="$(systemctl is-enabled lincot.service 2>/dev/null || true)"
-            old_active="$(systemctl is-active lincot.service 2>/dev/null || true)"
-            printf '%s\n%s\n' "${old_enabled:-not-found}" "${old_active:-inactive}" > "$snapshot"
-            chmod 0600 "$snapshot"
+        && [ ! -e /var/lib/aryaos/gutcheck-migration/complete ]; then
+        snapshot=/var/lib/aryaos/gutcheck-migration/prior-systemd
+        if [ ! -e "$snapshot" ]; then
+          if ! /usr/local/sbin/aryaos-gutcheck-migrate; then
+            printf '%s\n' 'aryaos-overlay: GutCheck migration failed; LINCOT kept.' >&2
+            exit 1
           fi
-          # An operator may have stopped the old publisher. Do not emit a
-          # newly enabled position marker just because the overlay upgraded.
+          old_enabled="$(systemctl is-enabled lincot.service 2>/dev/null || true)"
+          old_active="$(systemctl is-active lincot.service 2>/dev/null || true)"
+          printf '%s\n%s\n' "${old_enabled:-not-found}" "${old_active:-inactive}" > "$snapshot"
+          chmod 0600 "$snapshot"
+          # A stopped old publisher must not become an enabled new publisher.
           if [ -f /etc/default/lincot ] && [ "$old_active" != active ]; then
             sed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=0/' /etc/default/gutcheck
           fi
-          systemctl daemon-reload || true
-          case "$old_enabled" in
-            disabled|masked|masked-runtime)
-              systemctl disable gutcheck.service 2>/dev/null || true ;;
-            *) systemctl enable gutcheck.service 2>/dev/null || true ;;
-          esac
-          if systemctl start gutcheck.service 2>/dev/null || [ ! -d /run/systemd/system ]; then
-            systemctl disable --now lincot.service 2>/dev/null || true
-            systemctl mask lincot.service 2>/dev/null || true
-            if [ -f "$aryaos_config" ]; then
-              if [ ! -e /var/lib/aryaos/gutcheck-migration/prior-aos-services ]; then
-                grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services || true
-                chmod 0600 /var/lib/aryaos/gutcheck-migration/prior-aos-services
-              fi
-              sed -i '/^AOS_SERVICES=/s/lincot/gutcheck/g' "$aryaos_config"
-            fi
-          else
-            /usr/local/sbin/aryaos-gutcheck-rollback || true
-            printf '%s\n' 'aryaos-overlay: GutCheck activation failed; check the prior publisher.' >&2
-          fi
-        else
-          printf '%s\n' 'aryaos-overlay: GutCheck migration failed; LINCOT kept.' >&2
         fi
+        old_enabled="$(sed -n '1p' "$snapshot")"
+        old_active="$(sed -n '2p' "$snapshot")"
+        systemctl daemon-reload || true
+        case "$old_enabled" in
+          disabled|masked|masked-runtime)
+            systemctl disable gutcheck.service 2>/dev/null || true ;;
+          *) systemctl enable gutcheck.service 2>/dev/null || true ;;
+        esac
+        if [ -d /run/systemd/system ]; then
+          if ! systemctl start gutcheck.service 2>/dev/null; then
+            printf '%s\n' 'aryaos-overlay: GutCheck activation failed; cutover incomplete.' >&2
+            exit 1
+          fi
+          if [ "$old_enabled" != not-found ] \
+            && ! systemctl disable --now lincot.service 2>/dev/null; then
+            systemctl stop gutcheck.service 2>/dev/null || true
+            printf '%s\n' 'aryaos-overlay: LINCOT stop/disable failed; cutover incomplete.' >&2
+            exit 1
+          fi
+        elif [ "$old_enabled" != not-found ] \
+          && ! systemctl disable lincot.service 2>/dev/null; then
+          printf '%s\n' 'aryaos-overlay: LINCOT disable failed in image; cutover incomplete.' >&2
+          exit 1
+        fi
+        if ! systemctl mask lincot.service 2>/dev/null; then
+          systemctl stop gutcheck.service 2>/dev/null || true
+          if [ "$old_active" = active ]; then
+            systemctl enable --now lincot.service 2>/dev/null || true
+          fi
+          printf '%s\n' 'aryaos-overlay: LINCOT mask failed; cutover incomplete.' >&2
+          exit 1
+        fi
+        if [ -f "$aryaos_config" ]; then
+          if [ ! -e /var/lib/aryaos/gutcheck-migration/prior-aos-services ]; then
+            grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services || true
+            chmod 0600 /var/lib/aryaos/gutcheck-migration/prior-aos-services
+          fi
+          sed -i '/^AOS_SERVICES=/s/lincot/gutcheck/g' "$aryaos_config"
+          if ! grep -q '^AOS_SERVICES=' "$aryaos_config" \
+            && [ -n "$new_aos_services" ]; then
+            printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
+          fi
+        fi
+        touch /var/lib/aryaos/gutcheck-migration/complete
       fi
     fi
 
