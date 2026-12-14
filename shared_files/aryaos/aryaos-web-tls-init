@@ -54,14 +54,14 @@ def main():
     cert = root / "etc/ssl/certs/ssl-cert-snakeoil.pem"
     key = root / "etc/ssl/private/ssl-cert-snakeoil.key"
     if args.check:
-        if not all(path.is_file() and path.stat().st_size for path in (cert, key, pem)):
-            raise RuntimeError("web TLS certificate, key or served PEM is missing or empty")
-        cert_pub = subprocess.run(["openssl", "x509", "-in", str(cert), "-pubkey", "-noout"],
+        if not pem.is_file() or not pem.stat().st_size:
+            raise RuntimeError("web TLS served PEM is missing or empty")
+        cert_pub = subprocess.run(["openssl", "x509", "-in", str(pem), "-pubkey", "-noout"],
                                   check=True, capture_output=True).stdout
-        key_pub = subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout"],
+        key_pub = subprocess.run(["openssl", "pkey", "-in", str(pem), "-pubout"],
                                  check=True, capture_output=True).stdout
-        if not cert_pub or cert_pub != key_pub or pem.read_bytes() != cert.read_bytes() + key.read_bytes():
-            raise RuntimeError("web TLS served PEM does not match a valid certificate and key")
+        if not cert_pub or cert_pub != key_pub:
+            raise RuntimeError("web TLS served PEM does not contain a matching certificate and key")
         return
     hostname = args.hostname or run("hostname", "-s").strip().lower()
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", hostname):

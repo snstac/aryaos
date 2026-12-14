@@ -122,6 +122,22 @@ class WebTlsTest(unittest.TestCase):
         self.pem.write_bytes(b"invalid")
         self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
 
+    def test_check_accepts_valid_operator_served_identity(self):
+        self.run_helper()
+        other = self.root / "operator"
+        other.mkdir()
+        other_cert, other_key = other / "cert.pem", other / "key.pem"
+        subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+                        "-x509", "-days", "1", "-subj", "/CN=operator.example.test",
+                        "-keyout", str(other_key), "-out", str(other_cert)],
+                       check=True, capture_output=True)
+        self.pem.write_bytes(other_cert.read_bytes() + other_key.read_bytes())
+        before = self.pem.read_bytes()
+        result = subprocess.run(["python3", str(HELPER), "--root", str(self.root), "--check"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.pem.read_bytes(), before)
+
     def restore_tls_branch(self):
         source = (ROOT / "shared_files/aryaos/aryaos-config-backup").read_text()
         branch = source.split("\tlocal web_pem=/etc/lighttpd/ssl/snakeoil-combined.pem", 1)[1]
