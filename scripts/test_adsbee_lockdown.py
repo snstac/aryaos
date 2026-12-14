@@ -262,7 +262,10 @@ class LockdownFailureReportingTest(unittest.TestCase):
         self.assertEqual(rc, 0)
         joined = "\n".join(logged)
         self.assertIn("FAILED", joined)
-        self.assertIn("AT+ETHERNET=0", joined)
+        # Safe command identifier only -- never the full command with its
+        # argument(s) (ADSBEE-4: some setters carry a secret argument).
+        self.assertIn("AT+ETHERNET", joined)
+        self.assertNotIn("AT+ETHERNET=0", joined)
         self.assertNotIn("applied 2 setting(s) and saved to", joined)
 
     def test_timeout_no_reply_is_reported_as_failure(self):
@@ -298,6 +301,132 @@ class LockdownFailureReportingTest(unittest.TestCase):
         joined = "\n".join(logged)
         self.assertNotIn("FAILED", joined)
         self.assertIn("applied 1 setting(s) and saved to", joined)
+
+
+# Obviously-synthetic marker, never a real credential: fails fast and loud
+# (grep-able) if this literal ever turns up outside these tests.
+SYNTHETIC_AP_PASSPHRASE = "SYNTHETIC-TEST-PASSPHRASE-za9Qp2"
+
+
+def _wifi_ap_current(passphrase=SYNTHETIC_AP_PASSPHRASE, enabled=True):
+    """A `current` settings map with the AP enabled and a configured
+    passphrase, in the exact AT+WIFI_AP=<enable>,<ssid>,<password>,<channel>
+    shape real_settings_dump produces."""
+    enable_flag = "1" if enabled else "0"
+    return {
+        "WIFI_AP": f"AT+WIFI_AP={enable_flag},ADSBee-Synthetic,{passphrase},1",
+    }
+
+
+class PassphraseRedactionTest(unittest.TestCase):
+    """Regression tests for ADSBEE-4 (exact-head review on #366 at 665e344):
+    the lockdown failure path must never put a configured Wi-Fi AP
+    passphrase -- or any other command's argument -- into the journal or
+    stderr, whether the device times out or replies ERROR (even an ERROR
+    that echoes the triggering command back).
+
+    Unlike LockdownFailureReportingTest's helper, these drive main() through
+    the REAL desired_settings()/diff_settings(), mocking only USB I/O
+    (read_settings/apply_settings), so the command main() has to log is the
+    actual AT+WIFI_AP setter with its synthetic passphrase argument -- not a
+    stand-in built by the test.
+    """
+
+    def _run_main_with_real_diff(self, current, apply_replies):
+        from unittest.mock import patch
+
+        def fake_config_value(key, default="", path=LOCKDOWN.CONFIG_PATH):
+            if key == "ARYAOS_ADSB_1090_SOURCE":
+                return "adsbee"
+            if key == "ARYAOS_ADSBEE_RADIO":
+                return "off"
+            return default
+
+        logged = []
+        with patch.object(LOCKDOWN.os, "geteuid", return_value=0), \
+             patch.object(LOCKDOWN, "config_value", side_effect=fake_config_value), \
+             patch.object(LOCKDOWN, "device_from_config", return_value="/dev/fake-adsbee"), \
+             patch.object(LOCKDOWN.os.path, "exists", return_value=True), \
+             patch.object(LOCKDOWN, "port_is_busy", return_value=False), \
+             patch.object(LOCKDOWN, "read_settings", return_value=current), \
+             patch.object(LOCKDOWN, "apply_settings", return_value=apply_replies), \
+             patch.object(LOCKDOWN, "log", side_effect=lambda msg: logged.append(msg)):
+            rc = LOCKDOWN.main()
+        return rc, logged
+
+    def _real_wifi_ap_change(self, current):
+        """The real AT+WIFI_AP command diff_settings() computes for
+        `current` -- the exact string (passphrase included) the live code
+        path would send to the device and risk logging on failure."""
+        wanted = LOCKDOWN.desired_settings(current, disable_radio=True)
+        changes = LOCKDOWN.diff_settings(current, wanted)
+        wifi_ap_cmds = [c for c in changes if c.startswith("AT+WIFI_AP=")]
+        self.assertEqual(len(wifi_ap_cmds), 1, changes)
+        return changes, wifi_ap_cmds[0]
+
+    def test_wifi_ap_timeout_never_logs_passphrase(self):
+        current = _wifi_ap_current()
+        changes, wifi_ap_cmd = self._real_wifi_ap_change(current)
+        # Sanity: the real command really does carry the passphrase, or this
+        # test would prove nothing.
+        self.assertIn(SYNTHETIC_AP_PASSPHRASE, wifi_ap_cmd)
+
+        apply_replies = {cmd: "OK" for cmd in changes}
+        apply_replies[wifi_ap_cmd] = ""  # empty setter reply (timeout)
+        apply_replies[LOCKDOWN.SAVE_CMD] = "OK"
+
+        rc, logged = self._run_main_with_real_diff(current, apply_replies)
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertNotIn(SYNTHETIC_AP_PASSPHRASE, joined)
+        self.assertNotIn(wifi_ap_cmd, joined)  # the full command, args and all
+        self.assertIn("FAILED", joined)
+        self.assertIn("AT+WIFI_AP", joined)
+        self.assertIn("timeout", joined.lower())
+        self.assertNotIn("applied", joined)
+
+    def test_wifi_ap_error_echoing_passphrase_is_never_logged(self):
+        current = _wifi_ap_current()
+        changes, wifi_ap_cmd = self._real_wifi_ap_change(current)
+
+        # Worst case the review called out: the device's own ERROR reply
+        # echoes the triggering command (and so the passphrase) straight
+        # back. Must still never reach the journal or stderr.
+        echoing_reply = f"ERROR {wifi_ap_cmd}"
+        apply_replies = {cmd: "OK" for cmd in changes}
+        apply_replies[wifi_ap_cmd] = echoing_reply
+        apply_replies[LOCKDOWN.SAVE_CMD] = "OK"
+
+        rc, logged = self._run_main_with_real_diff(current, apply_replies)
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertNotIn(SYNTHETIC_AP_PASSPHRASE, joined)
+        self.assertNotIn(wifi_ap_cmd, joined)
+        self.assertNotIn(echoing_reply, joined)
+        self.assertIn("FAILED", joined)
+        self.assertIn("AT+WIFI_AP", joined)
+        self.assertIn("ERROR", joined)
+
+    def test_save_error_echoing_passphrase_is_never_logged(self):
+        # SAVE's own reply is checked separately from per-setting replies;
+        # prove a SAVE ERROR that echoes a passphrase-bearing command stays
+        # out of the log even though the run also has a (successfully
+        # applied) WIFI_AP setter in its settings_written list.
+        current = _wifi_ap_current()
+        changes, wifi_ap_cmd = self._real_wifi_ap_change(current)
+
+        apply_replies = {cmd: "OK" for cmd in changes}
+        apply_replies[wifi_ap_cmd] = "OK"
+        apply_replies[LOCKDOWN.SAVE_CMD] = f"ERROR {wifi_ap_cmd}"
+
+        rc, logged = self._run_main_with_real_diff(current, apply_replies)
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertNotIn(SYNTHETIC_AP_PASSPHRASE, joined)
+        self.assertNotIn(wifi_ap_cmd, joined)
+        self.assertIn("FAILED", joined)
+        self.assertIn(LOCKDOWN.SAVE_CMD, joined)
+        self.assertIn("ERROR", joined)
 
 
 class SatisfiedTest(unittest.TestCase):

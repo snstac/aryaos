@@ -404,15 +404,36 @@ def main():
         """ERROR or no reply at all (timeout) both mean the command failed."""
         return not reply or "ERROR" in reply.upper()
 
+    def _safe_command_id(cmd):
+        """A log-safe identifier for an AT command -- its name, never its
+        arguments.
+
+        Several setters (AT+WIFI_AP among them) carry the configured Wi-Fi
+        AP passphrase or SSID as positional arguments (see desired_settings()
+        above). Only the text before '=' is ever safe to put in the journal
+        or on stderr. AT+SETTINGS=SAVE is a fixed literal with no arguments
+        of its own, so it is already safe to log as-is.
+        """
+        return cmd if cmd == SAVE_CMD else cmd.partition("=")[0]
+
+    def _failure_reason(reply):
+        """A normalized failure reason -- never the raw console reply.
+
+        The device's own reply can echo the triggering command (and so its
+        secret arguments) back, including on an ERROR; a timed-out command
+        has no reply at all. Report only which of those two happened.
+        """
+        return "ERROR" if reply and "ERROR" in reply.upper() else "timeout/no reply"
+
     settings_written = [(cmd, reply) for cmd, reply in result if cmd != SAVE_CMD]
     save_reply = dict(result).get(SAVE_CMD, "")
     save_failed = _failed(save_reply)
 
-    errors = [f"{cmd} -> {(reply or '(no reply / timeout)')[:120]}"
+    errors = [f"{_safe_command_id(cmd)} -> {_failure_reason(reply)}"
               for cmd, reply in settings_written if _failed(reply)]
     if save_failed:
         errors.append(
-            f"{SAVE_CMD} -> {(save_reply or '(no reply / timeout)')[:120]}"
+            f"{_safe_command_id(SAVE_CMD)} -> {_failure_reason(save_reply)}"
         )
     for item in errors:
         log(f"WARNING: {dev}: {item}")
