@@ -1,8 +1,7 @@
 # Factory reset
 
-A **factory reset** restores selected defaults and clears device identity without re-flashing the
-media. Use it to recover from a configuration problem or prepare a box for reuse.
-It does not return the box to the state of a fresh image.
+A **factory reset** restores selected defaults and clears device identity. It does not write a new image.
+Use a factory reset to recover from a configuration problem or to prepare a device for reuse.
 
 !!! info "This is not a secure wipe"
     Factory reset restores settings and clears identity. Neither factory reset nor
@@ -17,42 +16,36 @@ It does not return the box to the state of a fresh image.
     - **Site config** - restores `/etc/aryaos/aryaos-config.txt` and
       `/etc/cotbridge.ini` from the packaged defaults in
       `/usr/share/aryaos/defaults`. It resets `issue`, `issue.net`, and `motd`.
-    - **Bundled defaults** - restores `/etc/default/gpsd` and `/etc/default/dronecot-dji`
-      when their bundled default files are present. This happens before the
-      package step, even when the box is offline.
-    - **Gateway package defaults** - restores `adsbcot`, `dronecot`,
-      `lincot`, and `cotbridge` from packaged bytes bundled in the image.
-      This works offline and applies to every role. The helper checks each
-      installed package version and bundled checksum before it copies files.
-      If the bundle does not match, an online reset tries to reinstall the current versions.
-      It removes only those four managed conffiles before reinstalling them.
-      A failed reinstall restores the previous files and attempts pending dpkg
-      configuration. Offline mismatches and failed byte checks stop the reset
-      with a warning and nonzero status. Unrelated settings remain unchanged.
+    - **Bundled defaults** - restores `/etc/default/gpsd` and `/etc/default/dronecot-dji` when their bundled files exist.
+    - **Gateway defaults** - restores the managed `adsbcot`, `dronecot`, `lincot`, and `cotbridge` files from verified, version-matched bundled package bytes.
+      This works offline for every role. If the bundle does not match, an online reset tries a current-version reinstall.
+      It removes only the four managed conffiles first. A failed reinstall restores the previous files.
+      It also attempts pending package configuration.
+      A failed byte check stops the reset with a nonzero status. Unrelated settings remain unchanged.
     - **Operator-uploaded TAK certificates** - deletes the files under
       `/etc/aryaos/tls`, `/etc/cotbridge/tls`, and the per-gateway `tls`
       directories (the directories themselves are kept).
     - **Device identity** - removes the machine-id and first-boot markers.
       If first-boot setup runs, it regenerates the
       [`DEVICE_SUFFIX`](../reference/glossary.md#device_suffix), hostname, and
-      per-device web TLS certificate. It expires the default login password again.
-    - **Sensor role state** - stops and disables the old sensor pipelines,
-      clears the hardware-autodetection marker, and lets first boot
-      protocol-probe attached hardware again before enabling its capabilities.
-    - **Crash-guard state** - clears any sticky safe-mode latch and short-boot
-      counter, then restores USB power. The intentional reset reboot therefore
-      cannot be mistaken for a brownout crash loop.
+      per-device web TLS certificate. It can require a password change at the next login.
+    - **Sensor settings** - stops and disables the previous sensor services.
+      It clears the automatic detection marker and retry counter. After restart, first boot scans attached hardware.
+      The scan can repeat three times before it writes detected capabilities to `ARYAOS_CAPABILITIES`.
+      If every scan is empty, first boot can retry on the next two starts.
+      Detection can miss attached hardware. Check the configured capabilities after startup.
+    - **Safe-mode state** - attempts to clear safe mode and its boot counter.
+      It also attempts to restore USB power.
     - **Local state** - drops update, support-bundle, and config-backup state
       JSON that referenced the old identity.
 
 === "What it keeps"
 
-    - **The OS and all installed packages** - nothing is uninstalled or
-      re-flashed.
-    - **The network connection, by default** - saved Wi-Fi/NetworkManager
-      connections and the onboarding hotspot password are **preserved** unless
-      You pass `--wipe-network`, so a remote box is not stranded off the network
-      after a reset. (The AntSDR point-to-point link is always kept.)
+    - **The operating system and installed packages** - the reset does not write a new image.
+      It can reinstall selected packages to restore their defaults.
+    - **Saved networks by default** - the reset normally keeps saved connections and the hotspot password.
+      Keeping these settings does not guarantee access after the reset.
+      The network removal option leaves the AntSDR connection file in place.
 
 Factory reset clears the first-boot markers and requests a restart unless you pass `--no-reboot`.
 If first-boot setup runs, it regenerates device identity and the web TLS certificate.
@@ -60,25 +53,34 @@ First-boot setup also checks attached sensors and configures their transports.
 
 ## When to use it
 
-- Re-issuing a unit to a new operator or a new mission.
-- Recovering from a configuration you cannot unwind by hand.
-- Clearing a lab/test box back to a known baseline.
+- To prepare a device for reuse under your control.
+- To recover from a configuration problem that you cannot correct by changing settings.
 
-!!! warning "Back up first"
-    A factory reset overwrites your site config and deletes uploaded TAK
-    certs. If there's any chance you will want the current setup again - or want
-    to move it to a replacement box - make a
-    [backup](./backup-restore.md) first.
+!!! caution "Data loss and loss of access"
+    If you must keep the current configuration, save a [backup](./backup-restore.md) on a different device before the reset.
+    A factory reset can overwrite site settings and delete uploaded TAK certificates.
+    Before you start, make sure that you have local access.
+    The device can lose its network connection.
 
 ## How to run it
 
 === "In Cockpit (recommended)"
 
-    1. Open **Cockpit > AryaOS Site > Factory reset**.
-    2. Read the confirmation, which lists what will be cleared, and confirm.
-    3. The card requests the reset service (`--service`). The reset requests a restart for first-boot setup.
+    If an earlier request to remove saved networks failed, a later service run in the same boot can still remove them.
+
+    1. Open **Cockpit > AryaOS Site > Reset & decommission**.
+    2. To remove saved networks, select **Also remove saved Wi-Fi networks & hotspot password**.
+    3. In **Factory reset**, type the current hostname.
+    4. Select **Factory reset & reboot**.
+    5. Read the confirmation dialog.
+    6. If the device and action are correct, confirm the reset.
+
+    Cockpit requests a service start. An accepted request does not confirm that the reset is complete.
 
 === "From the shell"
+
+    Use a local console if the reset can interrupt your connection.
+    Do not use `--service` for interactive recovery. It does not ask for confirmation.
 
     ```bash
     sudo aryaos-factory-reset                  # keep network; prompt to confirm
@@ -86,8 +88,7 @@ First-boot setup also checks attached sensors and configures their transports.
     sudo aryaos-factory-reset --no-reboot      # do the reset but stay up (testing)
     ```
 
-    Interactively, the command lists what it will clear and requires you to
-    **type the hostname** to proceed:
+    Read the notice. If the device and action are correct, type the hostname at the prompt.
 
     ```text
     Type the hostname (aryaos-1a2b) to proceed:
@@ -95,10 +96,23 @@ First-boot setup also checks attached sensors and configures their transports.
 
     | Flag | Effect |
     | --- | --- |
-    | *(none)* | Reset config + identity, **keep** the network, prompt, then reboot. |
-    | `--wipe-network` | Also remove saved Wi-Fi/NetworkManager connections and the hotspot password (box reverts to open onboarding). |
-    | `--service` | Non-interactive (used by the Cockpit card, which already confirmed). |
+    | *(none)* | Ask for confirmation. Restore selected defaults, keep saved networks, and request a restart. |
+    | `--wipe-network` | Also attempt to remove saved networks and the hotspot password. |
+    | `--service` | Run without an interactive confirmation. Cockpit asks for confirmation separately. |
     | `--no-reboot` | Do the reset but do not reboot - for testing. |
+
+## Check the device after the reset
+
+1. After the reset restart, find the device by its current address or hostname. The suffix can change.
+2. Before remote sign-in, verify the device identity through your organization's approved procedure.
+3. Follow [First boot & first login](../get-started/first-boot.md) for sign-in.
+4. Check the configured `ARYAOS_CAPABILITIES` after the hardware scan completes.
+5. Check the required site settings, gateway defaults, and TAK connection.
+6. If startup or sign-in fails, see [Troubleshooting](../troubleshooting.md).
+
+Do not bypass a browser certificate warning or an SSH host key warning to regain access.
+
+The hostname and web certificate can change. A factory reset does not set a new login password.
 
 ## Factory reset vs. Zeroize
 
