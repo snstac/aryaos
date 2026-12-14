@@ -25,12 +25,15 @@ fi
 if [ -f "$snapshot/prior-lincot" ]; then
     install -m 0644 -o root -g root "$snapshot/prior-lincot" /etc/default/lincot
 fi
-if [ -s "$snapshot/prior-aos-services" ] && [ -f /etc/aryaos/aryaos-config.txt ]; then
+if [ -f "$snapshot/prior-aos-services" ] && [ -f /etc/aryaos/aryaos-config.txt ]; then
     saved="$(sed -n '1p' "$snapshot/prior-aos-services")"
     case "$saved" in
-        AOS_SERVICES=*)
+        ''|AOS_SERVICES=*)
             sed -i '/^AOS_SERVICES=/d' /etc/aryaos/aryaos-config.txt
-            printf '%s\n' "$saved" >> /etc/aryaos/aryaos-config.txt ;;
+            if [ -n "$saved" ]; then
+                printf '%s\n' "$saved" >> /etc/aryaos/aryaos-config.txt
+            fi ;;
+        *) echo 'Invalid saved service inventory; stop without guessing.' >&2; exit 1 ;;
     esac
 fi
 systemctl daemon-reload

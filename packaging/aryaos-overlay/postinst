@@ -302,7 +302,8 @@ case "$1" in
         old_enabled="$(sed -n '1p' "$snapshot")"
         old_active="$(sed -n '2p' "$snapshot")"
         restore_previous_publisher() {
-          systemctl stop gutcheck.service 2>/dev/null || true
+          systemctl stop gutcheck.service 2>/dev/null || return 1
+          systemctl disable gutcheck.service 2>/dev/null || return 1
           if [ "$old_enabled" = not-found ]; then
             return 0
           fi
@@ -324,6 +325,7 @@ case "$1" in
           *) systemctl enable gutcheck.service 2>/dev/null || true ;;
         esac
         if [ -d /run/systemd/system ]; then
+          readiness_since="$(date +%s.%N)"
           if ! systemctl start gutcheck.service 2>/dev/null \
             || ! systemctl is-active --quiet gutcheck.service 2>/dev/null; then
             if ! restore_previous_publisher; then
@@ -332,6 +334,34 @@ case "$1" in
               printf '%s\n' 'aryaos-overlay: GutCheck activation failed; LINCOT restored.' >&2
             fi
             exit 1
+          fi
+          # Type=simple only proves process state. Require a fresh local
+          # ordinary-position queue observation before retiring LINCOT.
+          if grep -Eq '^POSITION_ENABLED=(1|true|yes|on)$' /etc/default/gutcheck; then
+            ready=0
+            for attempt in $(seq 1 75); do
+              if python3 -c 'import json,sys
+try:
+ s=json.load(open(sys.argv[1], encoding="utf-8"))
+ assert s["wall_t"] >= float(sys.argv[2])
+ assert s["health"]["state"] == "ok"
+ assert s["counters"]["local_queued"] > 0
+except (OSError, ValueError, TypeError, KeyError, AssertionError):
+ sys.exit(1)' /run/gutcheck/status.json "$readiness_since"; then
+                ready=1
+                break
+              fi
+              systemctl is-active --quiet gutcheck.service 2>/dev/null || break
+              sleep 1
+            done
+            if [ "$ready" != 1 ]; then
+              if ! restore_previous_publisher; then
+                printf '%s\n' 'aryaos-overlay: GutCheck position not ready; LINCOT restoration also failed.' >&2
+              else
+                printf '%s\n' 'aryaos-overlay: GutCheck position not ready; LINCOT restored.' >&2
+              fi
+              exit 1
+            fi
           fi
           if [ "$old_enabled" != not-found ] \
             && ! systemctl disable --now lincot.service 2>/dev/null; then
