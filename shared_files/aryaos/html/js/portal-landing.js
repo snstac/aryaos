@@ -610,7 +610,7 @@
 
     if (tg && tg.items && tg.items.length) {
       var sensors = tg.items.filter(function (it) {
-        return it && it.id !== "cotbridge" && it.id !== "lincot" &&
+        return it && it.id !== "cotbridge" && it.id !== "gutcheck" &&
           it.state !== "disabled" && it.state !== "absent" && it.state !== "unavailable";
       });
       var total = sensors.length, up = 0;

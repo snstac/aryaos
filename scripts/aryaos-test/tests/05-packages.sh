@@ -74,14 +74,13 @@ fi
 # container. These versions include the common #app root scroller, preventing
 # expanded Debug Logs and Advanced Details cards from being clipped.
 require_package_version adsbcot 9.2.2
-require_package_version lincot 1.3.9
+require_package_version gutcheck 0.5.0
 require_package_version pytak 7.6.0
 require_package_version dronecot 2.3.10
 require_package_version cockpit-adsbcot 1.2.3
 require_package_version cockpit-cotbridge 1.2.2
 require_package_version cockpit-dronecot 1.3.0
-require_package_version cockpit-lincot 1.1.3
-require_package_version cockpit-aryaos 2.3.2-1
+require_package_version cockpit-aryaos 2.4.0-1
 if grep -q 'class="aos-launcher"' /usr/share/cockpit/aryaos/index.html \
 	&& grep -q '\.aos-launch-tile::before' /usr/share/cockpit/aryaos/aryaos.css; then
 	ok "Cockpit AryaOS provides the v2-style workflow launcher"
@@ -90,7 +89,7 @@ else
 fi
 require_package_version dump978-fa 0
 
-for plugin in adsbcot cotbridge dronecot lincot; do
+for plugin in adsbcot cotbridge dronecot; do
 	require_cockpit_root_scroll "${plugin}"
 	require_cockpit_stylesheets "${plugin}"
 done

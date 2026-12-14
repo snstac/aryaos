@@ -1,0 +1,50 @@
+#!/bin/sh
+# Restore the publisher that owned the marker before this cutover.
+# Run only after inspecting the root-only snapshot on the affected box.
+set -eu
+if [ "$(id -u)" -ne 0 ]; then
+    echo 'Run as root.' >&2
+    exit 2
+fi
+snapshot=/var/lib/aryaos/gutcheck-migration
+if [ ! -f "$snapshot/prior-systemd" ]; then
+    echo 'No saved LINCOT service state; stop without guessing.' >&2
+    exit 1
+fi
+old_enabled="$(sed -n '1p' "$snapshot/prior-systemd")"
+old_active="$(sed -n '2p' "$snapshot/prior-systemd")"
+if [ "$old_enabled" = not-found ] || [ ! -f "$snapshot/prior-lincot" ]; then
+    echo 'No installed prior LINCOT publisher to restore.' >&2
+    exit 1
+fi
+systemctl stop gutcheck.service
+systemctl disable gutcheck.service
+if [ -f "$snapshot/prior-gutcheck" ]; then
+    install -m 0640 -o root -g gutcheck "$snapshot/prior-gutcheck" /etc/default/gutcheck
+fi
+if [ -f "$snapshot/prior-lincot" ]; then
+    install -m 0644 -o root -g root "$snapshot/prior-lincot" /etc/default/lincot
+fi
+if [ -s "$snapshot/prior-aos-services" ] && [ -f /etc/aryaos/aryaos-config.txt ]; then
+    saved="$(sed -n '1p' "$snapshot/prior-aos-services")"
+    case "$saved" in
+        AOS_SERVICES=*)
+            sed -i '/^AOS_SERVICES=/d' /etc/aryaos/aryaos-config.txt
+            printf '%s\n' "$saved" >> /etc/aryaos/aryaos-config.txt ;;
+    esac
+fi
+systemctl daemon-reload
+case "$old_enabled" in
+    enabled|enabled-runtime) systemctl unmask lincot.service; systemctl enable lincot.service ;;
+    masked|masked-runtime) systemctl mask lincot.service ;;
+    disabled|static|indirect|not-found) systemctl unmask lincot.service 2>/dev/null || true ;;
+    *) echo "Unknown previous LINCOT state: $old_enabled" >&2; exit 1 ;;
+esac
+if [ "$old_active" = active ]; then
+    systemctl start lincot.service
+elif [ "$old_active" != inactive ] && [ "$old_active" != failed ]; then
+    echo "Unknown previous LINCOT activity: $old_active" >&2
+    exit 1
+fi
+# The snapshot is retained for audit and repeatability. A marker receipt at
+# the approved destination, not a successful systemctl call, proves rollback.

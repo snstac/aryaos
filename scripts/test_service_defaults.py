@@ -39,7 +39,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
     def test_gateway_restart_inventory_is_complete_and_migrated_safely(self):
         config = (ROOT / "shared_files/aryaos/aryaos-config.txt").read_text()
         expected = (
-            "cotbridge lincot adsbcot "
+            "cotbridge gutcheck adsbcot "
             "dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"
         )
 
@@ -95,8 +95,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "cockpit-adsbcot": "1.2.3",
             "cockpit-cotbridge": "1.2.2",
             "cockpit-dronecot": "1.3.0",
-            "cockpit-lincot": "1.1.3",
-            "cockpit-aryaos": "2.3.2-1",
+            "cockpit-aryaos": "2.4.0-1",
         }
 
         for package, version in minimums.items():
@@ -505,7 +504,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("dronescout_crlf=1", postinst)
         self.assertIn("ID_VENDOR_ID=303a", postinst)
         self.assertIn(
-            "try-restart lincot.service adsbcot.service",
+            "try-restart adsbcot.service",
             postinst,
         )
 
@@ -553,7 +552,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn("^SENSOR_BEACON=0$", image_check)
         self.assertIn("SENSOR_BEACON=0", hil_check)
         for service in (
-            "lincot",
+            "gutcheck",
             "adsbcot",
             "dronecot-dji",
             "dronecot-dronescout",
@@ -564,7 +563,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         for package, version in (
             ("adsbcot", "9.2.2"),
             ("dronecot", "2.3.10"),
-            ("lincot", "1.3.9"),
+            ("gutcheck", "0.5.0"),
         ):
             self.assertIn(f"require_pkg_version {package} {version}", image_check)
             self.assertIn(
@@ -842,7 +841,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn('"UnitFileState"', health)
         self.assertIn('not in ("disabled", "unavailable")', health)
         for service in (
-            "cotbridge", "lincot", "adsbcot", "dronecot-dji",
+            "cotbridge", "gutcheck", "adsbcot", "dronecot-dji",
             "dronecot-dronescout", "dronecot-wifi", "dronecot-ble",
         ):
             self.assertIn(f'"{service}"', health)
@@ -853,7 +852,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         for service in (
             "adsbcot",
             "dronecot-dronescout",
-            "lincot",
+            "gutcheck",
         ):
             self.assertIn(service, builder)
         self.assertIn(

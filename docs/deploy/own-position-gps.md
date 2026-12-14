@@ -1,51 +1,31 @@
-# Own position & GPS
+# Own position and GPS
 
-AryaOS reports its own position to TAK in every device role. `gpsd` reads the connected GNSS receiver. LINCOT sends the AryaOS position as a CoT marker. The stock image does not supply a GPS fix to the TAK client's own position input.
+AryaOS can send its own position to TAK in every device role. `gpsd` reads the GNSS receiver. GutCheck sends the position marker through COTBridge. The marker does not set your TAK client's own position.
 
-!!! note "Always on"
-    `cotbridge`, `lincot`, and `gpsd` run in every [device role](../config/device-roles.md), including `relay`.
+The `cotbridge`, `gutcheck`, and `gpsd` services run in every role, including `relay`. GutCheck sends a marker only when it has a valid GPS fix or a valid static position.
 
-## Hardware
+## Connect a receiver
 
-| Part | Notes |
-|------|-------|
-| USB or UART GNSS receiver | Any `gpsd`-supported GPS/GNSS puck. Give it a clear view of the sky. |
-| (Optional) none | If you have no receiver, use a static fallback position (below). |
-
-## How position flows
-
-```mermaid
-flowchart LR
-    G[GNSS receiver] --> D[gpsd]
-    D --> L[LINCOT<br/>host beacon]
-    L -->|CoT| H[COTBridge hub]
-    H -->|Mesh SA 239.2.3.1:6969| E[ATAK / WinTAK]
-```
-
-## Share the box's position with TAK
-
-Connect a GNSS receiver. Connect your TAK client device to the AryaOS hotspot. The AryaOS marker appears through Mesh SA.
-
-To confirm the pipeline:
+Connect a `gpsd`-supported GNSS receiver and give it a clear view of the sky. Check that gpsd reports a `TPV` with latitude and longitude.
 
 ```bash
-systemctl status gpsd lincot
-gpspipe -w -n 5        # raw gpsd JSON - check for TPV with lat/lon
+systemctl status gpsd gutcheck
+GPSD_JSON="$(timeout 6 gpspipe -w -n 6)"
+printf '%s\n' "$GPSD_JSON"
 ```
 
-!!! tip "Identity on the map"
-    The marker uses `COT_HOST_ID` as its source identity. First boot sets it to `aryaos-<suffix>`. Set `COT_HOST_ID` in the site config to give the AryaOS device a different callsign.
+The marker remarks show the box's current web UI address. Open that HTTPS address to see the box and change its settings. Do not bypass a browser trust warning.
 
-## Static position fallback
+## Use a static position
 
-Set a static position when the box has no GNSS receiver or serves as a fixed site.
-LINCOT supports fixed latitude and longitude values. Configure them in the LINCOT Cockpit plugin,
-which edits `/etc/default/lincot`.
+Set `STATIC_LAT` and `STATIC_LON` in `/etc/default/gutcheck` to use a fallback when GPS has no fix. Set `POSITION_FIXED=1` to use those coordinates even when GPS has a fix. Restart `gutcheck.service` after you make a change. See [GutCheck position and web access](../gutcheck-cutover.md) for the on/off setting, discovery, detail, and rollback steps.
 
-!!! info "Wildland fire & SAR"
-    A self-locating gateway shows each sensor node in the incident COP. This works when the connected EUD is offline.
+## Check delivery
+
+Check the service and position. Check the local queue state with `aryaos-health --json`. Check for the marker at the approved TAK destination. An active service does not prove that the box has a fix. A marker queued on the box does not prove that TAK received it.
 
 ## Related
 
-- [Offline backpack](./offline-backpack.md) - position sharing over a disconnected hotspot.
-- [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
+- [Offline backpack](./offline-backpack.md)
+- [Device roles](../config/device-roles.md)
+- [Glossary](../reference/glossary.md)

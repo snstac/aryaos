@@ -65,7 +65,7 @@ Cockpit's left-hand menu lists standard system pages (Overview, Logs, Storage, N
 
 - :material-transit-connection-variant: **COTBridge lane editor** - The CoT router. Define the ingress/egress lanes that carry Cursor on Target (CoT) from local feeders out to Mesh SA and TAK Servers. [Edit lanes](./cotbridge-lanes.md)
 
-- :material-cog-transfer: **Gateway pages** - Cockpit pages for the installed Air gateways (adsbcot, dronecot, lincot) and GNSS. See settings, service controls, and logs. [See the pattern](./gateways.md)
+- :material-cog-transfer: **Gateway pages** - Cockpit pages for ADSBCOT, DroneCOT, COTBridge, and GNSS. The AryaOS Site page shows GutCheck service state. [See the pattern](./gateways.md)
 
 - :material-map-marker-radius: **Node-RED dashboard** - Maps, TFR injection, and optional recording. Deprecated for configuration. [Node-RED](../node-red.md)
 

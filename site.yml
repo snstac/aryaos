@@ -45,8 +45,8 @@
       tags: [aryaos, pytak]
     - role: stage-cotbridge
       tags: [aryaos, cotbridge]
-    - role: stage-lincot
-      tags: [aryaos, lincot]
+    - role: stage-gutcheck
+      tags: [aryaos, gutcheck]
     - role: stage-node-red
       tags: [aryaos, nodered]
     - role: stage-docker

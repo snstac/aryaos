@@ -64,7 +64,7 @@ systemctl enable aryaos-boot-stable.timer
 getent group gpsd >/dev/null || groupadd --system gpsd
 systemctl enable gpsd
 usermod -aG gpsd www-data || true
-usermod -aG gpsd lincot || true
+usermod -aG gpsd gutcheck || true
 usermod -aG ssl-cert www-data || true
 usermod -aG video www-data || true
-usermod -aG video lincot || true
+usermod -aG video gutcheck || true

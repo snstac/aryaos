@@ -13,7 +13,7 @@ SOURCE = ROOT / "shared_files/aryaos/aryaos-factory-reset"
 class PackageResetContracts(unittest.TestCase):
     def test_gateway_list_is_explicit_and_excludes_retired_packages(self):
         source = SOURCE.read_text()
-        self.assertIn("GATEWAYS=(adsbcot dronecot lincot cotbridge)", source)
+        self.assertIn("GATEWAYS=(adsbcot dronecot gutcheck cotbridge)", source)
         self.assertNotIn("install aiscot", source)
         self.assertNotIn("install gdlcot", source)
 

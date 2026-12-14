@@ -259,10 +259,10 @@ if [[ -n "${RESET_HOST}" ]]; then
 		echo "${RESET_HOST}: factory reset did not regenerate a device hostname" >&2
 		exit 1
 	fi
-	# Hard gate before the archive restore: compare all four live default hashes
-	# with dpkg's packaged conffile hashes, not with the pre-reset fixture.
+	# Hard gate before archive restore: compare the three unchanged live defaults
+	# with packaged bytes. GutCheck is reset and gets a new web token after that.
 	gateway_check='set -euo pipefail
-for pkg in adsbcot dronecot lincot cotbridge; do
+for pkg in adsbcot dronecot cotbridge; do
   expected=$(dpkg-query -W -f="\${Conffiles}" "$pkg" | awk -v path="/etc/default/$pkg" '\''$1 == path {print $2}'\'')
   actual=$(md5sum "/etc/default/$pkg" | awk '\''{print $1}'\'')
   [[ -n "$expected" && "$actual" == "$expected" ]] || exit 1

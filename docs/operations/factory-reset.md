@@ -21,7 +21,7 @@ It does not return the box to the state of a fresh image.
       when their bundled default files are present. This happens before the
       package step, even when the box is offline.
     - **Gateway package defaults** - restores `adsbcot`, `dronecot`,
-      `lincot`, and `cotbridge` from packaged bytes bundled in the image.
+      `gutcheck`, and `cotbridge` from packaged bytes bundled in the image. It then creates a new GutCheck web token.
       This works offline and applies to every role. The helper checks each
       installed package version and bundled checksum before it copies files.
       If the bundle does not match, an online reset tries to reinstall the current versions.

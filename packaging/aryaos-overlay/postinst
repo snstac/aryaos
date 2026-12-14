@@ -7,10 +7,13 @@ case "$1" in
     getent group gpsd >/dev/null 2>&1 || groupadd --system gpsd || true
     getent group tak-certs >/dev/null 2>&1 || groupadd --system tak-certs || true
     usermod -aG gpsd www-data 2>/dev/null || true
-    usermod -aG gpsd lincot 2>/dev/null || true
+    usermod -aG gpsd gutcheck 2>/dev/null || true
     usermod -aG ssl-cert www-data 2>/dev/null || true
     usermod -aG video www-data 2>/dev/null || true
-    usermod -aG video lincot 2>/dev/null || true
+    usermod -aG video gutcheck 2>/dev/null || true
+    if [ ! -f /etc/default/gutcheck ] && [ -f /usr/share/aryaos/defaults/gutcheck.default ]; then
+      install -m 0640 -o root -g gutcheck /usr/share/aryaos/defaults/gutcheck.default /etc/default/gutcheck
+    fi
 
     gpsd_defaults=/usr/share/aryaos/defaults/gpsd.default
     gpsd_config=/etc/default/gpsd
@@ -163,7 +166,7 @@ case "$1" in
     # column, visually prepending the next prompt to the banner.
     sed -i 's/\r$//; s/$/\r/' /etc/issue.net
 
-    for user in adsbcot dronecot lincot cotbridge; do
+    for user in adsbcot dronecot gutcheck cotbridge; do
       if getent passwd "$user" >/dev/null 2>&1; then
         usermod -aG tak-certs "$user" 2>/dev/null || true
       fi
@@ -261,7 +264,7 @@ case "$1" in
       systemctl restart aryaos-serial-assign.service 2>/dev/null || true
       # These are role-dependent, so refresh only instances that were already
       # running; package installation must not enable a new radio role.
-      systemctl try-restart lincot.service adsbcot.service \
+      systemctl try-restart adsbcot.service \
         dronecot-dji.service \
         dronecot-dronescout.service dronecot-wifi.service \
         dronecot-ble.service 2>/dev/null || true
@@ -269,6 +272,49 @@ case "$1" in
       # Restarting the socket/service pair again races the tty open path.
       systemctl try-restart cockpit.socket 2>/dev/null || true
       systemctl start aryaos-ipv4ll-apply.service aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-web-tls-init.timer 2>/dev/null || true
+      # Prepare one identity and destination before replacing the old publisher.
+      # A failed migration leaves the old unit intact; failed activation reverts.
+      # Do not rerun the legacy migration after the first handoff: LINCOT is
+      # masked then, and reading its new inactive state would mute GutCheck.
+      if [ -x /usr/local/sbin/aryaos-gutcheck-migrate ] \
+        && [ ! -e /var/lib/aryaos/gutcheck-migration/prior-systemd ]; then
+        if /usr/local/sbin/aryaos-gutcheck-migrate; then
+          snapshot=/var/lib/aryaos/gutcheck-migration/prior-systemd
+          if [ ! -e "$snapshot" ]; then
+            old_enabled="$(systemctl is-enabled lincot.service 2>/dev/null || true)"
+            old_active="$(systemctl is-active lincot.service 2>/dev/null || true)"
+            printf '%s\n%s\n' "${old_enabled:-not-found}" "${old_active:-inactive}" > "$snapshot"
+            chmod 0600 "$snapshot"
+          fi
+          # An operator may have stopped the old publisher. Do not emit a
+          # newly enabled position marker just because the overlay upgraded.
+          if [ -f /etc/default/lincot ] && [ "$old_active" != active ]; then
+            sed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=0/' /etc/default/gutcheck
+          fi
+          systemctl daemon-reload || true
+          case "$old_enabled" in
+            disabled|masked|masked-runtime)
+              systemctl disable gutcheck.service 2>/dev/null || true ;;
+            *) systemctl enable gutcheck.service 2>/dev/null || true ;;
+          esac
+          if systemctl start gutcheck.service 2>/dev/null || [ ! -d /run/systemd/system ]; then
+            systemctl disable --now lincot.service 2>/dev/null || true
+            systemctl mask lincot.service 2>/dev/null || true
+            if [ -f "$aryaos_config" ]; then
+              if [ ! -e /var/lib/aryaos/gutcheck-migration/prior-aos-services ]; then
+                grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services || true
+                chmod 0600 /var/lib/aryaos/gutcheck-migration/prior-aos-services
+              fi
+              sed -i '/^AOS_SERVICES=/s/lincot/gutcheck/g' "$aryaos_config"
+            fi
+          else
+            /usr/local/sbin/aryaos-gutcheck-rollback || true
+            printf '%s\n' 'aryaos-overlay: GutCheck activation failed; check the prior publisher.' >&2
+          fi
+        else
+          printf '%s\n' 'aryaos-overlay: GutCheck migration failed; LINCOT kept.' >&2
+        fi
+      fi
     fi
 
     if [ -x /usr/local/sbin/patch-cockpit-aryaos-dp ]; then

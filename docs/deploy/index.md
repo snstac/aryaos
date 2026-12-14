@@ -8,7 +8,7 @@ AryaOS is an all-in-one situational-awareness gateway. It decodes sensors at the
 a Common Operating Picture (COP) to ATAK, WinTAK, and iTAK over Cursor on Target (CoT).
 Every AryaOS device runs the **same** software. You select its mission at runtime.
 
-The core services always run: the COTBridge hub, LINCOT host beacon, and
+The core services always run: the COTBridge hub, GutCheck position service, and
 `gpsd`. The selected **role** controls the sensor pipelines. You can switch roles in the field.
 
 !!! info "Where the role lives"
@@ -74,7 +74,7 @@ Each role maps to a set of sensor units, which in turn dictate the hardware you 
 | `relay` | none - CoT routing only | No sensors. Uses Wi-Fi or Ethernet. |
 
 !!! note "The core always runs"
-    Regardless of role, `cotbridge`, `lincot`, and `gpsd` stay running. So a `relay` box still beacons its own position and forwards CoT.
+    Regardless of role, `cotbridge`, `gutcheck`, and `gpsd` stay running. A `relay` box can send its own position when it has a GPS fix or static position.
 
 Select standalone UAT with `aryaos-role caps uat`. See [Device roles](../config/device-roles.md).
 
@@ -86,7 +86,7 @@ flowchart LR
         A[adsbcot / dump978] 
         D[dronecot]
     end
-    C[LINCOT<br/>own position]
+    C[GutCheck<br/>own position]
     A & D & C -->|udp+wo://127.0.0.1:28087| H[COTBridge hub]
     H --> O[site-output]
     O -->|"ATAK Mesh SA (1-way)<br/>udp+wo://239.2.3.1:6969"| E[ATAK / WinTAK / iTAK]

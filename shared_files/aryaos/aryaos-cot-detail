@@ -17,7 +17,6 @@ import xml.etree.ElementTree as ET
 
 SERVICES = (
     "cotbridge",
-    "lincot",
     "gutcheck",
     "adsbcot",
     "aiscot",
@@ -217,7 +216,7 @@ def _detected_caps() -> set:
     # permanently reduced that node to a host-only fallback record.
     if os.path.exists(CAP_CACHE):
         return set(_read(CAP_CACHE).split())
-    # lincot invokes this helper as its unprivileged service user. It cannot
+    # gutcheck invokes this helper as its unprivileged service user. It cannot
     # populate the root-owned /run cache, so scanning here would burn seconds on
     # every keepalive forever. Capability discovery performs a root warm-up at
     # startup; until then, active gateways still count as available below.
@@ -493,7 +492,7 @@ DECODERS = {
     "dronecot-dronescout": "rid",
     "dronecot-wifi": "wifi-rid",
     "dronecot-ble": "ble-rid",
-    "lincot": "sys",
+    "gutcheck": "sys",
     "sikw00fcot": "sik",
 }
 
@@ -669,7 +668,7 @@ def main() -> int:
             "admin_url": f"https://{hostname}.local/admin/",
             "ssh": f"pi@{hostname}.local",
             "discovery_id": _discovery_id(hostname),
-            "seen_source": os.environ.get("ARYAOS_SEEN_SOURCE", "lincot"),
+            "seen_source": os.environ.get("ARYAOS_SEEN_SOURCE", "gutcheck"),
         },
     )
     ET.SubElement(

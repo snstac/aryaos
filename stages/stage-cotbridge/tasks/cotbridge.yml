@@ -32,13 +32,6 @@
 # and the pi-gen STAGE_LIST). Editing /lib/systemd/system/adsbcot.service
 # here ran before the package existed and does not survive upgrades anyway.
 
-- name: Add EnvironmentFile to lincot.service
-  ansible.builtin.lineinfile:
-    path: /lib/systemd/system/lincot.service
-    line: 'EnvironmentFile=/etc/aryaos/aryaos-config.txt'
-    insertbefore: '^EnvironmentFile=/etc/default/lincot'
-  notify: Reload systemd
-
 - name: Check for legacy aircot.service
   ansible.builtin.stat:
     path: /lib/systemd/system/aircot.service

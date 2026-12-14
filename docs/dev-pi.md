@@ -13,7 +13,7 @@ From the repository root:
 ./scripts/aryaos-dev-device ssh aryaos-e406
 ```
 
-The helper can listen for LINCOT CoT beacons on `239.2.3.1:6969`. Use `ARYAOS_SSH` if automatic discovery does not find the device.
+The helper can listen for GutCheck position markers on `239.2.3.1:6969`. Use `ARYAOS_SSH` if automatic discovery does not find the device.
 Discovery metadata is unauthenticated LAN data. SSH host-key checking remains
 The trust boundary. New keys are accepted, but changed keys are rejected.
 
@@ -74,7 +74,7 @@ For Ansible, combine the normal inventory with the dynamic inventory:
 
 ```bash
 ansible-playbook -i inventory.yml -i scripts/aryaos-dev-inventory \
-  site.yml --limit aryaos-dev-device --tags cotbridge,lincot
+  site.yml --limit aryaos-dev-device --tags cotbridge,gutcheck
 ```
 
 Use `scp` or `rsync` with an IP printed by `aryaos-dev-device resolve` for

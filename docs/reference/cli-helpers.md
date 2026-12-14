@@ -81,7 +81,7 @@ See [Radios & SDRs](../config/radios-sdr.md).
 
 ## aryaos-role {#aryaos-role}
 
-Switches which sensor pipelines run at runtime. The CoT core (`cotbridge`, `lincot`, `gpsd`) always runs. The role only toggles sensor units. The choice is persisted as `ARYAOS_ROLE` in the site config.
+Switches which sensor pipelines run at runtime. The CoT core (`cotbridge`, `gutcheck`, `gpsd`) always runs. The role only toggles sensor units. The choice is persisted as `ARYAOS_ROLE` in the site config.
 
 ```bash
 aryaos-role list            # JSON: available roles, their units, and the current role (no root)

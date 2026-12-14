@@ -7,10 +7,10 @@ A **device role** selects which sensor pipelines run on an AryaOS unit. Select a
 Whatever role you choose, the **CoT core never stops**:
 
 - `cotbridge` - the CoT hub / router
-- `lincot` - this host's own beacon
+- `gutcheck` - this host's own position marker
 - `gpsd` - the GNSS receiver
 
-Roles only toggle the **sensor** units on top of that core. This means a unit always beacons its position and routes CoT, even in the sensor-free `relay` role.
+Roles only toggle the **sensor** units on top of that core. A unit can send its position and route CoT in the sensor-free `relay` role. GutCheck needs a valid GPS fix or static position before it sends a marker.
 
 ## Air classes and presets
 

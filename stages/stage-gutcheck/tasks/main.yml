@@ -1,0 +1,26 @@
+---
+# The overlay postinst owns the live migration transaction. Running this role
+# alone against a legacy host must not start GutCheck or stop LINCOT.
+- name: Check that the overlay completed the GutCheck handoff
+  ansible.builtin.stat:
+    path: /var/lib/aryaos/gutcheck-migration/prior-systemd
+  register: gutcheck_handoff
+
+- name: Require the overlay migration before configuring GutCheck
+  ansible.builtin.assert:
+    that: gutcheck_handoff.stat.exists
+    fail_msg: Install the AryaOS overlay package first. Do not run both position publishers.
+
+- name: Install AryaOS GutCheck defaults if absent
+  ansible.builtin.copy:
+    src: "{{ shared_files }}/gutcheck/gutcheck.default"
+    dest: /etc/default/gutcheck
+    mode: "0640"
+    group: gutcheck
+    force: false
+
+- name: Install GutCheck position ownership guard
+  ansible.builtin.copy:
+    src: "{{ shared_files }}/gutcheck/systemd/gutcheck.service.d/aryaos-position.conf"
+    dest: /etc/systemd/system/gutcheck.service.d/aryaos-position.conf
+    mode: "0644"

@@ -131,13 +131,13 @@ class CapabilitiesResponseTestCase(unittest.TestCase):
                 gateways = data["tak_gateways"]
                 self.assertTrue(gateways["ok"], gateways["error"])
                 self.assertEqual([item["id"] for item in gateways["items"]],
-                                 ["cotbridge", "lincot", "adsbcot", "dronecot"])
+                                 ["cotbridge", "gutcheck", "adsbcot", "dronecot"])
                 self.assertNotRegex(json.dumps(gateways, ensure_ascii=False),
                                     r"aiscot|sikw00fcot|\bAIS\b|\bSiK\b|(?i:maritime)")
                 members = {item["id"]: [unit["id"] for unit in item["units"]]
                            for item in gateways["items"]}
                 self.assertEqual(members, {
-                    "cotbridge": ["cotbridge"], "lincot": ["lincot"], "adsbcot": aircraft,
+                    "cotbridge": ["cotbridge"], "gutcheck": ["gutcheck"], "adsbcot": aircraft,
                     "dronecot": ["dronecot-dji", "dronecot-wifi", "dronecot-ble", "dronecot-dronescout"],
                 })
 

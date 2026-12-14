@@ -55,7 +55,7 @@ The **UAT serial** must differ from the 1090 MHz serial. See [Radios (RTL-SDR)](
 
 ## Device role
 
-**What it does.** Chooses which sensor pipelines run on this unit. The **CoT core** includes COTBridge, LINCOT, and gpsd. This core always runs. The role enables its sensor services at boot and stops the rest.
+**What it does.** Chooses which sensor pipelines run on this unit. The **CoT core** includes COTBridge, GutCheck, and gpsd. This core always runs. The role enables its sensor services at boot and stops the rest.
 
 | Role | Pipelines |
 |------|-----------|

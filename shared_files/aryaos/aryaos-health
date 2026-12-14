@@ -9,7 +9,7 @@ from pathlib import Path
 
 APPS = (
     "cotbridge",
-    "lincot",
+    "gutcheck",
     "adsbcot",
     "dronecot-dji",
     "dronecot-wifi",
