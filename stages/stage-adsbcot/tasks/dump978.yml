@@ -35,6 +35,9 @@
     name:
       - dump978-fa
       - skyaware978
+      - soapysdr-module-rtlsdr
+      - soapysdr0.8-module-rtlsdr
+    install_recommends: false
     state: present
 
 

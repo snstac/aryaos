@@ -1,75 +1,13 @@
-# Multi-sensor: one COP, every sensor
+# Combine aircraft and drone feeds
 
-Run aircraft, vessels, and drones on a single box. Select the **`multi`** role and AryaOS fuses ADS-B/UAT, AIS. Drone detection into one Common Operating Picture (COP) delivered to ATAK/WinTAK/iTAK.
+Use the `air` preset to select ADS-B, DJI DroneID, and receiver-based Remote ID.
+Add explicit capabilities for UAT, Wi-Fi Remote ID, or Bluetooth Remote ID as needed.
+See [Device roles](../config/device-roles.md) for the exact selections.
 
-`multi` is the default role. It enables **all** sensor pipelines at once - nothing is turned off.
+1. Connect the aircraft and drone receivers.
+2. Select the role in **Cockpit > AryaOS Site > Device role**.
+3. Confirm that the local receivers decode traffic.
+4. Confirm that the tracks reach the chosen TAK destination.
 
-## What the multi role runs
-
-| Domain | Units enabled | Deep dive |
-|--------|---------------|-----------|
-| Air (ADS-B 1090 + UAT 978) | ADS-B decoder (`readsb`/`dump1090-fa`), `dump978-fa`, `adsbcot`, `gdlcot` | [Air - ADS-B & UAT](./air-adsb.md) |
-| Maritime (AIS) | `ais-catcher`, `aiscot` | [Maritime - AIS](./maritime-ais.md) |
-| Drones (C-UAS) | `dronecot-dji`, other `dronecot-*`, `sikw00fcot` | [Counter-UAS](./counter-uas.md) |
-| Position core (always on) | `cotbridge`, `lincot`, `gpscot`, `gpsd` | [Own position / GPS](./own-position-gps.md) |
-
-## Turn on the multi role
-
-=== "Web console"
-
-    1. Open **Cockpit > AryaOS Site** (`https://<host>/admin/` or `https://aryaos.local`).
-    2. In the **Device role** card, choose **Multi-sensor (all pipelines)**.
-    3. Click **Apply role**.
-
-=== "Command line"
-
-    ```bash
-    sudo aryaos-role set multi
-    ```
-
-## Fusing into one COP
-
-Every feeder publishes CoT to the **same** COTBridge hub on `udp+wo://127.0.0.1:28087`. COTBridge merges the feeds and forwards one stream. Your EUD receives one unified picture through Mesh SA or a [TAK Server](./connect-tak-server.md).
-
-```mermaid
-flowchart LR
-    ADSB[adsbcot + dump978] 
-    AIS[aiscot + ais-catcher]
-    DRONE[dronecot + sikw00fcot]
-    POS[lincot + gpscot]
-    ADSB & AIS & DRONE & POS -->|udp+wo://127.0.0.1:28087| H[COTBridge hub]
-    H -->|Mesh SA 239.2.3.1:6969| E[ATAK / WinTAK / iTAK]
-    H -.->|optional TLS| S[TAK Server]
-```
-
-## Hardware for a full multi build
-
-To actually *see* all three domains at once you need the radios for each:
-
-| Domain | Radio | Antenna | SDR serial |
-|--------|-------|---------|------------|
-| ADS-B 1090 | RTL-SDR | 1090 MHz | `stx:1090:0` |
-| UAT 978 | RTL-SDR | 978 MHz | `stx:978:0` |
-| AIS | RTL-SDR | Marine VHF (~162 MHz) | (AIS-catcher input) |
-| DJI DroneID | SDR (e.g. AntSDR) | per receiver | - |
-| Remote ID | Wi-Fi/BT receiver | built-in | - |
-
-!!! danger "Give each SDR a unique EEPROM serial"
-    With multiple RTL-SDR dongles attached, each must have a distinct serial or the decoders will contend for the wrong device. Re-serial from the **Radios** card or `aryaos-sdr set-serial`. See [Air - ADS-B & UAT](./air-adsb.md#sdr-serials-dual-sdr-setups).
-
-## Resource notes
-
-Running every pipeline is the heaviest configuration AryaOS supports.
-
-- **Compute.** Multiple SDR decoders (`readsb`/`dump978-fa`/`ais-catcher`) plus DroneID demod are CPU-bound. A Raspberry Pi 4 or 5 is recommended for a full `multi` build. A Pi 3 can struggle with all radios active.
-- **USB & power.** Several SDRs on one USB bus draw significant current - use a supply and cabling rated for the load, especially on battery in the field.
-- **RF isolation.** Keep the 1090/978 MHz, marine VHF, and DroneID antennas spaced apart to reduce mutual desense. Add band filters (e.g. A 1090 SAW filter) where interference is high.
-
-!!! tip "Scale down when you do not need everything"
-    If a mission only needs one domain, switch to the focused role (`air`, `maritime`, or `cuas`) to free CPU and USB bandwidth. Roles switch at runtime - no reflash.
-
-## Related
-
-- [Air](./air-adsb.md) · [Maritime](./maritime-ais.md) · [Counter-UAS](./counter-uas.md) · [Own position](./own-position-gps.md)
-- [Connect a TAK Server](./connect-tak-server.md) · [ForeFlight / GDL90](./foreflight-gdl90.md)
-- [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
+LINCOT can send the device position from GPS. The local feeds use COTBridge to reach TAK.
+See [ADS-B and UAT](air-adsb.md), [Drone detection](counter-uas.md), and [GPS](own-position-gps.md).

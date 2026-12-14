@@ -1,0 +1,10 @@
+[Unit]
+Description=Prepare the Bluetooth Remote ID receiver
+Wants=bluetooth.service
+After=bluetooth.service aryaos-radio-silence.service
+ConditionPathExists=!/etc/aryaos/emcon
+ConditionPathExists=/sys/class/bluetooth
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/aryaos-bt-ready.sh

@@ -2,7 +2,7 @@
 
 Forward the AryaOS picture upstream. Import an ATAK connection **data package** or paste a **`tak://` enrollment URL** in the web console. AryaOS provisions the certificates and points the COTBridge site output at your TAK Server - no shell required.
 
-By default AryaOS multicasts to **Mesh SA** (`udp+wo://239.2.3.1:6969`). This nearby EUDs pick up automatically. Connecting a TAK Server changes the primary site output to the persistent TLS URL returned by the connection package or enrollment flow.
+The default site output is [ATAK Mesh SA (1-way)](../reference/glossary.md#mesh-sa) (`udp+wo://239.2.3.1:6969`). Nearby TAK clients can receive this CoT. Connecting a TAK Server changes the primary site output to the persistent TLS URL returned by the connection package or enrollment flow.
 
 ## Two ways to connect
 
@@ -45,7 +45,7 @@ flowchart LR
     AOS --> LANE[COTBridge<br/>site-output lane]
     Feeders -->|udp+wo://127.0.0.1:28087| H[COTBridge hub]
     H --> LANE
-    LANE -->|default: Mesh SA| E[EUDs]
+    LANE -->|ATAK Mesh SA (1-way)| E[EUDs]
     LANE -->|or: TLS| S[(TAK Server)]
     TLS --> LANE
 ```
@@ -85,16 +85,16 @@ See [COTBridge lanes](../admin/cotbridge-lanes.md) for the complete lane editor 
 
 ## Mesh SA vs. direct TAK Server
 
-| | Mesh SA (default) | TAK Server output |
+| | ATAK Mesh SA (1-way) (default) | TAK Server output |
 |--|-------------------|-----------------|
 | Transport | UDP multicast `239.2.3.1:6969` | TLS to your server (e.g. `:8089`) |
 | Discovery | EUDs auto-join, no config | Server-side federation/COP |
-| Network | Same L2 segment / MANET | Any routable network |
+| Network | Same local network | Any routable network |
 | Auth | None | Client certificate |
 | Use when | Local team, disconnected ops | Enterprise COP, wide-area sharing |
 
 The AryaOS Site page manages one primary output. When both destinations are required, keep
-`site-output` pointed at Mesh SA. Add an advanced `mesh-to-takserver` lane that reads the Mesh SA
+`site-output` set to **ATAK Mesh SA (1-way)**. Add an advanced `mesh-to-takserver` lane that reads the Mesh SA
 multicast group and writes to the server. Do not give two lanes the same local UDP ingress. The lane
 editor rejects that bind conflict.
 

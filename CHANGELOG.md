@@ -17,7 +17,7 @@
   image build, and the Ansible live-apply role. `verify-image.sh` and the
   bench HIL now check that the unit is actually wired to the site config,
   not just that the config file's default looks right.
-- Add `aryaos-state` read-only CLI and state contracts for safe-mode, emcon, and zeroize.
+- Add `aryaos-state` read-only CLI and state contracts for safe mode, radio silence, and Zeroize.
 - **New `manned`/`unmanned` role presets; `air` redefined as their union.**
   `manned` (`adsb`) and `unmanned` (`dji rid`) are now first-class presets
   alongside the existing `multi`/`cuas`/etc., and `air` is computed as their
@@ -36,10 +36,8 @@
   `air` growth above would have silently reached any such box on its next
   routine `apt` upgrade, with no operator action, the same bug class fixed
   in v2.4.3's safe-mode-exit entry. It now applies a frozen literal
-  capability string for each arm (`air` → `adsb rid`, `cuas` →
-  `dji rid sik sapient`, `multi` → `adsb ais dji rid sik sapient` — what
-  each role meant when this migration was written), so a preset's
-  definition can keep evolving without changing what an old upgrade does.
+  capability string for each arm. Later changes to role presets do not
+  change what the older migration applies.
 - **Portal status no longer reports hardware-absent sensors as "down".**
   `/cgi-bin/aryaos-portal-status` classified an enabled unit that is
   cleanly inactive via its `ExecCondition` hardware guard (no AntSDR for
@@ -72,17 +70,12 @@ the source; each ships with a regression test that fails against 2.4.2.
   later scan. A dedicated NMEA/dAISy receiver still auto-applies, unchanged.
 - **Exiting safe mode no longer re-tasks the box.** `aryaos-safe-mode off` read
   the legacy `ARYAOS_ROLE` and defaulted an empty value to `multi`. Capability
-  sets with no legacy preset — `acars`, `ble-rid` — persist `ARYAOS_ROLE=""`, so
-  clearing safe mode on an ACARS box ran `aryaos-role set multi`, disabling ACARS
+  sets with no legacy preset, such as `ble-rid`, persist `ARYAOS_ROLE=""`, so
+  clearing safe mode ran `aryaos-role set multi`, replacing the active capability set
   and starting `readsb` on an SDR it cannot drive. Safe mode now restores the
   capability set verbatim, preserves an intentionally empty set, and falls back
   to the legacy role only for configs predating capabilities.
-- **Safe mode now gates every sensor unit it stops.** `acarsdec`, `acarscot`,
-  `dronecot-wifi`, `dronecot-ble` and `dronecot-dronescout` were missing from
-  both `MANAGED_UNITS` and the `safe-mode.conf` drop-in loop, despite a comment
-  asserting the lists were kept in sync. On an ACARS box safe mode cut USB VBUS
-  while systemd went on restarting `acarsdec` against a radio that had left the
-  bus — the restart storm safe mode exists to stop.
+- **Safe mode now gates every sensor unit it stops.**
 - **`aryaos-config-backup --no-secrets` no longer ships the Wi-Fi hotspot
   passphrase.** `/etc/comitup.conf` is ordinary config apart from one key, so it
   was archived verbatim including `ap_password` in cleartext. The key is now
@@ -111,7 +104,7 @@ AryaOS 2 is a complete rewrite of the April 2024 AryaOS 1.0 image. See the
 - Conservative first-boot capability discovery, signal-level capability state,
   and air, maritime, C-UAS, multi-sensor, and relay roles.
 - ADSBee and SoapySDR receiver support; Wi-Fi and Bluetooth Remote ID;
-  DroneScout, DJI DroneID, SiK/MAVLink, SAPIENT, ACARS, and offline APRS paths.
+  DroneScout, DJI DroneID, SiK/MAVLink, and offline APRS paths.
 - GDLCOT output for ForeFlight and other GDL90 electronic flight bags.
 - COTBridge as the local CoT hub, with structured ingress/egress lanes, a
   validated Cockpit editor, local recording, and normalized runtime health.
@@ -120,7 +113,7 @@ AryaOS 2 is a complete rewrite of the April 2024 AryaOS 1.0 image. See the
 - GPSCOT network position, LINCOT host health/capability beacons, Mesh SA
   neighbor discovery, and GNSS/PPS-disciplined network time.
 - HTTPS field command deck and Cockpit controls for device roles, gateways,
-  TAK, TLS, radios, hotspot security, Tailscale, EMCON, updates, diagnostics,
+  TAK, TLS, radios, hotspot security, Tailscale, radio silence, updates, diagnostics,
   backups, reset, and zeroize.
 - Local-only Bluetooth PAN, onboarding-network isolation, persistent radio
   silence, spectrum survey/ZMeta output, SDR retasking, and opt-in rtl_tcp,

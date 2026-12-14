@@ -48,16 +48,6 @@ else
 	skip "TAK Server enrollment not configured"
 fi
 
-if unit_active gutcheck; then
-	if sudo systemctl restart gutcheck.service && [[ -S /run/aryaos/tak-dp-import.sock ]]; then
-		ok "neighbor restart preserves TAK DP import socket"
-	else
-		fail "neighbor restart removed TAK DP import socket"
-	fi
-else
-	skip "gutcheck inactive; socket preservation check skipped"
-fi
-
 # The unauthenticated /cgi-bin/aryaos-tak-dp-upload endpoint was REMOVED on
 # purpose. It was reachable pre-auth from the LAN and from the onboarding
 # hotspot, so anyone who could see the box could import a TAK data package or an

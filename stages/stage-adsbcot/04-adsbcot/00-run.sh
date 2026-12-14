@@ -25,7 +25,6 @@ fi
 export SHARED_FILES
 
 # common
-install -v -m 755 "${SHARED_FILES}/adsbcot/89-skyaware.conf" "${ROOTFS_DIR}/etc/lighttpd/conf-enabled/"
 install -v -m 644 "${SHARED_FILES}/adsbcot/osmocom-rtl-sdr.rules" "${ROOTFS_DIR}/etc/udev/rules.d/"
 install -v -m 600 "${SHARED_FILES}/adsbcot/blacklist-rtl-sdr.conf"	"${ROOTFS_DIR}/etc/modprobe.d/"
 install -v -m 755 "${SHARED_FILES}/adsbcot/tar1090-install.sh" "${ROOTFS_DIR}/usr/src/"
@@ -37,11 +36,6 @@ install -d -m 0755 "${ROOTFS_DIR}/etc/systemd/system/adsbcot.service.d"
 install -v -m 0644 "${SHARED_FILES}/adsbcot/systemd/adsbcot.service.d/aryaos-config.conf" \
 	"${ROOTFS_DIR}/etc/systemd/system/adsbcot.service.d/aryaos-config.conf"
 
-# dump1090-fa
-install -v -m 644 "${SHARED_FILES}/adsbcot/dump1090-fa.service" "${ROOTFS_DIR}/lib/systemd/system/"
-install -d -m 0755 "${ROOTFS_DIR}/etc/systemd/system/dump1090-fa.service.d"
-install -v -m 0644 "${SHARED_FILES}/adsbcot/systemd/dump1090-fa.service.d/aryaos-conflicts.conf" \
-	"${ROOTFS_DIR}/etc/systemd/system/dump1090-fa.service.d/aryaos-conflicts.conf"
 install -v -m 644 "${SHARED_FILES}/adsbcot/dump978-fa.service" "${ROOTFS_DIR}/lib/systemd/system/"
 
 install -d -m 0755 "${ROOTFS_DIR}/usr/local/libexec/aryaos"
@@ -61,8 +55,6 @@ install -v -m 644 "${SHARED_FILES}/adsbcot/readsb.service" "${ROOTFS_DIR}/lib/sy
 # (the image ships no python3-serial). No-op on SDR boxes.
 install -v -m 755 "${SHARED_FILES}/adsbcot/aryaos-adsbee-lockdown" "${ROOTFS_DIR}/usr/local/sbin/"
 install -d -m 0755 "${ROOTFS_DIR}/etc/systemd/system/readsb.service.d"
-install -v -m 0644 "${SHARED_FILES}/adsbcot/systemd/readsb.service.d/aryaos-conflicts.conf" \
-	"${ROOTFS_DIR}/etc/systemd/system/readsb.service.d/aryaos-conflicts.conf"
 install -v -m 755 "${SHARED_FILES}/adsbcot/readsb-set-location.sh" "${ROOTFS_DIR}/usr/local/bin/"
 install -v -m 755 "${SHARED_FILES}/adsbcot/readsb-gain.sh" "${ROOTFS_DIR}/usr/local/bin/"
 

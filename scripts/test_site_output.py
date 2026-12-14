@@ -5,6 +5,7 @@ import configparser
 import importlib.machinery
 import importlib.util
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -18,7 +19,8 @@ def load_helper():
     loader = importlib.machinery.SourceFileLoader("aryaos_site_output", str(SCRIPT))
     spec = importlib.util.spec_from_loader(loader.name, loader)
     module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
+    with mock.patch.object(sys, "path", [str(Path(__file__).parents[1] / "shared_files/aryaos"), *sys.path]):
+        loader.exec_module(module)
     return module
 
 

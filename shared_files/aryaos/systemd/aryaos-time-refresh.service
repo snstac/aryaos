@@ -1,7 +1,7 @@
 [Unit]
 Description=AryaOS: refresh tactical NTP peers and clock status
-After=NetworkManager.service chrony.service gutcheck.service
-Wants=chrony.service gutcheck.service
+After=NetworkManager.service chrony.service
+Wants=chrony.service
 
 [Service]
 Type=oneshot

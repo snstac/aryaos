@@ -74,14 +74,14 @@ sudo aryaos-sdr set-serial 0 stx:1090:0     # write a new EEPROM serial to devic
 ```
 
 - AryaOS serial conventions: `stx:1090:0` for the ADS-B 1090 MHz path (`readsb`/`dump1090-fa`), `stx:978:0` for UAT 978 MHz (`dump978-fa`, `ARYAOS_UAT_978_DEVICE`).
-- `set-serial` stops any active SDR consumers (`readsb`, `dump1090-fa`, `dump978-fa`, `ais-catcher`), writes the serial, and restarts what it stopped.
+- `set-serial` stops any active SDR consumers (`readsb`, `dump1090-fa`, `dump978-fa`), writes the serial, and restarts what it stopped.
 - A serial is 1-32 characters of `[A-Za-z0-9:._-]`. **Replug the dongle (or reboot)** before the new serial is visible to consumers.
 
 See [Radios & SDRs](../config/radios-sdr.md).
 
 ## aryaos-role {#aryaos-role}
 
-Switches which sensor pipelines run at runtime. The CoT core (`cotbridge`, `lincot`, `gpscot`, `gpsd`) always runs. The role only toggles sensor units. The choice is persisted as `ARYAOS_ROLE` in the site config.
+Switches which sensor pipelines run at runtime. The CoT core (`cotbridge`, `lincot`, `gpsd`) always runs. The role only toggles sensor units. The choice is persisted as `ARYAOS_ROLE` in the site config.
 
 ```bash
 aryaos-role list            # JSON: available roles, their units, and the current role (no root)
@@ -90,18 +90,24 @@ sudo aryaos-role set air    # enable this role's units, disable the rest, persis
 
 | Role | Sensor pipelines |
 |---|---|
-| `multi` | All: ADS-B + UAT, AIS, drones |
-| `air` | Manned + unmanned (`adsb`, `dji`, `rid`) |
-| `manned` | ADS-B / UAT (`readsb` or `dump1090-fa`, `dump978-fa`, `adsbcot`, `gdlcot`) |
-| `unmanned` | Passive drone detection (`dronecot-dji`, `dronecot-dronescout`) |
-| `maritime` | AIS (`ais-catcher`, `aiscot`) |
-| `cuas` | Drones (`dronecot-dji`, other `dronecot-*`, `sikw00fcot`) |
-| `relay` | CoT routing only - no sensors |
+| `air` | Preset: `adsb dji rid` |
+| `air-manned` | Preset: `adsb` |
+| `air-unmanned` | Preset: `dji rid` |
+| `cuas` | Legacy drone sensor preset |
+| `relay` | CoT routing only (no sensors) |
 
-`air` is computed, not stored: it is the union of `manned` and `unmanned`, so it tracks any future change to either one. ACARS has no preset. Add it on top of `manned` with `aryaos-role caps adsb acars` once a VHF antenna is attached. The ADS-B decoder unit follows `ARYAOS_ADSB_DECODER` (`readsb` or `dump1090_fa`). Units missing from the image are skipped, not errors. See [Device roles](../config/device-roles.md).
+`manned` and `unmanned` are still accepted as preset inputs.
+`aryaos-role list` derives the Air label from the configured source classes, not an exact preset match.
+Use `sudo aryaos-role caps uat` for 978 MHz without a 1090 MHz decoder.
+Boot and package upgrades reapply the stored capability set.
+See [Device roles](../config/device-roles.md).
 
 !!! note "The Cockpit select lives in a companion package"
-    This file's `aryaos-role list` JSON is what the Cockpit "Device role" card reads to build and preselect its drop-down. The card markup itself ships in `cockpit-aryaos`, a separate repository and package from this one. Adding matching `<select>` options and labels for `manned`/`unmanned`/`air` needs a companion change there.
+    The `current` field reports the operating class.
+    The `current_preset` field reports an exact match of the public capability set, independent of order.
+    An empty `current_preset` means no preset matches. Show **Custom** in that case, even if `current` is `air`.
+    Each `roles` entry supplies explicit `capabilities`. Do not infer these tokens from units that presets can share.
+    If an older config has no capability entry, `list` uses a recognized legacy preset as a fallback.
 
 ## aryaos-import-tak-dp {#aryaos-import-tak-dp}
 
@@ -118,11 +124,11 @@ sudo aryaos-import-tak-dp --enrollment-url-file /path/to/tak-url.txt
 
 ## aryaos-config-backup {#aryaos-config-backup}
 
-Backs up and restores selected configuration files. A backup is not a copy of the entire device.
+Backs up and restores selected configuration files. A backup is not a copy of the device.
 
-!!! danger "Protect the archive"
+!!! caution "Protect the archive"
     Store archives securely. A full backup can contain private keys and saved passwords.
-    `--no-secrets` omits selected secrets. It does not make an archive safe to share.
+    `--no-secrets` omits selected secrets, but it does not make an archive safe to share.
     Use only a trusted archive for restore. The helper does not authenticate it.
 
 ```bash
@@ -130,13 +136,13 @@ sudo aryaos-config-backup backup                 # full backup (includes secrets
 sudo aryaos-config-backup backup --no-secrets    # omit selected secrets
 sudo aryaos-config-backup restore FILE           # restore an archive (prompts to confirm)
 sudo aryaos-config-backup restore FILE --service # restore without prompting (Cockpit card)
-aryaos-config-backup list                         # list existing backups (JSON)
+sudo aryaos-config-backup list                    # list existing backups (JSON)
 ```
 
 - Archives land in `/var/lib/aryaos/backups/` as `aryaos-config_<hostname>_<timestamp>.tar.gz`, mode **`0600`** (dir `0700`). Keeps the **five newest**. Records the latest in `/var/lib/aryaos/config-backup.json`.
-- `restore` checks for a `MANIFEST.txt` entry. Files outside the archive can remain on the device.
-- The helper attempts to start affected running services again. It does not start the device again.
-- For operator steps and post-restore checks, see [Back up & restore](../operations/backup-restore.md).
+- `restore` checks the manifest and unpacks the archive. Other files can remain on the device.
+- The helper tries to restart affected running services. Start the device again to apply network and identity changes.
+- Follow [Back up & restore](../operations/backup-restore.md) for the procedure and post-restore checks.
 
 ## aryaos-factory-reset {#aryaos-factory-reset}
 

@@ -8,7 +8,6 @@ An onboarding client is an untrusted walk-up device, so this zone exposes only
 what onboarding and web administration need — DHCP/DNS/mDNS, the comitup captive
 portal (9080), and the web portal + Cockpit (80/443, "all config from the web
 UI") — and NOTHING else. In particular it does NOT expose ssh, the Node-RED
-editor (1880), the TAK Mesh SA feed (6969), or the AIS-catcher dashboard, which
 the default (public) zone allows for wired/trusted clients.
 
 Like public, this zone has NO forward element: a hotspot client is never routed
@@ -21,7 +20,6 @@ onto the wired ethernet regardless of net.ipv4.ip_forward (see public.xml).
   <service name="dhcpv6-client"/>
   <service name="dns"/>
   <service name="mdns"/>
-  <service name="aryaos-gutcheck-discovery"/>
   <service name="http"/>
   <service name="https"/>
   <service name="aryaos-comitup"/>
@@ -29,6 +27,5 @@ onto the wired ethernet regardless of net.ipv4.ip_forward (see public.xml).
        statically. wlan0 is NOT listed: it is NetworkManager-managed and switches
        between this zone (AP mode) and public (client uplink) via connection.zone
        in comitup-callback.sh, so a static binding would fight NM. -->
-  <interface name="pan0"/>
   <service name="ntp"/>
 </zone>

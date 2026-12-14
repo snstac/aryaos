@@ -105,7 +105,7 @@ def main(argv=None):
         choices=("fm", "am"),
         default="fm",
         help="Demodulation mode. fm = NBFM (APRS, marine, NOAA wx, pagers). "
-        "am = amplitude, EXPERIMENTAL (aviation 118-137 MHz, ACARS). Using the "
+        "am = amplitude, EXPERIMENTAL (aviation 118-137 MHz). Using the "
         "wrong one yields noise no matter how strong the signal is. See the "
         "module docstring for the known AM level-settling caveat.",
     )
@@ -250,7 +250,7 @@ def main(argv=None):
                 # the output sits pinned near full scale with the actual
                 # modulation riding on top as a small ripple.
                 #
-                # Aviation (118-137 MHz) and ACARS are AM, not FM, so an FM
+                # Aviation transmissions (118-137 MHz) are AM, not FM, so an FM
                 # discriminator on those bands produces noise regardless of how
                 # strong the signal is.
                 env = np.abs(base).astype(np.float32)

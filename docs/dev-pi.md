@@ -1,9 +1,6 @@
 # Local development device
 
-Use a dedicated AryaOS device on the local network to test repository changes
-before a full image build. Development tools discover devices from GutCheck
-SSDP responses and LINCOT CoT beacons. there is no fixed lab address or
-required SSH alias.
+Use a dedicated device on the local network. Use a verified address or hostname.
 
 ## Discover and connect
 
@@ -16,10 +13,7 @@ From the repository root:
 ./scripts/aryaos-dev-device ssh aryaos-e406
 ```
 
-Discovery sends a GutCheck SSDP search and listens on `239.2.3.1:6969` for 15
-seconds, then expands direct seeds through `/cgi-bin/aryaos-neighbors`. Set
-`ARYAOS_DISCOVERY_TIMEOUT` to change the window or
-`ARYAOS_DISCOVERY_INTERFACE` to an interface name or local IPv4 address.
+The helper can listen for LINCOT CoT beacons on `239.2.3.1:6969`. Use `ARYAOS_SSH` if automatic discovery does not find the device.
 Discovery metadata is unauthenticated LAN data. SSH host-key checking remains
 The trust boundary. New keys are accepted, but changed keys are rejected.
 

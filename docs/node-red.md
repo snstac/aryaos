@@ -6,7 +6,9 @@ boots with **empty flows** and is **not the admin surface** (that's Cockpit).
 
 ## Accessing it
 
-Node-RED binds **loopback only** and is served behind the box's HTTPS reverse
+New images install Node-RED but leave it disabled. After you set a unique editor password, run `sudo systemctl enable --now nodered.service`.
+
+When enabled, Node-RED binds **loopback only** and runs behind the box's HTTPS reverse
 proxy - the flow editor is at **`https://<host>/nr/`** (accept the self-signed
 cert). It is **not** reachable on `:1880` over the LAN. The public firewall zone
 no longer opens the Node-RED port, so the editor (which can run code on the

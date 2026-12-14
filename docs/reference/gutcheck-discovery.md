@@ -1,6 +1,6 @@
 # GutCheck Discovery v1
 
-GutCheck Discovery is AryaOS's tactical local-link discovery contract. Its layered shape is informed
+This is the discovery protocol for devices on the same local network. Its layered shape is informed
 by military service-discovery requirements. This includes the kinds of capabilities described around
 NATO/STANAG 4817. But version 1 is an AryaOS protocol and makes **no STANAG conformance claim**.
 
@@ -30,7 +30,7 @@ ambiguous, duplicate-header, and malformed datagrams. CoT XML rejects DTD and
 entity declarations before parsing.
 
 All three transports bind to each active, multicast-capable IPv4 interface.
-On a DHCP-less Ethernet MANET, the [IPv4LL fallback](../networking/manet-ipv4ll.md)
+On a wired network without a DHCP server, [Ethernet without DHCP](../networking/manet-ipv4ll.md)
 provides the address needed to join multicast groups.
 
 ## Source precedence

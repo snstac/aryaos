@@ -1,6 +1,6 @@
 # Drones (Counter-UAS)
 
-Detect and track drones for counter-UAS (C-UAS) awareness. Select the **`cuas`** role, attach a Remote ID receiver and/or a DJI DroneID SDR. Drones appear in ATAK/WinTAK/iTAK as native Cursor on Target (CoT) tracks - often complete with the operator's location.
+Select the unmanned role and connect a supported Remote ID receiver or DJI DroneID receiver.
 
 ![AryaOS UAS screenshot](../media/uas_screenshot.png){ width="640" }
 
@@ -9,10 +9,13 @@ AryaOS builds a C-UAS picture from two complementary detection sources:
 - **Remote ID / Open Drone ID** - decoded by the explicit **`dronecot-wifi`**, **`dronecot-ble`**, or **`dronecot-dronescout`** instances.
 - **DJI DroneID** - DJI's proprietary telemetry, received over the air with an SDR (for example an **AntSDR**) and decoded by **DJICOT**.
 
-`sikw00fcot` additionally converts SiK-radio MAVLink drone telemetry to CoT when you have that link.
 
-!!! info "Dedicated Remote ID receiver: DroneScout DS110"
-    A **BlueMark DroneScout DS110 / DroneBeacon** - a standards-based Remote ID receiver. Plugs in over USB serial and emits detected Remote ID as **MAVLink** (`OPEN_DRONE_ID_MESSAGE_PACK` or `ADSB_VEHICLE`). Depending on the receiver or cable it can appear as USB CDC or a generic USB-UART bridge. Run `sudo aryaos-role discover --apply`. AryaOS requires checksum-valid Remote-ID MAVLink before selecting the stable `/dev/serial/by-id/...` path for **`dronecot-dronescout`**. A missing receiver cleanly skips the service instead of restart-looping. The dedicated instance also reverses the LF-to-CRLF expansion seen in some ESP USB firmware before pymavlink validates the frames. It runs alongside the AntSDR/DJI source for a multi-source Remote ID picture. *(The ESP32-S3 path is live-verified against a DroneScout DS110.)*
+!!! info "Dedicated Remote ID receiver: DroneScout"
+    A supported **BlueMark DroneScout** connects over USB serial and receives Remote ID.
+    Native USB discovery can use a valid Open Drone ID receiver heartbeat without drone traffic.
+    A generic USB-to-UART bridge still requires a checksum-valid detection frame.
+    Run `sudo aryaos-role discover --apply` to enable the identified receiver.
+    The service skips a missing receiver instead of repeatedly restarting.
 
 !!! info "Wi-Fi Remote ID: monitor-mode adapter"
     dronecot decodes Open Drone ID **directly off the air over Wi-Fi** (ASTM F3411 Beacon vendor IE *and* Wi-Fi Alliance NAN) using a **monitor-mode** USB adapter. An Atheros **AR9271 (`ath9k_htc`)** or Realtek **8821CU** works well. AryaOS ships an opt-in instance, **`dronecot-wifi`** (`FEED_URL=wifi://wlan1`, channel-hopping 1/6/11). Enable it on a box with an external adapter. `sudo systemctl enable --now dronecot-wifi`. Use `wireless://wlan1` to run Wi-Fi + BLE together. *(Live-verified 2026-07-24. An AR9271 decoded a BlueMark DroneBeacon Wi-Fi squawk. The same aircraft the DS110 decoded over serial.)* `wlan0` is the on-board AP radio - always use the external adapter.
@@ -28,7 +31,7 @@ AryaOS builds a C-UAS picture from two complementary detection sources:
     2. In the **Device role** card, choose **C-UAS - drone detection**.
     3. Click **Apply role**.
 
-    AryaOS enables `dronecot-dji` and `sikw00fcot`, and stops the air and maritime pipelines.
+    The preset selects DJI DroneID and dedicated receiver Remote ID. Select Wi-Fi or Bluetooth Remote ID separately.
 
 === "Command line"
 
@@ -43,7 +46,7 @@ An AirTAK C-UAS can run in one of three connectivity modes:
 ![AirTAK CONOP modes](../media/conop_modes.png){ width="640" }
 
 1. **Standalone.** One or more EUDs connect directly to the AirTAK Wi-Fi hotspot or Ethernet. This is the default, off-the-shelf configuration and needs **no** extra setup.
-2. **LAN / MANET.** AirTAK's Wi-Fi or Ethernet connects to an existing LAN or MANET, extending coverage across the team.
+2. **Local network.** Connect AirTAK to the existing network by Wi-Fi or Ethernet.
 3. **TAK Server.** AirTAK connects to a network and forwards CoT to a [TAK Server](./connect-tak-server.md).
 
 ### Standalone using Wi-Fi
@@ -62,8 +65,7 @@ To use your own Wi-Fi or Ethernet, follow the [onboarding steps](./offline-backp
 flowchart LR
     RID[Remote ID<br/>Wi-Fi / BT] --> DC[dronecot]
     DJI[DJI DroneID<br/>AntSDR / SDR] --> DJICOT[DJICOT]
-    MAV[SiK MAVLink] --> SK[sikw00fcot]
-    DC & DJICOT & SK -->|CoT| H[COTBridge hub]
+    DC & DJICOT -->|CoT| H[COTBridge hub]
     H -->|Mesh SA 239.2.3.1:6969| E[ATAK / WinTAK / iTAK]
 ```
 
@@ -95,7 +97,7 @@ An **AntSDR E200** running the [alphafox02 DJI DroneID firmware](https://github.
 2. On the box:
 
     ```bash
-    systemctl status dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot
+    systemctl status dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble
     ```
 
 3. Fly a Remote ID-compliant drone (or a known DJI aircraft) nearby and confirm the track - including, where broadcast, the operator/pilot position.
@@ -112,9 +114,10 @@ lanes. See [Connect a TAK Server](./connect-tak-server.md).
 
 ## Related
 
-- [Multi-sensor](./multi-sensor.md) - combine drone detection with air and maritime.
+- [Combined aircraft and drone feeds](./multi-sensor.md).
 - [Connect a TAK Server](./connect-tak-server.md) · [Offline backpack](./offline-backpack.md)
 - [Device roles](../config/device-roles.md) · [Glossary](../reference/glossary.md)
 
-!!! note "Unmanned is C-UAS without SiK and SAPIENT"
-    The `unmanned` role covers the same `dronecot-dji` and `dronecot-dronescout` detection this page describes, without SiK telemetry or SAPIENT fusion. Use `unmanned` on its own, or `air` for the combined manned-plus-unmanned picture (see [ADS-B & UAT](./air-adsb.md)). Stay on `cuas` to keep SiK and SAPIENT active.
+!!! note "Air Unmanned preset"
+    Use `air-unmanned` for DJI DroneID and serial Remote ID.
+    The class also applies to devices configured only for Wi-Fi or Bluetooth Remote ID.

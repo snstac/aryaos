@@ -18,22 +18,18 @@
 # Copyright Sensors & Signals LLC https://www.snstac.com/
 # SPDX-License-Identifier: Apache-2.0
 
+# This runs in the LAST stage after all gateway packages have been installed.
+# Fail the image build if any packaged default cannot be bundled.
+/usr/src/bundle-gateway-defaults.sh
+
 SENSOR_UNITS="
 readsb
-dump1090-fa
 dump978-fa
 adsbcot
-gdlcot
-ais-catcher
-aiscot
 dronecot
 dronecot-wifi
 dronecot-ble
 dronecot-dronescout
-sikw00fcot
-sapientcot
-acarsdec
-acarscot
 "
 
 for unit in ${SENSOR_UNITS}; do

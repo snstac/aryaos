@@ -112,7 +112,10 @@ wait_for_ssh() {
 
 config_digest() {
 	local host="$1"
-	remote "${host}" "sudo -n sh -c 'for p in /etc/aryaos /etc/cotbridge.ini /etc/cotbridge /etc/default/*cot* /etc/default/acarsdec; do [ ! -e \"\$p\" ] || find \"\$p\" -type f -print0; done | sort -z | xargs -0 sha256sum'" \
+	# The first-boot sensor scan increments this retry counter on a reboot
+	# when no hardware is found. It is runtime state, not a restored setting.
+	# Exclude only this exact file; hash every other AryaOS and gateway file.
+	remote "${host}" "sudo -n sh -c 'for p in /etc/aryaos /etc/cotbridge.ini /etc/cotbridge /etc/default/*cot*; do [ ! -e \"\$p\" ] || find \"\$p\" -type f ! -path /etc/aryaos/.capabilities-autodetect-tries -print0; done | sort -z | xargs -0 sha256sum'" \
 		| sha256sum | awk '{print $1}'
 }
 
@@ -254,6 +257,21 @@ if [[ -n "${RESET_HOST}" ]]; then
 	after_hostname="$(head -n 1 "${host_dir}/identity-after-reset.txt")"
 	if [[ "${after_hostname}" == "${before_hostname}" || "${after_hostname}" == "aryaos" ]]; then
 		echo "${RESET_HOST}: factory reset did not regenerate a device hostname" >&2
+		exit 1
+	fi
+	# Hard gate before the archive restore: compare all four live default hashes
+	# with dpkg's packaged conffile hashes, not with the pre-reset fixture.
+	gateway_check='set -euo pipefail
+for pkg in adsbcot dronecot lincot cotbridge; do
+  expected=$(dpkg-query -W -f="\${Conffiles}" "$pkg" | awk -v path="/etc/default/$pkg" '\''$1 == path {print $2}'\'')
+  actual=$(md5sum "/etc/default/$pkg" | awk '\''{print $1}'\'')
+  [[ -n "$expected" && "$actual" == "$expected" ]] || exit 1
+  printf "%s %s\n" "$pkg" "$actual"
+done'
+	printf -v gateway_check_q '%q' "${gateway_check}"
+	if ! remote "${RESET_HOST}" "sudo -n bash -c ${gateway_check_q}" \
+		>"${host_dir}/gateway-defaults-after-reset.txt"; then
+		echo "${RESET_HOST}: post-reset gateway defaults differ from packaged bytes; no restore" >&2
 		exit 1
 	fi
 	plain="${host_dir}/factory-restore.tar.gz"

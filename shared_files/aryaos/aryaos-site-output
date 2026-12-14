@@ -9,6 +9,8 @@ import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from aryaos_cot_target import target_label
+
 CONFIG = Path("/etc/aryaos/aryaos-config.txt")
 BRIDGE = Path("/etc/cotbridge.ini")
 INGRESS = "udp+ro://127.0.0.1:28087"
@@ -105,7 +107,15 @@ def main():
     cp.read(BRIDGE)
     current, source = selected_output(cp)
     if len(sys.argv) == 1:
-        print(json.dumps({"ok": True, "url": current}))
+        print(json.dumps({"ok": True, "url": current, "url_label": target_label(current)}))
+        return
+    if sys.argv[1] in ("--display", "--support-summary"):
+        label = target_label(current)
+        if sys.argv[1] == "--support-summary" and current and not target_label(current, mesh_only=True):
+            # Do not copy arbitrary URLs (which can contain credentials) into a bundle.
+            print("TAK target: URL withheld")
+        else:
+            print("TAK target: " + (f"{label} — {current}" if label else current or "not set"))
         return
     if sys.argv[1] == "--migrate":
         if not current:

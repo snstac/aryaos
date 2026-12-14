@@ -19,7 +19,7 @@
   ansible.builtin.assert:
     that:
       - adsb_sdr_sn | string != uat_sdr_sn | string
-    fail_msg: "adsb_sdr_sn and uat_sdr_sn must differ — the same EEPROM serial cannot bind readsb/dump1090 and dump978."
+    fail_msg: "adsb_sdr_sn and uat_sdr_sn must differ — the same EEPROM serial cannot bind readsb and dump978."
 
 - name: Disable ADS-B/UAT services for UAS profile
   when:
@@ -33,7 +33,6 @@
   loop:
     - adsbcot
     - readsb
-    - dump1090-fa
     - dump978-fa
 
 - name: Include fa
@@ -50,10 +49,6 @@
 
 - name: Include readsb
   ansible.builtin.include_tasks: readsb.yml
-  when: aryaos_profile | string != 'uas'
-
-- name: Enforce single 1090 MHz decoder (readsb vs dump1090-fa)
-  ansible.builtin.include_tasks: adsb-decoder.yml
   when: aryaos_profile | string != 'uas'
 
 - name: Include adsbcot

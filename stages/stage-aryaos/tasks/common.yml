@@ -76,6 +76,14 @@
     dest: /usr/local/sbin/aryaos-tak-dp-importd
     mode: "0755"
 
+- name: Install CoT target display labels
+  ansible.builtin.copy:
+    src: "{{ shared_files }}/aryaos/aryaos_cot_target.py"
+    dest: /usr/lib/python3/dist-packages/aryaos_cot_target.py
+    owner: root
+    group: root
+    mode: '0644'
+
 - name: Upload site output helper
   ansible.builtin.copy:
     src: "{{ shared_files }}/aryaos/aryaos-site-output"
@@ -96,34 +104,6 @@
   loop:
     - aryaos-cot-detail
     - aryaos-lincot-remarks
-
-- name: Ensure GutCheck systemd drop-in directory exists
-  ansible.builtin.file:
-    path: /etc/systemd/system/gutcheck.service.d
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Install AryaOS GutCheck health and tactical discovery integration
-  ansible.builtin.copy:
-    src: "{{ shared_files }}/aryaos/systemd/gutcheck.service.d/aryaos-health.conf"
-    dest: /etc/systemd/system/gutcheck.service.d/aryaos-health.conf
-    owner: root
-    group: root
-    mode: "0644"
-  notify:
-    - Reload systemd
-    - Restart GutCheck
-
-- name: Install scoped GutCheck health collector sudo policy
-  ansible.builtin.copy:
-    src: "{{ shared_files }}/aryaos/aryaos-gutcheck-health.sudoers"
-    dest: /etc/sudoers.d/aryaos-gutcheck-health
-    owner: root
-    group: root
-    mode: "0440"
-  notify: Restart GutCheck
 
 - name: Upload resilient time and deferred TLS helpers
   ansible.builtin.copy:

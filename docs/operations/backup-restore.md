@@ -44,9 +44,12 @@ The helper skips paths that do not exist. The archive includes `MANIFEST.txt`, w
 | --- | --- |
 | **Site and TAK settings** | `/etc/aryaos`, `/etc/cotbridge.ini`, and `/etc/cotbridge`. |
 | **Onboarding hotspot** | `/etc/comitup.conf` and `/etc/comitup.json`. |
-| **Receiver and gateway settings** | Selected configuration files under `/etc/default` and selected service configuration directories. |
-| **Full backup** | Can include saved network connections, TAK certificates and keys, and other credentials. |
-| **Backup with `--no-secrets`** | Omits selected files and TLS directories. Removes the value of `ap_password` from the archived `/etc/comitup.conf`. |
+| **Receiver and gateway settings** | Selected files under `/etc/default` and selected service configuration directories. |
+| **Full backup** | Can include network passwords, TAK certificates and keys, and other credentials. |
+| **Backup with `--no-secrets`** | Omits selected secrets and clears `ap_password` in the archived `/etc/comitup.conf`. |
+
+The manifest records the time, hostname, AryaOS version, selected paths, and secret status.
+The manifest identifies an AryaOS archive, but it does not authenticate its contents.
 
 ## Where backups land
 
@@ -93,12 +96,16 @@ A completed restore does not verify that the services work.
 ## Check the device after a restore
 
 1. After a successful restore, start the device again to apply network and identity changes.
-2. If the address or hostname changed, use the current address or hostname.
+2. Find the device by its current address or hostname. A previous reset can change the suffix.
 3. If the certificate changed, verify it through your organization's approved procedure before you reconnect.
-4. Check the site settings, saved networks, device role, and TAK connection that you need.
-5. If the restore reports an error or you cannot reconnect, see [Troubleshooting](../troubleshooting.md).
+4. Check the site settings, saved networks, configured `ARYAOS_CAPABILITIES`, and TAK connection.
+5. Check the required services separately from the saved settings.
+6. If the restore reports an error or you cannot reconnect, see [Troubleshooting](../troubleshooting.md).
 
-A restore does not make the device an exact copy of the backup. A factory reset before a restore does not guarantee an exact copy either.
+A restore overlays saved files. Files outside the archive can remain.
+A factory reset before restore does not guarantee an exact copy of the earlier device.
+The lifecycle test excludes `/etc/aryaos/.capabilities-autodetect-tries` from its configuration digest because the counter can advance after restart.
+A matching digest does not prove that the services run or that TAK receives data.
 
 ## Migrating to a replacement box
 

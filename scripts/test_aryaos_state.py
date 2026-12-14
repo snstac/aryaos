@@ -109,7 +109,7 @@ class TestAryaosState(unittest.TestCase):
 
     def test_list_text(self):
         r = run(self.tmp_path, "list")
-        self.assertIn("emcon", r.stdout)
+        self.assertIn("emcon (Radio silence)", r.stdout)
         self.assertIn("zeroize", r.stdout)
 
     def test_flag_machines(self):
@@ -163,7 +163,7 @@ class TestAryaosState(unittest.TestCase):
 
     def test_text_output(self):
         self.assertEqual(run(self.tmp_path, "status", "emcon").stdout,
-                         "emcon: off\n")
+                         "emcon: off (Radio silence)\n")
 
     def test_unknown_machine_and_missing_arg(self):
         self.assertEqual(run(self.tmp_path, "status", "nope").returncode, 1)
@@ -275,7 +275,7 @@ class TestAryaosState(unittest.TestCase):
         t = run(self.tmp_path, "status")
         self.assertEqual(t.returncode, 0)
         self.assertEqual(t.stdout.splitlines(), [
-            "emcon: on", "safe-mode: normal",
+            "emcon: on (Radio silence)", "safe-mode: normal",
             "zeroize: unknown (no observable progress marker)"])
 
     def test_malformed_contract_names_file(self):

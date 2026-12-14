@@ -3,7 +3,6 @@
 (function () {
   const CONFIG = `# AryaOS site configuration (demo)
 COT_URL=udp+wo://127.0.0.1:28087
-ARYAOS_ADSB_DECODER=readsb
 ARYAOS_UAT_978_DEVICE=stx:978:0
 ARYAOS_ROLE=multi
 PYTAK_TLS_CLIENT_CERT=/etc/aryaos/tls/client.pem
@@ -11,7 +10,7 @@ PYTAK_TLS_CLIENT_KEY=/etc/aryaos/tls/client.key
 PYTAK_TLS_CLIENT_CAFILE=/etc/aryaos/tls/ca.pem
 DEVICE_SUFFIX=a1b2
 COT_HOST_ID=aryaos-a1b2
-AOS_SERVICES="cotbridge gpscot aiscot lincot adsbcot dronecot"
+AOS_SERVICES="cotbridge aiscot lincot adsbcot dronecot"
 `;
   function proc(stdout) {
     const p = Promise.resolve(stdout || "");

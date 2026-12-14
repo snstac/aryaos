@@ -22,8 +22,7 @@ expiry), never in posture.
   forwarding. Password authentication stays **enabled** by design - field
   operators can have no keys. See the default-password expiry above.
 - **fail2ban** (`/etc/fail2ban/jail.d/aryaos.local`): sshd jail, systemd
-  backend, 15 min bans. Bluetooth PAN clients (`10.44.0.0/24`) are never
-  banned - that is the operator standing next to the box.
+  backend, 15 min bans.
 - **sudo** is fully logged (JSON I/O logging, `/etc/sudoers.d/aryaos`). No
   NOPASSWD on release images (asserted by `scripts/verify-image.sh`).
 
@@ -31,9 +30,8 @@ expiry), never in posture.
 
 - **firewalld** is enabled with an explicit inbound allowlist in the default
   zone (`/etc/firewalld/zones/public.xml`): SSH, HTTP/HTTPS (portal +
-  Cockpit proxy), mDNS, DHCP/DNS (comitup hotspot + Bluetooth PAN leases),
-  Mesh SA multicast (`6969/udp`), GutCheck identity discovery (`1900/udp`),
-  AIS-catcher dashboard (`8100`), and comitup onboarding (`9080`). Custom service
+  Cockpit proxy), mDNS, onboarding DHCP/DNS, Mesh SA multicast (`6969/udp`),
+  and comitup onboarding (`9080`). Custom service
   definitions live in `/etc/firewalld/services/aryaos-*.xml`.
 - Operators manage the firewall in **Cockpit > Networking > Firewall** (no
   shell needed).

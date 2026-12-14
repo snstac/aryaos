@@ -79,10 +79,7 @@ example, a base-camp router or a vehicle hotspot).
     (`aryaos-xxxx.local` via mDNS) or by the IP address your router hands it,
     then administer it in [Cockpit](../admin/aryaos-site.md).
 
-!!! note "No known Wi-Fi, no hotspot? Use Bluetooth."
-    If Wi-Fi is unavailable or you are working from a backpack, you can reach
-    The same admin surface over a [Bluetooth PAN](../bluetooth-pan.md) link
-    (`pan0` at `10.44.0.1`, Cockpit on `https://10.44.0.1:9090/`).
+If Wi-Fi is unavailable, connect over Ethernet.
 
 ## The onboarding portal
 
@@ -157,7 +154,6 @@ containing that fix when it reaches the Raspberry Pi OS kernel stream.
 
 <div class="grid cards" markdown>
 
-- :material-bluetooth: **Bluetooth PAN** - reach the box with no Wi-Fi at all. [Bluetooth PAN](../bluetooth-pan.md)
 - :material-wall-fire: **Firewall** - which inbound ports (including `9080`) are open. [Firewall](firewall.md)
 - :material-vpn: **VPN (Tailscale)** - remote access once the box is on a network. [VPN (Tailscale)](vpn-tailscale.md)
 - :material-shield-lock: **Security posture** - the full hardening picture. [Security posture](../security.md)

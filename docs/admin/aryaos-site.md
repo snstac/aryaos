@@ -21,7 +21,7 @@ AryaOS samples the browser clock after authorization. It pauses Chrony, sets the
 
 AryaOS also updates a hardware clock when one is present. This step is best effort because many devices lack one.
 
-Chrony can correct the clock later when GNSS, NTP, or a validated tactical peer becomes available.
+Chrony can correct the clock later when GNSS or NTP becomes available.
 
 !!! warning "Time changes affect security and records"
     A large time change can reorder logs and change certificate checks. Verify the browser clock before you confirm.
@@ -37,7 +37,6 @@ Chrony can correct the clock later when GNSS, NTP, or a validated tactical peer 
 | Field | Config key | Default | Meaning |
 |-------|-----------|---------|---------|
 | Site COT_URL | `COT_URL` | `udp+wo://127.0.0.1:28087` | Where every local feeder sends CoT |
-| ADS-B decoder | `ARYAOS_ADSB_DECODER` | `readsb` | `readsb` or `dump1090_fa` |
 | UAT (978 MHz) RTL-SDR serial | `ARYAOS_UAT_978_DEVICE` | `stx:978:0` | EEPROM serial dump978-fa binds to |
 
 The default **Site COT_URL** feeds the local **COTBridge hub** on `udp+wo://127.0.0.1:28087`. COTBridge then forwards that stream to Mesh SA and/or a TAK Server through its own lanes.
@@ -45,7 +44,7 @@ The default **Site COT_URL** feeds the local **COTBridge hub** on `udp+wo://127.
 !!! tip "Keep the default unless you know why"
     For almost every deployment, leave `COT_URL` pointed at the COTBridge hub. Configure the actual upstream in the [COTBridge lane editor](./cotbridge-lanes.md). Only change `COT_URL` when you deliberately bypass COTBridge. This is the CoT routing invariant: **feeders > cotbridge > Mesh SA / TAK Server**.
 
-The **ADS-B decoder** drop-down offers `readsb` (RTL-SDR / SoapySDR / HackRF) and `dump1090-fa` (FlightAware). Only one 1090 MHz decoder runs at a time.
+Stock Air uses `readsb` for 1090 MHz.
 
 !!! warning "Changing the decoder needs a service switch too"
     Setting `ARYAOS_ADSB_DECODER` records which decoder to enable. It does not start or stop systemd units. Reapply the [device role](./aryaos-site.md#device-role) after you change the decoder. The role enables the selected decoder and disables the other. See [Radios & SDRs](../config/radios-sdr.md) for the full procedure.
@@ -56,21 +55,20 @@ The **UAT serial** must differ from the 1090 MHz serial. See [Radios (RTL-SDR)](
 
 ## Device role
 
-**What it does.** Chooses which sensor pipelines run on this unit. The **CoT core** includes COTBridge, LINCOT, GPSCOT, and gpsd. This core always runs. The role enables its sensor services at boot and stops the rest.
+**What it does.** Chooses which sensor pipelines run on this unit. The **CoT core** includes COTBridge, LINCOT, and gpsd. This core always runs. The role enables its sensor services at boot and stops the rest.
 
 | Role | Pipelines |
 |------|-----------|
 | Air | Manned and unmanned air picture (ADS-B/UAT + DJI DroneID + Remote ID) |
 | Manned | ADS-B 1090/978 aircraft |
 | Unmanned | Drone Remote ID and DJI DroneID |
-| Maritime | AIS vessels |
-| C-UAS | Drone detection |
-| Multi-sensor | All pipelines (ADS-B, AIS, drones) |
 | Relay | CoT routing only (no sensors) |
 
 The card lists the exact sensor services the selected role will enable ("Sensor services for this role. ..."). Press **Apply role**. You will be asked to confirm. This is because services outside the chosen role are **stopped and disabled at boot**.
 
-**Config key:** the choice is persisted as `ARYAOS_ROLE` in the site config and applied by the `aryaos-role set` helper. Full unit-by-unit detail is in [Device roles](../config/device-roles.md).
+**Config key:** the helper persists the selected capabilities as `ARYAOS_CAPABILITIES`.
+It stores a legacy preset alias in `ARYAOS_ROLE` when the capability set matches a preset.
+The operating class does not select or apply a preset. Full unit-by-unit detail is in [Device roles](../config/device-roles.md).
 
 !!! note "Applies immediately"
     Unlike the TAK destination fields, applying a role runs right away and does not wait for **Save & restart sensors**.
@@ -92,10 +90,10 @@ protect it. Press **Remove password (open AP)** to return to an open hotspot.
 
 ---
 
-## MANET fallback (IPv4LL)
+## Ethernet without DHCP
 
 **What it does.** Keeps ordinary Ethernet usable when it has carrier but the
-attached MANET has no DHCP server. With the checkbox enabled, NetworkManager
+attached Ethernet network has no DHCP server. With the checkbox enabled, NetworkManager
 assigns a `169.254.x.x/16` address only when no other IPv4 address is available.
 DHCP automatically replaces it when service appears.
 
@@ -105,7 +103,7 @@ Cockpit session you are using. The setting takes effect on the next Ethernet act
 Static profiles and the AntSDR sensor link are excluded.
 
 **Backend:** `aryaos-ipv4ll`, with persistent key `ARYAOS_IPV4LL_FALLBACK`. See
-[DHCP-less Ethernet and MANET fallback](../networking/manet-ipv4ll.md).
+[Ethernet without DHCP](../networking/manet-ipv4ll.md).
 
 ---
 
@@ -115,7 +113,7 @@ Static profiles and the AntSDR sensor link are excluded.
 
 AryaOS selects dongles by EEPROM serial:
 
-- `stx:1090:0` - ADS-B 1090 MHz (readsb / dump1090-fa)
+- `stx:1090:0` - ADS-B 1090 MHz (readsb)
 - `stx:978:0` - UAT 978 MHz (dump978-fa), matching the **UAT serial** in [TAK destination](#tak-destination)
 
 The table shows each dongle's index, device string, and current serial. It also provides a
@@ -125,7 +123,7 @@ Serials must use 1-32 characters from `A-Z a-z 0-9 : . _ -`.
 **Backend:** the `aryaos-sdr` helper (`list` and `set-serial`).
 
 !!! warning "Replug the dongle after writing"
-    Writing a serial briefly **stops the SDR services** (readsb, dump1090-fa, dump978-fa, ais-catcher) and then restarts the ones that were running. The new serial is **not visible until you replug the dongle or reboot**, then rescan. Full guidance is in [Radios & SDRs](../config/radios-sdr.md).
+    Writing a serial briefly **stops the SDR services** (readsb and dump978-fa) and then restarts the ones that were running. The new serial is **not visible until you replug the dongle or reboot**, then rescan. Full guidance is in [Radios & SDRs](../config/radios-sdr.md).
 
 ---
 
@@ -166,7 +164,7 @@ The status table at the top of the card reports:
 
 - **Enrollment** - configured or not
 - **Import service** - ready or not
-- **TAK target** - the resulting `COT_URL`
+- **TAK target** - the primary site output, such as [ATAK Mesh SA (1-way)](../reference/glossary.md#mesh-sa). The URL appears next to the label.
 - **TLS material** - whether cert, key, and CA are present
 - **Last updated** / **Detail** when available
 
@@ -256,25 +254,6 @@ See [VPN (Tailscale)](../networking/vpn-tailscale.md).
 
 ---
 
-## Nearby AryaOS nodes
-
-**What it does.** Lists other AryaOS units heard on the local Mesh SA network, so you can see and reach neighbors without a central server.
-
-Each AryaOS box sends one structured `<__aryaos>` CoT beacon through LINCOT. Sensor gateways send tracks without separate receiver markers. GutCheck combines those beacons with DNS-SD and SSDP identity discovery. It caches nearby nodes. The table refreshes every 8 seconds and shows, per node:
-
-| Column | Meaning |
-|--------|---------|
-| Node | Hostname (or UID / source IP) |
-| Roles | ADS-B / AIS / UAS, or "base" |
-| Health | Load, memory %, CPU °C, and active/total sensor services |
-| Position | Latitude/longitude, or "no fix" |
-| Seen | Age of the last beacon |
-| Admin | **Open** link to that node's admin console |
-
-This is a **read-only** discovery view. Use the **Open** link to jump to a neighbor's Cockpit. See [Nearby nodes](../operations/neighbors.md).
-
----
-
 ## Save & restart {#save-restart}
 
 At the bottom of the page:
@@ -293,7 +272,7 @@ At the bottom of the page:
 
 At the very bottom, an expandable **Raw site config** section exposes the full `/etc/aryaos/aryaos-config.txt` in a text area for direct editing.
 
-Saving the form updates known keys in place and **preserves everything else. This includes comments**. So an edit here to a key the form does not manage (for example the Bluetooth PAN block, `PYTAK_MULTICAST_LOCAL_ADDR`, or `COT_HOST_ID`) is kept. Use this escape hatch for keys not surfaced as fields. The full key list is in [Site configuration](../config/site-config.md).
+Saving the form updates known keys in place and preserves other keys and comments. See [Site configuration](../config/site-config.md).
 
 !!! warning "Do not edit device identity keys"
     AryaOS sets `DEVICE_SUFFIX` and `COT_HOST_ID` on first boot. Do not change them by hand. See [Site configuration](../config/site-config.md).

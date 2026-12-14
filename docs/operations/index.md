@@ -2,8 +2,7 @@
 
 Fielding one AryaOS box is easy. Keeping a fleet of them healthy over a fire
 season, an exercise, or a search-and-rescue callout is the day-2 job. This
-section covers the routine operations: keeping units patched, diagnosing them
-When something's off, and letting them find each other on the mesh.
+section covers updates, diagnostics, and routine checks.
 
 ## Day-2 operations
 
@@ -14,7 +13,6 @@ flowchart LR
     M --> K
     K -.-> U[aryaos-update]
     D -.-> S[aryaos-support-bundle]
-    M -.-> N[GutCheck discovery]
 ```
 
 - **Keep updated** - apply patches from the signed snstac repo with one click.
@@ -35,7 +33,6 @@ flowchart LR
 - :material-update: **Updates** - Use one-click patching from the signed snstac apt repository. Learn what runs automatically. [Updates](updates.md)
 - :material-briefcase-search: **Support bundles** - redacted diagnostics for field reports. Exactly what's collected and redacted. [Support bundles](support-bundles.md)
 - :material-file-certificate: **SBOM & supply chain** - SPDX + CycloneDX for every image build, and the signed-repo trust anchor. [SBOM & supply chain](sbom.md)
-- :material-access-point-network: **Nearby nodes** - Mesh SA self-discovery so a fleet finds itself. [Nearby nodes](neighbors.md)
 - :material-shield-lock: **Security posture** - the hardening every operation rests on. [Security posture](../security.md)
 
 </div>
@@ -69,5 +66,4 @@ Not every unit is within arm's reach:
 
 - **Remote units** - reach a fielded box from anywhere over the
   [Tailscale VPN](../networking/vpn-tailscale.md). No port forwarding required.
-- **No-network units** - administer a box over a
-  [Bluetooth PAN](../bluetooth-pan.md) link when there's no Wi-Fi or Ethernet.
+- Use Ethernet or the Wi-Fi hotspot to reach Cockpit.

@@ -8,6 +8,7 @@ JS/CSS and assert the specific lines that encode the fix are present, so a
 later edit cannot silently regress either bug.
 """
 
+from html.parser import HTMLParser
 from pathlib import Path
 import re
 import unittest
@@ -16,6 +17,50 @@ import unittest
 ROOT = Path(__file__).parents[1]
 PORTAL_JS = ROOT / "shared_files/aryaos/html/js/portal-v2.js"
 STYLES_V2_CSS = ROOT / "shared_files/aryaos/html/css/styles-v2.css"
+INDEX_V2_HTML = ROOT / "shared_files/aryaos/html/index-v2.html"
+
+
+class TargetLocation(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.stack = []
+        self.parents = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if attributes.get("id") == "aos-cot-target":
+            self.parents.append((tuple(self.stack), attributes))
+        void_tags = {
+            "area", "base", "br", "col", "embed", "hr", "img", "input",
+            "link", "meta", "param", "source", "track", "wbr",
+        }
+        if tag not in void_tags:
+            self.stack.append((tag, attributes.get("class", "")))
+
+    def handle_endtag(self, tag):
+        if self.stack and self.stack[-1][0] == tag:
+            self.stack.pop()
+
+
+class PortalTargetLayoutTestCase(unittest.TestCase):
+    def test_target_is_inside_deck_and_hidden_until_status_arrives(self):
+        parser = TargetLocation()
+        parser.feed(INDEX_V2_HTML.read_text())
+        self.assertEqual(len(parser.parents), 1)
+        parents, attributes = parser.parents[0]
+        self.assertIn(("main", "aos-v2-deck"), parents)
+        self.assertIn("hidden", attributes)
+        self.assertIn("aos-v2-cot-target", attributes.get("class", "").split())
+
+    def test_target_styles_wrap_long_url_without_overflow(self):
+        css = STYLES_V2_CSS.read_text()
+        target = re.search(r"\.aos-v2-cot-target\s*\{([^}]+)\}", css)
+        url = re.search(r"\.aos-v2-cot-target small\s*\{([^}]+)\}", css)
+        assert target is not None
+        assert url is not None
+        self.assertIn("font-family: var(--aos-label)", target.group(1))
+        self.assertIn("background: var(--aos-panel-2)", target.group(1))
+        self.assertIn("overflow-wrap: anywhere", url.group(1))
 
 
 class PortalTileTestCase(unittest.TestCase):

@@ -1,8 +1,7 @@
 # Roadmap & next steps
 
 This page lists work for the next AryaOS contributor. Items appear in priority order within each
-group. Update this living document as items land. See [Agent handoff](agent-handoff.md) for the
-build/merge state and architecture invariants.
+group. Update this living document as items land.
 
 !!! note "Context"
     A large July 2026 sweep shipped the multi-domain COP model and Cockpit

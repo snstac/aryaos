@@ -71,4 +71,19 @@ else
 	fail "backup restore can retain a stale web-TLS marker without its certificate"
 fi
 
+# Set this only for a readback immediately after factory reset. Normal operator
+# settings can differ from package defaults and must not fail routine checks.
+if [[ "${ARYAOS_EXPECT_RESET_DEFAULTS:-0}" == "1" ]]; then
+	for pkg in adsbcot dronecot lincot cotbridge; do
+		packaged_md5="$(dpkg-query -W -f='${Conffiles}' "${pkg}" 2>/dev/null \
+			| awk -v path="/etc/default/${pkg}" '$1 == path {print $2}' || true)"
+		actual_md5="$(sudo -n md5sum "/etc/default/${pkg}" 2>/dev/null | awk '{print $1}' || true)"
+		if [[ -n "${packaged_md5}" && "${actual_md5}" == "${packaged_md5}" ]]; then
+			ok "${pkg} post-reset default equals packaged bytes"
+		else
+			fail "${pkg} post-reset default differs from packaged bytes"
+		fi
+	done
+fi
+
 print_summary

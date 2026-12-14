@@ -31,11 +31,6 @@
     name: chrony
     state: restarted
 
-- name: Restart GutCheck
-  ansible.builtin.service:
-    name: gutcheck
-    state: restarted
-
 - name: Reload systemd and restart lighttpd
   ansible.builtin.systemd:
     name: lighttpd
@@ -45,11 +40,6 @@
 - name: Restart tar1090
   ansible.builtin.service:
     name: tar1090
-    state: restarted
-
-- name: Restart dump1090-fa
-  ansible.builtin.service:
-    name: dump1090-fa
     state: restarted
 
 - name: Restart dump978-fa

@@ -8,14 +8,12 @@ AryaOS has a simple, layered configuration model. A **single site file** sets de
 flowchart TD
   site["/etc/aryaos/aryaos-config.txt<br/>(site config)"]
   svc1["/etc/default/adsbcot"]
-  svc2["/etc/default/aiscot"]
   svc3["/etc/default/..."]
   ct["/etc/cotbridge.ini<br/>(lanes)"]
   site -->|EnvironmentFile, read first| svc1
   site -->|EnvironmentFile, read first| svc2
   site -->|EnvironmentFile, read first| svc3
   svc1 -->|overrides site| gw1[adsbcot service]
-  svc2 -->|overrides site| gw2[aiscot service]
   ct --> cotbridge[cotbridge service]
 ```
 
@@ -28,7 +26,7 @@ Each gateway's systemd unit loads the **site config first**, then its own **`/et
 
 | What | File | Edit in |
 |------|------|---------|
-| Site-wide TAK destination, decoder, roles, identity, Bluetooth PAN | `/etc/aryaos/aryaos-config.txt` | [AryaOS Site page](../admin/aryaos-site.md) |
+| Site-wide TAK destination, decoder, roles, identity | `/etc/aryaos/aryaos-config.txt` | [AryaOS Site page](../admin/aryaos-site.md) |
 | Site-wide TLS client certs | `/etc/aryaos/tls/` | [AryaOS Site page](../admin/aryaos-site.md#site-wide-tak-tls-certificates) |
 | Upstream CoT lanes (Mesh SA, TAK Server, tools) | `/etc/cotbridge.ini` | [COTBridge lane editor](../admin/cotbridge-lanes.md) |
 | Per-gateway tuning | `/etc/default/<svc>` | [Gateway pages](../admin/gateways.md) |
@@ -43,13 +41,12 @@ You can edit all these values in the web console. You do not need SSH or a text 
 - **One service's own knobs** > that [gateway's page](../admin/gateways.md).
 
 Each editor writes the file and preserves comments and unmanaged keys. If you edit a file directly,
-restart the affected units. For example, run `sudo systemctl restart cotbridge adsbcot aiscot lincot`.
 
 ## The three configuration references
 
 <div class="grid cards" markdown>
 
-- :material-file-cog: **Site configuration** - Every key in `/etc/aryaos/aryaos-config.txt`: the TAK/CoT destination, ADS-B decoder, network binding, Bluetooth PAN, role, and device identity. [Reference](./site-config.md)
+- :material-file-cog: **Site configuration** - Every key in `/etc/aryaos/aryaos-config.txt`: the TAK/CoT destination, ADS-B decoder, network binding, role, and device identity. [Reference](./site-config.md)
 
 - :material-account-switch: **Device roles** - The five roles, exactly which sensor units each enables, and how the CoT core always stays up. [Roles](./device-roles.md)
 

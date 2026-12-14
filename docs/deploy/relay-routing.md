@@ -2,14 +2,14 @@
 
 Run an AryaOS box purely as a Cursor on Target (CoT) router. Select the **`relay`** role and the device stops all sensors, dedicating itself to moving CoT between networks and TAK Servers through the **COTBridge** hub.
 
-Use a relay when you need to *carry the picture*, not *make* it. Bridge a Mesh SA group to a TAK Server, join two networks, or place a forwarding node at the edge of a MANET.
+Use a relay when you need to *carry the picture*, not *make* it. Bridge a Mesh SA group to a TAK Server, join two networks, or place a forwarding node at the edge of a local network.
 
 ## What COTBridge is
 
 **COTBridge** is the CoT bridge/router at the heart of every AryaOS box (named for the ferryman - it *ferries* CoT). Every local feeder sends to COTBridge, and COTBridge owns all egress:
 
 - It **listens** for CoT on `udp+ro://127.0.0.1:28087` (the site-config `COT_URL` default that feeders target with `udp+wo://127.0.0.1:28087`).
-- It **forwards** through the primary `site-output` lane. That lane multicasts to **Mesh SA** at `udp+wo://239.2.3.1:6969` by default and can instead reach a [TAK Server](./connect-tak-server.md) over TLS. Advanced configurations can add more lanes.
+- It **forwards** through the primary `site-output` lane. The default output is [ATAK Mesh SA (1-way)](../reference/glossary.md#mesh-sa) (`udp+wo://239.2.3.1:6969`). You can change the output to a [TAK Server](./connect-tak-server.md). Advanced configurations can add more lanes.
 
 On AryaOS, COTBridge is configured at `/etc/cotbridge.ini` and edited from **Cockpit > COTBridge** at `https://<host>/admin/`. See [COTBridge lanes](../admin/cotbridge-lanes.md) for the full editor reference.
 
@@ -91,12 +91,12 @@ For a pure relay you typically change the **ingress** to a network source rather
     ```
 
 !!! note "A relay still beacons itself"
-    The `relay` role only disables *sensors*. `cotbridge`, `lincot`, `gpscot`. `gpsd` stay running. Thus, the relay node still routes CoT **and** reports its own position to the map. See [Own position / GPS](./own-position-gps.md).
+    The `relay` role disables sensors. `cotbridge`, `lincot`, and `gpsd` keep running. The relay routes CoT and can report its position when GNSS has a fix. See [Own position / GPS](./own-position-gps.md).
 
 ## When to use a relay
 
 - **Uplink node.** A box with backhaul (Ethernet/LTE/satellite) bridges a disconnected team's Mesh SA to a distant TAK Server.
-- **Network bridge.** Join two segments - for example a MANET and a command LAN - passing CoT between them.
+- **Network bridge.** Join two segments - for example two separate local networks - passing CoT between them.
 - **Fan-out / consolidation.** Collect CoT from several feeders and forward one consolidated stream upstream.
 
 ```mermaid

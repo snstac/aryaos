@@ -3,25 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Behaviour tests for aryaos-safe-mode's restore decision and unit coverage.
 
-Two live failures on aryaos-a29c (DragonEgg, capabilities="acars"), 2026-09-22.
-
-1. Clearing safe mode re-tasked the box.
-
-       configured_role() { local role="multi"; ...ARYAOS_ROLE...; }
-       start_sensors()   { aryaos-role set "$(configured_role)"; }
-
-   Capabilities are the model; ARYAOS_ROLE is a legacy alias that aryaos-role
-   only writes when the capability set matches a legacy preset. "acars" has no
-   preset, so aryaos-role persists ARYAOS_ROLE="". The empty value fell through
-   to the "multi" default, so `aryaos-safe-mode off` ran `aryaos-role set multi`
-   and silently re-tasked the box to "adsb ais dji rid sik sapient" -- ACARS
-   off, readsb started on a LimeSDR it cannot drive.
-
-2. MANAGED_UNITS was out of sync with aryaos-role despite a comment saying it
-   was kept in sync. acarsdec/acarscot and the dronecot-{wifi,ble,dronescout}
-   instances were missing from both MANAGED_UNITS and the safe-mode.conf
-   drop-in loop, so on an ACARS box safe mode cut USB power while systemd went
-   on restarting acarsdec against a radio that had left the bus.
+Verify safe mode restores the saved custom set and gates sensors before power-off.
 """
 
 import os
@@ -67,13 +49,13 @@ class ConfiguredRestoreTestCase(unittest.TestCase):
 
     # -- the live failure ------------------------------------------------
     def test_capability_only_box_restores_its_capabilities(self):
-        """acars has no legacy preset, so ARYAOS_ROLE is empty. Must not be multi."""
-        got = self.restore_for('ARYAOS_CAPABILITIES="acars"\nARYAOS_ROLE=""\n')
-        self.assertEqual(got, "caps acars")
+        """ble-rid has no legacy preset, so ARYAOS_ROLE is empty. Must not be multi."""
+        got = self.restore_for('ARYAOS_CAPABILITIES="ble-rid"\nARYAOS_ROLE=""\n')
+        self.assertEqual(got, "caps ble-rid")
 
     def test_empty_role_never_becomes_multi(self):
         """The exact regression: empty ARYAOS_ROLE fell through to 'multi'."""
-        got = self.restore_for('ARYAOS_CAPABILITIES="acars"\nARYAOS_ROLE=""\n')
+        got = self.restore_for('ARYAOS_CAPABILITIES="ble-rid"\nARYAOS_ROLE=""\n')
         self.assertNotIn("multi", got)
 
     def test_empty_capability_set_is_preserved(self):
@@ -144,12 +126,6 @@ class ManagedUnitsTestCase(unittest.TestCase):
         self.assertIsNotNone(m, "safe-mode.conf install loop not found")
         return set(m.group(1).split())
 
-    def test_acars_units_are_managed(self):
-        """The live gap: safe mode cut USB but acarsdec kept restarting."""
-        managed = self.managed_units()
-        for unit in ("acarsdec", "acarscot"):
-            self.assertIn(unit, managed, f"{unit} must be stopped in safe mode")
-
     def test_dronecot_instances_are_managed(self):
         managed = self.managed_units()
         for unit in ("dronecot-wifi", "dronecot-ble", "dronecot-dronescout"):
@@ -157,7 +133,9 @@ class ManagedUnitsTestCase(unittest.TestCase):
 
     def test_managed_units_is_a_subset_of_what_role_can_enable(self):
         """The comment claims these are kept in sync. Make that true."""
-        missing = self.role_units() - self.managed_units()
+        legacy = re.search(r'^LEGACY_MANAGED_UNITS="([^"]+)"', self.safe_src, re.M)
+        self.assertIsNotNone(legacy)
+        missing = self.role_units() - self.managed_units() - set(legacy.group(1).split())
         # aryaos-role also sweeps retired/alias units that ship disabled and
         # own no USB peripheral; those need no safe-mode gate.
         allowed = {"adsbxcot", "dronecot", "spotcot"}

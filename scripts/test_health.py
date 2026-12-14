@@ -81,10 +81,9 @@ class GatewayHealthTestCase(unittest.TestCase):
         self.assertEqual(
             HEALTH.APPS,
             (
-                "cotbridge", "gpscot", "lincot", "gutcheck", "adsbcot",
-                "aiscot", "acarscot", "aprscot", "gdlcot",
+                "cotbridge", "lincot", "adsbcot",
                 "dronecot-dji", "dronecot-wifi", "dronecot-ble",
-                "dronecot-dronescout", "sikw00fcot", "sapientcot",
+                "dronecot-dronescout",
             ),
         )
 
@@ -107,23 +106,6 @@ class GatewayHealthTestCase(unittest.TestCase):
         )
         self.assertEqual(HEALTH.overall_health([item]), "degraded")
 
-    def test_active_gutcheck_uses_its_systemd_contract(self):
-        with tempfile.TemporaryDirectory() as root:
-            item = HEALTH.load(
-                "gutcheck",
-                100,
-                root=root,
-                state={
-                    "LoadState": "loaded",
-                    "UnitFileState": "enabled",
-                    "ActiveState": "active",
-                    "NRestarts": 0,
-                },
-            )
-
-        self.assertEqual(item["health"], {"state": "ok", "detail": "service active"})
-        self.assertEqual(HEALTH.overall_health([item]), "ok")
-
     def test_runtime_contract_carries_systemd_evidence(self):
         state = {
             "LoadState": "loaded",
@@ -132,7 +114,7 @@ class GatewayHealthTestCase(unittest.TestCase):
             "NRestarts": 0,
         }
         with tempfile.TemporaryDirectory() as root:
-            path = Path(root) / "gpscot" / "status.json"
+            path = Path(root) / "lincot" / "status.json"
             path.parent.mkdir()
             path.write_text(
                 json.dumps(
@@ -143,16 +125,16 @@ class GatewayHealthTestCase(unittest.TestCase):
                     }
                 )
             )
-            item = HEALTH.load("gpscot", 100, root=root, state=state)
+            item = HEALTH.load("lincot", 100, root=root, state=state)
 
-        self.assertEqual(item["app"], "gpscot")
+        self.assertEqual(item["app"], "lincot")
         self.assertEqual(item["age_s"], 5)
         self.assertEqual(item["service"], state)
         self.assertEqual(item["health"]["state"], "ok")
 
     def test_fresh_document_cannot_mask_inactive_enabled_service(self):
         with tempfile.TemporaryDirectory() as root:
-            path = Path(root) / "gpscot" / "status.json"
+            path = Path(root) / "lincot" / "status.json"
             path.parent.mkdir()
             path.write_text(
                 json.dumps(
@@ -160,7 +142,7 @@ class GatewayHealthTestCase(unittest.TestCase):
                 )
             )
             item = HEALTH.load(
-                "gpscot",
+                "lincot",
                 100,
                 root=root,
                 state={

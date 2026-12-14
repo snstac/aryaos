@@ -39,7 +39,7 @@ Likely findings on a first scan, and the AryaOS disposition:
 - **AC (session)**: no shell idle timeout (`TMOUT`). No login-attempt lockout via `pam_faillock`. *Fix* (Phase 1).
 - **Waivered by the appliance model** (documented exceptions, not silent):
   - **Password SSH auth stays enabled** - field operators can carry no keys. mitigated by first-boot expiry + `fail2ban` + `MaxAuthTries`. (SRG-OS SSH-key-only requirement.)
-  - **comitup AP / Bluetooth PAN onboarding** - attack surface, mitigated by EMCON (`aryaos-radio`) + firewall zone isolation.
+  - **Wi-Fi setup hotspot** - radio silence (`aryaos-radio`) turns off Wi-Fi. The firewall isolates hotspot clients when Wi-Fi is on.
   - **No FDE by default** - zeroize is best-effort on flash. FDE + crypto-erase is on the roadmap.
   - **Headless** - GUI/screen-lock STIGs are N/A.
 
