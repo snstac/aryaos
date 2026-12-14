@@ -483,6 +483,14 @@ require_path /etc/systemd/system/aryaos-web-tls-init.service
 require_path /etc/systemd/system/aryaos-web-tls-init.timer
 require_path /etc/systemd/system/timers.target.wants/aryaos-web-tls-init.timer
 require_path /etc/systemd/system/multi-user.target.wants/aryaos-web-tls-init.service
+if [[ -f "${MNT}/etc/lighttpd/ssl/snakeoil-combined.pem" ]]; then
+	seed_hash="$(sha256sum "${MNT}/etc/lighttpd/ssl/snakeoil-combined.pem" | cut -d' ' -f1)"
+	if [[ "$(cat "${MNT}/etc/aryaos/.web-tls-regenerated" 2>/dev/null)" == "factory-seed-v1:${seed_hash}" ]]; then
+		ok "factory TLS seed provenance matches the image certificate"
+	else
+		fail "factory TLS seed provenance is absent or does not match"
+	fi
+fi
 require_grep 'web-tls-regenerated' /usr/local/sbin/aryaos-web-tls-init \
 	"deferred helper mints the per-device web TLS cert"
 require_grep 'aryaos-time-ready.target' /etc/systemd/system/aryaos-web-tls-init.service \
