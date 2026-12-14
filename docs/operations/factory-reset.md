@@ -18,8 +18,9 @@ Use a factory reset to recover from a configuration problem or to prepare a devi
       `/usr/share/aryaos/defaults`. It resets `issue`, `issue.net`, and `motd`.
     - **Bundled defaults** - restores `/etc/default/gpsd` and `/etc/default/dronecot-dji` when their bundled files exist.
     - **Gateway defaults** - restores the managed `adsbcot`, `dronecot`, `lincot`, and `cotbridge` files from verified, version-matched bundled package bytes.
-      This path works offline for every role. If the bundle does not match, an online reset tries a current-version reinstall.
-      It removes only the four managed conffiles first. On failure, it restores the old files and attempts pending package configuration.
+      This works offline for every role. If the bundle does not match, an online reset tries a current-version reinstall.
+      It removes only the four managed conffiles first. A failed reinstall restores the previous files.
+      It also attempts pending package configuration.
       A failed byte check stops the reset with a nonzero status. Unrelated settings remain unchanged.
     - **Operator-uploaded TAK certificates** - deletes the files under
       `/etc/aryaos/tls`, `/etc/cotbridge/tls`, and the per-gateway `tls`
