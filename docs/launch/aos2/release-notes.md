@@ -55,13 +55,24 @@ than every intermediate development image.
 
 ## PQC readiness
 
-Run `tools/pqc-gate.sh` against the flashed release image with a pinned SSH host key.
-Record the image commit, gate output, date, and the SSH and port 443 results here.
-The gate requires SSH ML-KEM hybrid key exchange and TLS 1.3-only on port 443.
-It also requires the X25519MLKEM768 group on port 443.
-The factory certificate algorithm remains a warning until issue #345 lands.
-Use `--strict-cert` to require an EC P-384 or stronger leaf certificate.
-Do not mark this release ready without the shipped-image gate receipt.
+Flash the selected image before running the PQC gate. Verify the archive digest separately.
+Run this read-only gate with the expected full image commit and build ref:
+
+```sh
+bash tools/pqc-gate.sh --host HOST --user USER --known-hosts PIN_FILE \
+  --identity SSH_KEY --image-commit FULL_SHA --image-ref BUILD_REF
+```
+
+The gate checks the two-field `/etc/aryaos/image-commit` stamp before TLS probes.
+A stamp match is not proof of archive provenance, installed packages, or the PR's configuration.
+Verify the exact configuration and restore the bench before recording a temporary policy probe.
+Record the archive digest, image commit, build ref, gate output, and date in the release receipt.
+Require default SSH ML-KEM hybrid key exchange, TLS 1.3-only, and X25519MLKEM768 on port 443.
+The factory RSA leaf remains a warning pending a separately tracked certificate migration.
+Issue #345 closed for the SAN fix. It did not replace the factory RSA key.
+Use `--strict-cert` to require a NIST P-384 or P-521 EC leaf.
+Do not mark the release ready without a gate receipt from the exact shipped image.
+A temporary bench configuration probe does not qualify the shipped image.
 
 ## Known PQC exceptions
 
@@ -73,7 +84,7 @@ Do not mark this release ready without the shipped-image gate receipt.
 
 The PQC gate checks SSH and the lighttpd HTTPS listener on port 443, not these exceptions.
 Record the gate result from the exact shipped image before claiming release readiness.
-The certificate check warns until issue #345 lands. Use `--strict-cert` to enforce it.
+The certificate check warns pending a certificate migration. Use `--strict-cert` to enforce it.
 
 ## Validation summary
 

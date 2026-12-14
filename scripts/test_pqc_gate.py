@@ -22,13 +22,14 @@ class PqcGateTest(unittest.TestCase):
         self.bin.mkdir()
         self.stub('ssh', '''#!/bin/sh
 printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 exit 0
 ''')
         self.stub('openssl', '''#!/bin/sh
 case "$1" in
 s_client)
   case " $* " in
-    *' -tls1_2 '*) echo 'alert protocol version' >&2; exit 1;;
+    *' -tls1_2 '*|*' -tls1_1 '*|*' -tls1 '*) echo 'alert protocol version' >&2; exit 1;;
   esac
   echo 'Protocol version: TLSv1.3' >&2
   echo 'Peer Temp Key: X25519MLKEM768' >&2
@@ -48,7 +49,53 @@ esac
         env = {**os.environ, 'PATH': str(self.bin) + ':' + os.environ['PATH']}
         return subprocess.run(['bash', str(GATE), '--host', 'fixture', '--user', 'pi',
                                '--known-hosts', str(self.pin), '--identity', str(self.key),
+                               '--image-commit', 'abcdef0123456789abcdef0123456789abcdef01', '--image-ref', 'main',
                                *args], env=env, text=True, capture_output=True, timeout=15)
+
+    def test_pin_is_exclusive_and_precedes_tls(self):
+        self.stub('ssh', '''#!/bin/sh
+case " $* " in *' -o GlobalKnownHostsFile=/dev/null '*) ;; *) exit 1;; esac
+case " $* " in *' -o IdentitiesOnly=yes '*) ;; *) exit 1;; esac
+case " $* " in *' -o IdentityAgent=none '*) ;; *) exit 1;; esac
+printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
+''')
+        self.assertEqual(self.run_gate().returncode, 0)
+        self.stub('ssh', '#!/bin/sh\necho "Host key verification failed" >&2; exit 255\n')
+        result = self.run_gate()
+        self.assertIn('FAIL ssh', result.stdout)
+        self.assertNotIn('tls-hybrid', result.stdout)
+
+    def test_default_kex_preference_not_forced(self):
+        self.stub('ssh', '''#!/bin/sh
+case " $* " in *' -o KexAlgorithms='*) exit 1;; esac
+printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: curve25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
+''')
+        self.assertIn('FAIL ssh', self.run_gate().stdout)
+
+    def test_image_stamp_must_match_commit_and_ref(self):
+        self.stub('ssh', '''#!/bin/sh
+printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 wrong-ref'
+''')
+        result = self.run_gate()
+        self.assertIn('FAIL image', result.stdout)
+        self.assertNotIn('tls-hybrid', result.stdout)
+
+    def test_legacy_acceptance_and_no_listener_fail_closed(self):
+        self.stub('openssl', '''#!/bin/sh
+case " $* " in
+ *' -tls1_1 '*) echo 'Protocol version: TLSv1.1'; echo 'Cipher: AES128-SHA'; exit 0;;
+ *' -tls1 '*) echo 'connect:errno=111' >&2; exit 1;;
+ *' -tls1_2 '*) echo 'tlsv1 alert protocol version' >&2; exit 1;;
+ *) echo 'Protocol version: TLSv1.3'; echo 'Peer Temp Key: X25519MLKEM768'; echo '-----BEGIN CERTIFICATE-----';;
+esac
+''')
+        result = self.run_gate()
+        self.assertIn('FAIL tls-floor: TLS 1_1 accepted', result.stdout)
+        self.assertIn('FAIL tls-floor: TLS 1 inconclusive', result.stdout)
+        self.assertNotEqual(result.returncode, 0)
 
     def test_healthy_negotiation_with_warn_only_cert(self):
         result = self.run_gate()
@@ -77,7 +124,7 @@ esac
 case "$1" in
 s_client)
   case " $* " in
-    *' -tls1_2 '*) echo 'alert protocol version' >&2; exit 1;;
+    *' -tls1_2 '*|*' -tls1_1 '*|*' -tls1 '*) echo 'alert protocol version' >&2; exit 1;;
     *' -groups X25519MLKEM768 '*) echo 'alert handshake failure' >&2; exit 1;;
   esac
   echo 'Protocol: TLSv1.3' >&2
@@ -95,6 +142,27 @@ esac
         self.stub('openssl', '#!/bin/sh\ncase "$1" in s_client) echo "Protocol version: TLSv1.3" >&2; echo "Peer Temp Key: X25519MLKEM768" >&2;; x509) exit 1;; esac\n')
         self.assertIn('FAIL cert', self.run_gate().stdout)
 
+
+    def test_non_nist_384_curve_not_accepted(self):
+        self.stub('openssl', '''#!/bin/sh
+case "$1" in
+ s_client) case " $* " in *' -tls1_2 '*|*' -tls1_1 '*|*' -tls1 '*) echo 'alert protocol version' >&2; exit 1;; esac
+ echo 'Protocol version: TLSv1.3'; echo 'Peer Temp Key: X25519MLKEM768'; echo '-----BEGIN CERTIFICATE-----';;
+ x509) echo 'Public Key Algorithm: id-ecPublicKey'; echo 'Public-Key: (384 bit)'; echo 'ASN1 OID: brainpoolP384r1';;
+esac
+''')
+        result = self.run_gate('--strict-cert')
+        self.assertIn('FAIL cert: EC brainpoolP384r1', result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_wrong_image_commit_stops_tls(self):
+        self.stub('ssh', '''#!/bin/sh
+printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' '0000000000000000000000000000000000000000 main'
+''')
+        result = self.run_gate()
+        self.assertIn('FAIL image', result.stdout)
+        self.assertNotIn('tls-hybrid', result.stdout)
 
 if __name__ == '__main__':
     unittest.main()
