@@ -53,6 +53,28 @@ than every intermediate development image.
 - Zeroize remains best-effort on wear-leveled flash and is not guaranteed
   forensic erasure.
 
+## PQC readiness
+
+Run `tools/pqc-gate.sh` against the flashed release image with a pinned SSH host key.
+Record the image commit, gate output, date, and the SSH and port 443 results here.
+The gate requires SSH ML-KEM hybrid key exchange and TLS 1.3-only on port 443.
+It also requires the X25519MLKEM768 group on port 443.
+The factory certificate algorithm remains a warning until issue #345 lands.
+Use `--strict-cert` to require an EC P-384 or stronger leaf certificate.
+Do not mark this release ready without the shipped-image gate receipt.
+
+## Known PQC exceptions
+
+- Port 80 serves a cleartext landing page and redirects selected paths to HTTPS.
+- Ports 8504 and 8978 serve tar1090 and SkyAware over plaintext HTTP.
+- Port 9080 serves comitup-web over plaintext HTTP during onboarding.
+- Ports 30001-30005 and 30104 carry plaintext readsb data.
+- Classical-only TAK servers do not negotiate hybrid key exchange on their own connections.
+
+The PQC gate checks SSH and the lighttpd HTTPS listener on port 443, not these exceptions.
+Record the gate result from the exact shipped image before claiming release readiness.
+The certificate check warns until issue #345 lands. Use `--strict-cert` to enforce it.
+
 ## Validation summary
 
 - Current overlay: `aryaos-overlay_2.1.19_all.deb`.
