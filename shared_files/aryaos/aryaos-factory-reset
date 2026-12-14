@@ -170,10 +170,11 @@ for d in /etc/aryaos/tls /etc/cotbridge/tls /etc/adsbcot/tls /etc/aiscot/tls /et
 done
 echo "removed uploaded TAK certificates"
 
-# 4. Clear device identity + firstboot markers so aryaos-firstboot re-runs.
-rm -f /etc/aryaos/.web-tls-regenerated /etc/aryaos/.default-pass-expired
+# 4. Reset only a proven AryaOS-minted web identity. An unmarked
+# operator certificate or key must survive; no marker alone authorizes deletion.
+/usr/local/sbin/aryaos-web-tls-init --reset
+rm -f /etc/aryaos/.default-pass-expired
 rm -f /etc/aryaos/.capabilities-autodetected /etc/aryaos/.capabilities-autodetect-tries
-rm -f /etc/lighttpd/ssl/snakeoil-combined.pem
 # A confirmed reset is not a failed boot. Clear the short-boot counter and any
 # sticky safe-mode latch, and restore USB power without restarting the old role.
 if [[ -x /usr/local/sbin/aryaos-safe-mode ]]; then

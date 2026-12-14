@@ -40,7 +40,7 @@ systemctl disable aryaos-gps-time-sync.service 2>/dev/null || true
 systemctl disable aryaos-time-refresh.path 2>/dev/null || true
 systemctl enable aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service \
 	aryaos-time-ready.target aryaos-time-refresh.timer \
-	aryaos-web-tls-init.service
+	aryaos-web-tls-init.service aryaos-web-tls-init.timer
 # Time service: chrony (GPS-disciplined + serves the local network) instead of the
 # client-only systemd-timesyncd.
 systemctl disable systemd-timesyncd.service 2>/dev/null || true

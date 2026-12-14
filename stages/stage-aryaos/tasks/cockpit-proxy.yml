@@ -137,6 +137,9 @@
     cat /etc/ssl/certs/ssl-cert-snakeoil.pem /etc/ssl/private/ssl-cert-snakeoil.key \
       > /etc/lighttpd/ssl/snakeoil-combined.pem.tmp
     mv -f /etc/lighttpd/ssl/snakeoil-combined.pem.tmp /etc/lighttpd/ssl/snakeoil-combined.pem
+    install -d -m 0755 /etc/aryaos
+    printf 'factory-seed-v1:%s\n' "$(sha256sum /etc/lighttpd/ssl/snakeoil-combined.pem | cut -d' ' -f1)" \
+      > /etc/aryaos/.web-tls-regenerated
     chmod 0640 /etc/lighttpd/ssl/snakeoil-combined.pem
     chgrp ssl-cert /etc/lighttpd/ssl/snakeoil-combined.pem || true
   args:

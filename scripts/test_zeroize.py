@@ -46,7 +46,7 @@ class ZeroizeContractTestCase(unittest.TestCase):
 
     def test_backup_restore_repairs_missing_web_tls_before_service_restart(self):
         backup = (ROOT / "shared_files/aryaos/aryaos-config-backup").read_text()
-        regenerate = "make-ssl-cert generate-default-snakeoil --force-overwrite"
+        regenerate = "/usr/local/sbin/aryaos-web-tls-init"
         restart = "systemctl try-restart ${svcs} lighttpd.service"
         self.assertIn("snakeoil-combined.pem", backup)
         self.assertIn(regenerate, backup)
