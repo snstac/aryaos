@@ -53,15 +53,28 @@ A radio is plugged in but the decoder sees nothing.
 3. **Power.** Multiple SDRs can exceed the Pi's USB budget - use a powered hub and a stronger power supply. See [Hardware & requirements](get-started/hardware.md).
 4. **Antenna.** No detections despite a working dongle usually means an antenna/placement problem - check the connector and line of sight.
 
-## Box keeps rebooting, or all sensors are stopped (safe mode) {#safe-mode}
+## The device starts repeatedly or its sensors stop (safe mode) {#safe-mode}
 
-If the box repeatedly reboots, an inadequate power supply is the likely cause. AryaOS enters
-**safe mode** to remain reachable. Safe mode stops sensors and turns off USB peripherals.
+Safe mode limits sensor operation to help the device stay reachable. It stops managed sensor services.
+It attempts to cut USB power or disconnect USB peripherals from their drivers.
+A power supply problem can cause repeated short boots. The safe-mode status does not identify the cause.
 
-1. **Confirm.** Run `aryaos-safe-mode status`, or find the red banner on the **AryaOS Site** page. `safe-mode: ON` with a `crash-loop` reason means three short boots triggered it.
-2. **Fix the power** - nearly always the cause. See [Power & battery](get-started/hardware.md#power-battery-for-backpack-ops). A Pi 5 needs a **5V/5A (27&nbsp;W)** supply. A big GaN charger that only does 5V/3A, or a PoE HAT on plain 802.3af, will not sustain it.
-3. **Restore.** On a good supply, clear safe mode from **Cockpit > AryaOS Site > Safe mode** ("Restore now" or "Restore &amp; reboot"), or `sudo aryaos-safe-mode off` - this re-powers USB and restarts the sensors.
-4. **Check under-voltage** any time with `vcgencmd get_throttled` (`0x0` is clean). The AryaOS Site page also shows this as a live power-health warning.
+1. To check safe mode, look for **Safe mode active** in **Cockpit > AryaOS Site**.
+   From a shell, run `aryaos-safe-mode status` instead.
+   `safe-mode: ON` with a `crash-loop` reason identifies the automatic trigger.
+   A nonzero `boot-attempts` count without `safe-mode: ON` does not mean safe mode is active.
+   The boot timer normally clears the count after 180 seconds of uptime.
+2. Before you clear safe mode, check the power source and resolve any power problem.
+   See [Power & battery](get-started/hardware.md#power-battery-for-backpack-ops).
+   To check the power status flags, run `vcgencmd get_throttled` (`0x0` indicates no flags).
+3. To clear safe mode without starting the device again, select **Restore now** in the banner.
+   From an administrative shell, run `sudo aryaos-safe-mode off` instead.
+   To clear safe mode and start the device again, select **Restore &amp; reboot** instead.
+4. Check that the expected USB receivers are available.
+5. Check the services for the configured device role.
+
+The helper attempts to restore USB operation. Without a device restart, it also attempts to restore the configured sensor services.
+If safe mode returns or a sensor is still unavailable, record the status. Do not keep starting the device again.
 
 ## A service will not start
 
@@ -69,7 +82,8 @@ A gateway shows as failed or keeps restarting.
 
 1. **Sensor services card** - identify which unit is down.
 2. **Read the logs.** The support bundle includes each service's recent journal. Generate one from **Support bundle** (or `sudo aryaos-support-bundle`), which redacts secrets automatically. See [Support bundles](operations/support-bundles.md).
-3. **Check the role.** A unit disabled by the current [device role](config/device-roles.md) is expected to be stopped. That is not a failure. Switch roles in **Device role** if you need it running.
+3. **Check the role.** A service outside the current [device role](config/device-roles.md) can be stopped by design.
+   If the device must run the service, select a role that includes it in **Device role**.
 4. **From a shell** (optional): `systemctl status <unit>` and `journalctl -u <unit>` show the failure reason.
 
 ## TAK Server will not connect
