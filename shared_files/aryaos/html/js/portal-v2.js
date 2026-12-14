@@ -171,13 +171,41 @@
     setTile("aos-v2-tile-system", power.state, label);
   }
 
-  /* ── Fill hostname ────────────────────────────────────────────────────── */
-  function fillCotTarget(target) {
-    var row = document.getElementById("aos-cot-target");
-    if (!row) return;
-    row.hidden = !target;
-    document.getElementById("aos-cot-target-label").textContent = target ? target.label : "";
-    document.getElementById("aos-cot-target-url").textContent = target ? target.url : "";
+  /* ── Fill TAK OUTPUT tile (configured CoT destination) ────────────────
+     Same data source as the old standalone TAK target box
+     (d.cot_target = {label, url}, set only when a well-known target is
+     configured — see shared_files/aryaos/cgi-bin/aryaos-portal-status
+     public_cot_target()). Unlike the other tiles this isn't a service
+     up/down state: "configured" reads ok (teal), "not configured" reads
+     warn (amber) — a degraded state, not a fault — and a failed status
+     fetch reads pending, same as every other tile on error. */
+  function fillTakOutput(target, unknown) {
+    var el = document.getElementById("aos-v2-tile-tak");
+    if (!el) return;
+    var labelEl = document.getElementById("aos-v2-tak-label");
+    var urlEl = document.getElementById("aos-v2-tak-url");
+    TILE_STATE_CLASSES.forEach(function (c) { el.classList.remove(c); });
+    var state, label, url, ariaLabel;
+    if (unknown) {
+      state = "pending";
+      label = "…";
+      url = "";
+      ariaLabel = "TAK OUTPUT: …";
+    } else if (target && target.label) {
+      state = "ok";
+      label = target.label;
+      url = target.url || "";
+      ariaLabel = "TAK OUTPUT: " + label + (url ? " " + url : "");
+    } else {
+      state = "warn";
+      label = "NOT CONFIGURED";
+      url = "";
+      ariaLabel = "TAK OUTPUT: not configured";
+    }
+    el.classList.add("aos-tile--" + state);
+    if (labelEl) labelEl.textContent = label;
+    if (urlEl) urlEl.textContent = url;
+    el.setAttribute("aria-label", ariaLabel);
   }
 
   function fillHost(d) {
@@ -234,7 +262,7 @@
         showErr("");
         setOnline(true);
         fillHost(d);
-        fillCotTarget(d.cot_target);
+        fillTakOutput(d.cot_target, false);
         var gateways = window.aryaosPortalGateways(d, capabilityTiles);
         fillAircraft(gateways);
         fillUas(gateways);
@@ -243,7 +271,7 @@
         fillSystem(d.system || null);
       })
       .catch(function (e) {
-        fillCotTarget(null);
+        fillTakOutput(null, true);
         var detail = e && e.message ? " Detail: " + e.message : "";
         showErr(
           "Status request failed for " + api +
