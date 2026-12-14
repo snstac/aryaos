@@ -370,6 +370,10 @@ if [[ -r "${ROOTFS_DIR}/etc/ssl/certs/ssl-cert-snakeoil.pem" && -r "${ROOTFS_DIR
 	cat "${ROOTFS_DIR}/etc/ssl/certs/ssl-cert-snakeoil.pem" "${ROOTFS_DIR}/etc/ssl/private/ssl-cert-snakeoil.key" \
 		> "${ROOTFS_DIR}/etc/lighttpd/ssl/snakeoil-combined.pem.tmp"
 	mv -f "${ROOTFS_DIR}/etc/lighttpd/ssl/snakeoil-combined.pem.tmp" "${ROOTFS_DIR}/etc/lighttpd/ssl/snakeoil-combined.pem"
+	# Pin the image seed bytes so first boot never mistakes an operator key for ours.
+	install -d -m 0755 "${ROOTFS_DIR}/etc/aryaos"
+	printf 'factory-seed-v1:%s\n' "$(sha256sum "${ROOTFS_DIR}/etc/lighttpd/ssl/snakeoil-combined.pem" | cut -d' ' -f1)" \
+		> "${ROOTFS_DIR}/etc/aryaos/.web-tls-regenerated"
 	chmod 0640 "${ROOTFS_DIR}/etc/lighttpd/ssl/snakeoil-combined.pem"
 	# Use GID from the image's /etc/group: host-side chgrp ssl-cert often fails (host has no ssl-cert).
 	if ssl_cert_gid="$(awk -F: '$1 == "ssl-cert" {print $3; exit}' "${ROOTFS_DIR}/etc/group")" && [[ -n "${ssl_cert_gid}" ]]; then

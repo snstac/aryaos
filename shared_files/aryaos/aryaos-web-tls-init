@@ -45,12 +45,24 @@ def main():
     parser.add_argument("--root", default="/")
     parser.add_argument("--hostname")
     parser.add_argument("--ip-json")
+    parser.add_argument("--check", action="store_true", help="validate the served cert and key without changing files")
+    parser.add_argument("--reset", action="store_true", help="remove only a proven AryaOS identity during factory reset")
     args = parser.parse_args()
     root = Path(args.root)
     marker = root / "etc/aryaos/.web-tls-regenerated"
     pem = root / "etc/lighttpd/ssl/snakeoil-combined.pem"
     cert = root / "etc/ssl/certs/ssl-cert-snakeoil.pem"
     key = root / "etc/ssl/private/ssl-cert-snakeoil.key"
+    if args.check:
+        if not all(path.is_file() and path.stat().st_size for path in (cert, key, pem)):
+            raise RuntimeError("web TLS certificate, key or served PEM is missing or empty")
+        cert_pub = subprocess.run(["openssl", "x509", "-in", str(cert), "-pubkey", "-noout"],
+                                  check=True, capture_output=True).stdout
+        key_pub = subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout"],
+                                 check=True, capture_output=True).stdout
+        if not cert_pub or cert_pub != key_pub or pem.read_bytes() != cert.read_bytes() + key.read_bytes():
+            raise RuntimeError("web TLS served PEM does not match a valid certificate and key")
+        return
     hostname = args.hostname or run("hostname", "-s").strip().lower()
     if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", hostname):
         raise ValueError("invalid node hostname for TLS certificate")
@@ -60,14 +72,62 @@ def main():
     desired.update(("IP Address", address) for address in ips)
     recorded = marker.read_text().strip() if marker.exists() else ""
     managed = recorded.startswith("managed-san-v1:")
-    # Older first-boot leaves and operator identities must not silently rotate.
-    if pem.is_file() and marker.exists() and not managed:
-        return
-    if managed and pem.is_file() and cert.is_file():
-        digest = hashlib.sha256(cert.read_bytes()).hexdigest()
-        if recorded != "managed-san-v1:" + digest or not pem.read_bytes().startswith(cert.read_bytes()):
-            return  # The operator replaced the leaf: leave the custom identity alone.
+    factory = recorded.startswith("factory-seed-v1:")
 
+    def valid_pair():
+        if not cert.is_file() or not key.is_file() or not cert.stat().st_size or not key.stat().st_size:
+            return False
+        try:
+            cert_pub = subprocess.run(["openssl", "x509", "-in", str(cert), "-pubkey", "-noout"],
+                                      check=True, capture_output=True).stdout
+            key_pub = subprocess.run(["openssl", "pkey", "-in", str(key), "-pubout"],
+                                     check=True, capture_output=True).stdout
+            return bool(cert_pub) and cert_pub == key_pub
+        except subprocess.CalledProcessError:
+            return False
+
+    existing = any(path.exists() for path in (cert, key, pem))
+    if args.reset:
+        if existing and valid_pair() and pem.is_file() and pem.read_bytes() == cert.read_bytes() + key.read_bytes():
+            expected = ("managed-san-v1:" + hashlib.sha256(cert.read_bytes()).hexdigest()
+                        if managed else "factory-seed-v1:" + hashlib.sha256(pem.read_bytes()).hexdigest())
+            if (managed or factory) and recorded == expected:
+                for path in (pem, cert, key, marker):
+                    path.unlink()
+        return
+    if existing:
+        if pem.is_file() and pem.stat().st_size and cert.is_file() and key.is_file():
+            if pem.read_bytes() != cert.read_bytes() + key.read_bytes():
+                return  # Served identity may be operator-provided; do not replace it.
+        if not valid_pair():
+            raise RuntimeError("web TLS identity incomplete or invalid; refusing to replace operator identity")
+        current = cert.read_bytes() + key.read_bytes()
+        if not pem.is_file() or not pem.stat().st_size:
+            # Restore can retain a legacy marker while zeroize removes the served PEM.
+            # Recover the exact existing identity; never mint over an operator's key.
+            pem.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=pem.parent, prefix=".aryaos-tls-", delete=False) as staged:
+                staged.write(current)
+                staged_name = staged.name
+            try:
+                os.chmod(staged_name, 0o640)
+                if root == Path("/"):
+                    os.chown(staged_name, 0, grp.getgrnam("ssl-cert").gr_gid)
+                os.replace(staged_name, pem)
+            finally:
+                Path(staged_name).unlink(missing_ok=True)
+        elif pem.read_bytes() != current:
+            # A distinct served identity is operator-owned; never edit its files.
+            return
+        if not managed and not factory:
+            return  # An unmarked or legacy identity has no AryaOS mint provenance.
+        if factory:
+            if recorded != "factory-seed-v1:" + hashlib.sha256(current).hexdigest():
+                return
+        elif recorded != "managed-san-v1:" + hashlib.sha256(cert.read_bytes()).hexdigest():
+            return
+    # With no identity, first boot or zeroize may issue a new key.
+    if managed and existing:
         try:
             parsed = ssl._ssl._test_decode_cert(str(cert))
             present = {(kind, str(ipaddress.ip_address(value)) if kind == "IP Address" else value)

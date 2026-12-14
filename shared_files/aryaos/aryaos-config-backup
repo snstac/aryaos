@@ -247,12 +247,14 @@ do_restore() {
 	# and the restored marker can never suppress regeneration after reboot.
 	local web_pem=/etc/lighttpd/ssl/snakeoil-combined.pem
 	if [[ ! -s "${web_pem}" ]]; then
-		if /usr/local/sbin/aryaos-web-tls-init; then
-			echo "Regenerated missing per-device web TLS certificate."
-		else
-			rm -f /etc/aryaos/.web-tls-regenerated
-			echo "Warning: web TLS regeneration failed; first boot will retry." >&2
-		fi
+		/usr/local/sbin/aryaos-web-tls-init || {
+			echo "Error: web TLS identity restore failed; restore is incomplete." >&2
+			return 1
+		}
+	fi
+	if ! /usr/local/sbin/aryaos-web-tls-init --check; then
+		echo "Error: restored web TLS certificate or key is invalid; restore is incomplete." >&2
+		return 1
 	fi
 
 	# Reconcile group access to TAK certs and reload the fleet.

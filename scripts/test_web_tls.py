@@ -1,6 +1,7 @@
 """Exercise the real certificate generator in an isolated filesystem."""
 import json
 import hashlib
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -60,6 +61,103 @@ class WebTlsTest(unittest.TestCase):
         self.assertIn("IP Address:192.0.2.8", self.san())
         self.assertNotIn("IP Address:192.0.2.7", self.san())
 
+    def test_unmarked_operator_identity_is_never_overwritten(self):
+        self.key.parent.mkdir(parents=True, exist_ok=True)
+        self.cert.parent.mkdir(parents=True, exist_ok=True)
+        self.pem.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+                        "-x509", "-days", "1", "-subj", "/CN=operator.example.test",
+                        "-keyout", str(self.key), "-out", str(self.cert)],
+                       check=True, capture_output=True)
+        self.pem.write_bytes(self.cert.read_bytes() + self.key.read_bytes())
+        original = tuple(path.read_bytes() for path in (self.cert, self.key, self.pem))
+        self.run_helper()
+        self.assertEqual(original, tuple(path.read_bytes() for path in (self.cert, self.key, self.pem)))
+        self.assertFalse(self.marker.exists())
+
+    def test_legacy_marker_with_empty_pem_does_not_claim_success(self):
+        self.key.parent.mkdir(parents=True, exist_ok=True)
+        self.cert.parent.mkdir(parents=True, exist_ok=True)
+        self.pem.parent.mkdir(parents=True, exist_ok=True)
+        self.marker.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+                        "-x509", "-days", "1", "-subj", "/CN=operator.example.test",
+                        "-keyout", str(self.key), "-out", str(self.cert)],
+                       check=True, capture_output=True)
+        self.pem.touch()
+        self.marker.touch()
+        self.run_helper()
+        self.assertGreater(self.pem.stat().st_size, 0)
+        self.assertEqual(self.pem.read_bytes(), self.cert.read_bytes() + self.key.read_bytes())
+
+    def test_factory_seed_marker_permits_replacement_only_for_matching_identity(self):
+        self.key.parent.mkdir(parents=True, exist_ok=True)
+        self.cert.parent.mkdir(parents=True, exist_ok=True)
+        self.pem.parent.mkdir(parents=True, exist_ok=True)
+        self.marker.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+                        "-x509", "-days", "1", "-subj", "/CN=factory.example.test",
+                        "-keyout", str(self.key), "-out", str(self.cert)],
+                       check=True, capture_output=True)
+        self.pem.write_bytes(self.cert.read_bytes() + self.key.read_bytes())
+        self.marker.write_text("factory-seed-v1:" + hashlib.sha256(self.pem.read_bytes()).hexdigest() + "\n")
+        self.run_helper()
+        self.assertIn("DNS:aryaos-55ef.local", self.san())
+        self.assertTrue(self.marker.read_text().startswith("managed-san-v1:"))
+
+    def test_factory_seed_marker_does_not_authorize_changed_key(self):
+        self.run_helper()
+        self.marker.write_text("factory-seed-v1:" + hashlib.sha256(self.pem.read_bytes()).hexdigest() + "\n")
+        self.key.write_text("operator-key")
+        before = tuple(path.read_bytes() for path in (self.cert, self.key, self.pem))
+        self.run_helper("192.0.2.8")
+        self.assertEqual(before, tuple(path.read_bytes() for path in (self.cert, self.key, self.pem)))
+
+    def test_check_rejects_empty_or_mismatched_served_pem(self):
+        self.run_helper()
+        command = ["python3", str(HELPER), "--root", str(self.root), "--check"]
+        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.pem.write_bytes(b"")
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.pem.write_bytes(b"invalid")
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+
+    def restore_tls_branch(self):
+        source = (ROOT / "shared_files/aryaos/aryaos-config-backup").read_text()
+        branch = source.split("\tlocal web_pem=/etc/lighttpd/ssl/snakeoil-combined.pem", 1)[1]
+        branch = branch.split("\n\t# Reconcile group access", 1)[0]
+        command = "python3 " + shlex.quote(str(HELPER)) + " --root " + shlex.quote(str(self.root))
+        branch = branch.replace("/usr/local/sbin/aryaos-web-tls-init", command)
+        script = ("set -euo pipefail\nrestore_tls() {\n"
+                  + "local web_pem=" + shlex.quote(str(self.pem)) + "\n" + branch
+                  + "\n}\nrestore_tls\n")
+        return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+
+    def test_restore_repairs_zero_byte_pem_before_success(self):
+        self.run_helper()
+        self.marker.write_text("")
+        self.pem.write_bytes(b"")
+        result = self.restore_tls_branch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.pem.read_bytes(), self.cert.read_bytes() + self.key.read_bytes())
+
+    def test_restore_rejects_invalid_identity_without_success(self):
+        self.run_helper()
+        self.pem.write_bytes(b"")
+        self.key.write_bytes(b"not-a-private-key")
+        result = self.restore_tls_branch()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("Restore complete", result.stdout)
+        self.assertIn("restore is incomplete", result.stderr)
+
+    def test_reset_preserves_unmarked_identity(self):
+        self.run_helper()
+        self.marker.unlink()
+        before = tuple(path.read_bytes() for path in (self.cert, self.key, self.pem))
+        subprocess.run(["python3", str(HELPER), "--root", str(self.root), "--reset"],
+                       check=True, capture_output=True)
+        self.assertEqual(before, tuple(path.read_bytes() for path in (self.cert, self.key, self.pem)))
+
     def test_legacy_identity_is_not_silently_replaced(self):
         self.run_helper()
         self.marker.write_text("")
@@ -76,19 +174,23 @@ class WebTlsTest(unittest.TestCase):
     def test_factory_reset_reissues_for_new_hostname(self):
         self.run_helper()
         before = self.key.read_bytes()
-        self.marker.unlink()  # The factory-reset helper clears the marker.
-        self.pem.unlink()
+        subprocess.run(["python3", str(HELPER), "--root", str(self.root), "--reset"],
+                       check=True, capture_output=True)
         self.run_helper("192.0.2.8", hostname="aryaos-99aa")
         self.assertIn("DNS:aryaos-99aa.local", self.san())
         self.assertNotEqual(self.key.read_bytes(), before)
 
-    def test_missing_cert_regenerates_even_if_marker_survives_restore(self):
+    def test_missing_cert_fails_closed_when_key_survives(self):
         self.run_helper()
+        before = self.key.read_bytes()
         self.pem.unlink()
         self.cert.unlink()
-        self.run_helper("192.0.2.8")
-        self.assertIn("IP Address:192.0.2.8", self.san())
-        self.assertTrue(self.pem.exists())
+        result = subprocess.run(["python3", str(HELPER), "--root", str(self.root),
+                                 "--hostname", "aryaos-55ef", "--ip-json", "[]"],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.key.read_bytes(), before)
+        self.assertFalse(self.pem.exists())
 
 
 if __name__ == "__main__":
