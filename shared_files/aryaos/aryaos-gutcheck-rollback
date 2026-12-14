@@ -38,8 +38,10 @@ if [ -f "$snapshot/prior-aos-services" ] && [ -f /etc/aryaos/aryaos-config.txt ]
 fi
 systemctl daemon-reload
 case "$old_enabled" in
-    enabled|enabled-runtime) systemctl unmask lincot.service; systemctl enable lincot.service ;;
-    masked|masked-runtime) systemctl mask lincot.service ;;
+    enabled) systemctl unmask lincot.service; systemctl enable lincot.service ;;
+    enabled-runtime) systemctl unmask lincot.service; systemctl enable --runtime lincot.service ;;
+    masked) systemctl unmask lincot.service; systemctl mask lincot.service ;;
+    masked-runtime) systemctl unmask lincot.service; systemctl mask --runtime lincot.service ;;
     disabled|static|indirect|not-found) systemctl unmask lincot.service 2>/dev/null || true ;;
     *) echo "Unknown previous LINCOT state: $old_enabled" >&2; exit 1 ;;
 esac

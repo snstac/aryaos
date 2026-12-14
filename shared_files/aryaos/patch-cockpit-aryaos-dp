@@ -727,11 +727,50 @@ def patch_js():
         text = text.replace(marker, marker + "\n    refreshNeighbors();", 1)
         changed = True
     upgraded = upgrade_target_js(text)
+    upgraded = upgrade_position_services_js(upgraded)
     plain = apply_operator_copy("js", upgraded)
     changed = changed or plain != text
     if changed:
         JS.write_text(plain, encoding="utf-8")
     return changed
+
+
+def upgrade_position_services_js(text):
+    """Resolve a restored mixed/stale inventory from the actual publisher."""
+    marker = "function resolvedServiceList(text) {"
+    if marker not in text:
+        raise RuntimeError(f"{JS}: position service resolver marker not found")
+    start = text.index(marker)
+    end = text.index("\n}", start) + len("\n}")
+    existing = text[start:end]
+    if "const positionInventory =" in existing:
+        return text
+    if 'if (getKey(text || "", "AOS_SERVICES")) return Promise.resolve(serviceList(text));' not in existing:
+        raise RuntimeError(f"{JS}: unknown position service resolver; do not patch blindly")
+    replacement = '''function resolvedServiceList(text) {
+    const explicit = getKey(text || "", "AOS_SERVICES");
+    const listed = serviceList(text);
+    const positionInventory = listed.filter((unit) => unit === "gutcheck" || unit === "lincot");
+    // An explicit inventory without either publisher deliberately excludes both.
+    if (explicit && !positionInventory.length) return Promise.resolve(listed);
+    const units = ["gutcheck", "lincot"];
+    const inspect = (unit) => Promise.all([
+        cockpit.spawn(["systemctl", "show", "-p", "LoadState", "--value", unit + ".service"],
+            { superuser: "try", err: "message" }).then((s) => s.trim() === "loaded", () => false),
+        cockpit.spawn(["systemctl", "is-active", unit + ".service"],
+            { superuser: "try", err: "message" }).then((s) => s.trim() === "active", () => false),
+    ]);
+    return Promise.all(units.map(inspect)).then(([gutcheck, legacy]) => {
+        const selected = gutcheck[1] ? "gutcheck" : legacy[1] ? "lincot" :
+            positionInventory.find((unit) => unit === "gutcheck" && gutcheck[0] ||
+                unit === "lincot" && legacy[0]) ||
+            (gutcheck[0] ? "gutcheck" : legacy[0] ? "lincot" : null);
+        // One publisher in both the fallback table and Save-and-restart.
+        return listed.filter((unit) => unit !== "gutcheck" && unit !== "lincot")
+            .concat(selected ? [selected] : []);
+    });
+}'''
+    return text[:start] + replacement + text[end:]
 
 
 def upgrade_target_js(text):

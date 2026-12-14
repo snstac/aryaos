@@ -309,9 +309,11 @@ case "$1" in
           fi
           systemctl unmask lincot.service 2>/dev/null || return 1
           case "$old_enabled" in
-            enabled|enabled-runtime) systemctl enable lincot.service 2>/dev/null || return 1 ;;
+            enabled) systemctl enable lincot.service 2>/dev/null || return 1 ;;
+            enabled-runtime) systemctl enable --runtime lincot.service 2>/dev/null || return 1 ;;
             disabled|static|indirect) systemctl disable lincot.service 2>/dev/null || return 1 ;;
-            masked|masked-runtime) systemctl mask lincot.service 2>/dev/null || return 1 ;;
+            masked) systemctl mask lincot.service 2>/dev/null || return 1 ;;
+            masked-runtime) systemctl mask --runtime lincot.service 2>/dev/null || return 1 ;;
           esac
           if [ "$old_active" = active ]; then
             systemctl start lincot.service 2>/dev/null || return 1
@@ -390,7 +392,44 @@ except (OSError, ValueError, TypeError, KeyError, AssertionError):
             grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services || true
             chmod 0600 /var/lib/aryaos/gutcheck-migration/prior-aos-services
           fi
-          sed -i '/^AOS_SERVICES=/s/lincot/gutcheck/g' "$aryaos_config"
+          # Keep the original bytes in the snapshot; the effective inventory
+          # must name the new publisher once, even if an older default listed
+          # both publishers.
+          python3 - "$aryaos_config" <<'PY'
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+lines = []
+for line in source.splitlines(keepends=True):
+    if line.startswith("AOS_SERVICES="):
+        value = line[len("AOS_SERVICES="):].rstrip("\n")
+        quote = value[0] if value and value[0] in ("'", '"') else ""
+        if quote:
+            value = value[1:-1]
+        tokens = []
+        for token in value.split():
+            if token == "lincot":
+                token = "gutcheck"
+            if token != "gutcheck" or token not in tokens:
+                tokens.append(token)
+        line = "AOS_SERVICES=" + quote + " ".join(tokens) + quote + ("\n" if line.endswith("\n") else "")
+    lines.append(line)
+fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".aryaos-services-")
+try:
+    previous = path.stat()
+    os.fchmod(fd, previous.st_mode & 0o7777)
+    os.fchown(fd, previous.st_uid, previous.st_gid)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write("".join(lines))
+    os.replace(tmp, path)
+finally:
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+PY
           if ! grep -q '^AOS_SERVICES=' "$aryaos_config" \
             && [ -n "$new_aos_services" ]; then
             printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"

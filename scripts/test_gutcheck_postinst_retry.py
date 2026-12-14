@@ -9,7 +9,7 @@ POSTINST = Path(__file__).resolve().parents[1] / "packaging/aryaos-overlay/posti
 
 
 class CutoverReplay(unittest.TestCase):
-    def replay(self, failure, inventory=True):
+    def replay(self, failure, inventory=True, prior_enabled="enabled"):
         src = POSTINST.read_text()
         start = src.index("      if [ -x /usr/local/sbin/aryaos-gutcheck-migrate ]")
         end = src.index("\n    fi", start)
@@ -21,12 +21,12 @@ class CutoverReplay(unittest.TestCase):
             migrate.write_text("#!/bin/sh\nprintf 'migrated\\n' >> \"$FIXTURE/log\"\nsed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=1/' \"$FIXTURE/candidate\"\n")
             migrate.chmod(0o700)
             site = root / "site"
-            site.write_text('AOS_SERVICES="cotbridge lincot"\n' if inventory else 'OTHER=keep\n')
+            site.write_text((inventory if isinstance(inventory, str) else 'AOS_SERVICES="cotbridge lincot"\n') if inventory else 'OTHER=keep\n')
             legacy = root / "legacy"
             legacy.write_text("ENABLED=1\n")
             candidate = root / "candidate"
             candidate.write_text("POSITION_ENABLED=1\n")
-            (root / "enabled").write_text("lincot\n")
+            (root / "enabled").write_text(prior_enabled + "\n")
             branch = src[start:end]
             for old, new in (
                 ("/var/lib/aryaos/gutcheck-migration", str(snapshot)),
@@ -46,7 +46,7 @@ sleep() { :; }
 systemctl() {
   printf '%s\\n' "$*" >> "$FIXTURE/log"
   case "$*" in
-    'is-enabled lincot.service') printf 'enabled\\n';;
+    'is-enabled lincot.service') printf '%s\\n' "$PRIOR_ENABLED";;
     'is-active lincot.service') printf 'active\\n';;
     'daemon-reload') if [ "$FAILURE" = interrupt ] && [ ! -e "$FIXTURE/interrupted" ]; then touch "$FIXTURE/interrupted"; exit 97; fi ;;
     'start gutcheck.service') if [ "$FAILURE" = activation ]; then printf 'inactive\\n' > "$FIXTURE/publisher"; return 1; fi; printf 'gutcheck\\n' > "$FIXTURE/publisher"; if [ "$FAILURE" != no_position ]; then printf '{"wall_t":%s,"health":{"state":"ok"},"counters":{"local_queued":1}}\\n' "$(date +%s.%N)" > "$FIXTURE/status.json"; fi ;;
@@ -54,16 +54,20 @@ systemctl() {
     'enable gutcheck.service') printf 'gutcheck\\n' > "$FIXTURE/enabled" ;;
     'disable gutcheck.service') printf 'none\\n' > "$FIXTURE/enabled" ;;
     'disable --now lincot.service') if [ "$FAILURE" = stop ]; then return 1; fi; printf 'gutcheck\\n' > "$FIXTURE/enabled" ;;
-    'enable lincot.service') printf 'lincot\\n' > "$FIXTURE/enabled" ;;
-    'start lincot.service'|'enable --now lincot.service') printf 'lincot\\n' > "$FIXTURE/publisher" ;;
+    'enable lincot.service') printf 'enabled\\n' > "$FIXTURE/enabled" ;;
+    'enable --runtime lincot.service') printf 'enabled-runtime\\n' > "$FIXTURE/enabled" ;;
+    'disable lincot.service') printf 'disabled\\n' > "$FIXTURE/enabled" ;;
+    'mask lincot.service') if [ "$FAILURE" = mask ]; then return 1; fi; printf 'masked\\n' > "$FIXTURE/enabled" ;;
+    'mask --runtime lincot.service') printf 'masked-runtime\\n' > "$FIXTURE/enabled" ;;
+    'unmask lincot.service') : ;;
+    'start lincot.service') printf 'lincot\\n' > "$FIXTURE/publisher" ;;
     'is-active gutcheck.service') if [ -e "$FIXTURE/publisher" ] && [ "$(cat "$FIXTURE/publisher")" = gutcheck ]; then printf 'active\\n'; else printf 'inactive\\n'; return 3; fi ;;
-    'mask lincot.service') if [ "$FAILURE" = mask ]; then return 1; fi ;;
   esac
 }
 aryaos_config="$FIXTURE/site"
 new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
 '''
-            env = dict(os.environ, FIXTURE=tmp, FAILURE=failure)
+            env = dict(os.environ, FIXTURE=tmp, FAILURE=failure, PRIOR_ENABLED=prior_enabled)
             def invoke():
                 return subprocess.run(["sh", "-c", manager + branch], env=env,
                                       text=True, capture_output=True)
@@ -85,10 +89,15 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertIn("migrated", (root / "log").read_text())
                 self.assertIn("POSITION_ENABLED=1", candidate.read_text())
                 self.assertTrue((snapshot / "complete").exists())
+            elif failure == "none":
+                self.assertEqual(first.returncode, 0, first.stderr)
+                self.assertEqual(site.read_text(), 'AOS_SERVICES="cotbridge gutcheck adsbcot"\n')
+                self.assertEqual((snapshot / "prior-aos-services").read_text(), inventory)
+                self.assertTrue((snapshot / "complete").exists())
             elif failure in ("activation", "no_position"):
                 self.assertNotEqual(first.returncode, 0)
                 self.assertEqual((root / "publisher").read_text().strip(), "lincot")
-                self.assertEqual((root / "enabled").read_text().strip(), "lincot")
+                self.assertEqual((root / "enabled").read_text().strip(), prior_enabled)
                 self.assertFalse((snapshot / "complete").exists())
                 self.assertEqual(site.read_text(), 'AOS_SERVICES="cotbridge lincot"\n')
             elif failure == "interrupt":
@@ -117,7 +126,8 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
 
     def test_rollback_restores_inventory_presence_and_absence(self):
         source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
-        for original in (None, 'AOS_SERVICES="cotbridge lincot"'):
+        for original in (None, 'AOS_SERVICES="cotbridge lincot"',
+                         'AOS_SERVICES="cotbridge gpscot lincot gutcheck adsbcot"'):
             rollback = source
             with self.subTest(original=original), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
@@ -144,6 +154,52 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertEqual(site.read_text(), 'OTHER=keep\n' +
                                  (original + '\n' if original is not None else ''))
                 self.assertFalse((snapshot / 'complete').exists())
+
+    def test_mixed_inventory_cutover_has_one_effective_publisher_and_preserves_snapshot(self):
+        self.replay("none", inventory='AOS_SERVICES="cotbridge lincot gutcheck adsbcot"\n')
+
+    def test_runtime_only_enablement_survives_failed_start_and_stale_position(self):
+        for failure in ("activation", "no_position"):
+            for prior in ("enabled-runtime", "masked-runtime"):
+                with self.subTest(failure=failure, prior=prior):
+                    self.replay(failure, prior_enabled=prior)
+
+    def test_runtime_only_enablement_survives_manual_rollback(self):
+        source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snapshot = root / "snapshot"
+            snapshot.mkdir()
+            (snapshot / "prior-systemd").write_text("enabled-runtime\nactive\n")
+            (snapshot / "prior-lincot").write_text("ENABLED=1\n")
+            (snapshot / "complete").touch()
+            site = root / "site"
+            site.write_text('AOS_SERVICES="cotbridge gutcheck"\n')
+            (snapshot / "prior-aos-services").write_text('AOS_SERVICES="cotbridge lincot"\n')
+            script = source
+            for old, new in (("/var/lib/aryaos/gutcheck-migration", str(snapshot)),
+                             ("/etc/aryaos/aryaos-config.txt", str(site)),
+                             ("/etc/default/lincot", str(root / "legacy")),
+                             ("/etc/default/gutcheck", str(root / "candidate"))):
+                script = script.replace(old, new)
+            manager = '''id() { printf '0\\n'; }
+install() { :; }
+systemctl() {
+  printf '%s\\n' "$*" >> "$FIXTURE/manager-log"
+  case "$*" in
+    'enable lincot.service') printf 'enabled\\n' > "$FIXTURE/enabled" ;;
+    'enable --runtime lincot.service') printf 'enabled-runtime\\n' > "$FIXTURE/enabled" ;;
+    'start lincot.service') printf 'lincot\\n' > "$FIXTURE/publisher" ;;
+  esac
+}
+'''
+            result = subprocess.run(["sh", "-c", manager + script],
+                                    env=dict(os.environ, FIXTURE=tmp), text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((root / "enabled").read_text().strip(), "enabled-runtime")
+            self.assertEqual((root / "publisher").read_text().strip(), "lincot")
+            self.assertEqual(site.read_text(), 'AOS_SERVICES="cotbridge lincot"\n')
+            self.assertFalse((snapshot / "complete").exists())
 
     def test_activation_failure_restores_the_prior_publisher(self):
         self.replay("activation")
