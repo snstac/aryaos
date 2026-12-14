@@ -46,6 +46,25 @@ def _dump(path):
     return LOCKDOWN.parse_settings_dump(path.read_text(encoding="utf-8"))
 
 
+class ReadsbPrivilegeTest(unittest.TestCase):
+    def test_lockdown_prestart_runs_as_root_and_keeps_failure_nonfatal(self):
+        unit = (ROOT / "shared_files" / "adsbcot" / "readsb.service").read_text(encoding="utf-8")
+        prestarts = [line.split("=", 1)[1].strip() for line in unit.splitlines()
+                     if line.startswith("ExecStartPre=")]
+        self.assertIn("User=readsb", unit.splitlines())
+        self.assertIn("+-/usr/local/sbin/aryaos-adsbee-lockdown", prestarts)
+
+    def test_lockdown_script_refuses_non_root_before_device_access(self):
+        from unittest.mock import patch
+        with patch.object(LOCKDOWN.os, "geteuid", return_value=1000), \
+             patch.object(LOCKDOWN, "config_value", side_effect=AssertionError("device accessed")), \
+             patch.object(LOCKDOWN, "log") as logged:
+            self.assertEqual(LOCKDOWN.main(), 0)
+        logged.assert_called_once_with(
+            "WARNING: not running as root; skipping ADSBee radio lockdown"
+        )
+
+
 class ParseSettingsDumpTest(unittest.TestCase):
     def test_stock_transcript_parses_expected_keys(self):
         current = _dump(STOCK_DUMP)
