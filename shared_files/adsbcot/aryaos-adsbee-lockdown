@@ -333,11 +333,20 @@ def port_is_busy(port):
         return False
 
 
+SAVE_CMD = "AT+SETTINGS=SAVE"
+
+
 def lockdown(port, disable_radio=True):
     """Bring one ADSBee to the AryaOS radio-lockdown configuration.
 
     Reads current settings first and writes only what differs (the RP2040
     flash has a finite erase budget and this runs on every readsb start).
+
+    The returned list always carries the SAVE_CMD reply as its last entry
+    when any setting was written, so a caller that inspects every (cmd,
+    reply) pair can see a failed save -- apply_settings() always issues
+    AT+SETTINGS=SAVE after writing changes, and that reply must not be
+    dropped on the floor.
     """
     current = read_settings(port)
     if not current:
@@ -347,7 +356,9 @@ def lockdown(port, disable_radio=True):
     if not changes:
         return []
     replies = apply_settings(port, changes)
-    return [(cmd, replies.get(cmd, "")) for cmd in changes]
+    result = [(cmd, replies.get(cmd, "")) for cmd in changes]
+    result.append((SAVE_CMD, replies.get(SAVE_CMD, "")))
+    return result
 
 
 def main():
@@ -389,12 +400,36 @@ def main():
         log(f"{dev}: radio lockdown already in effect (no settings changed)")
         return 0
 
-    errors = [f"{cmd} -> {reply[:120]}" for cmd, reply in result
-              if "ERROR" in reply.upper()]
+    def _failed(reply):
+        """ERROR or no reply at all (timeout) both mean the command failed."""
+        return not reply or "ERROR" in reply.upper()
+
+    settings_written = [(cmd, reply) for cmd, reply in result if cmd != SAVE_CMD]
+    save_reply = dict(result).get(SAVE_CMD, "")
+    save_failed = _failed(save_reply)
+
+    errors = [f"{cmd} -> {(reply or '(no reply / timeout)')[:120]}"
+              for cmd, reply in settings_written if _failed(reply)]
+    if save_failed:
+        errors.append(
+            f"{SAVE_CMD} -> {(save_reply or '(no reply / timeout)')[:120]}"
+        )
     for item in errors:
         log(f"WARNING: {dev}: {item}")
-    log(f"{dev}: applied {len(result)} setting(s) and saved to "
-        f"nonvolatile memory" + (f"; {len(errors)} reported ERROR" if errors else ""))
+
+    if errors:
+        log(
+            f"ERROR: {dev}: radio lockdown FAILED; attempted "
+            f"{len(settings_written)} setting(s), {len(errors)} reported "
+            "ERROR or no reply (timeout)"
+            + (f"; SAVE FAILED so changes may not be persisted to "
+               "nonvolatile memory" if save_failed else
+               "; SAVE itself succeeded but earlier settings may not have "
+               "taken effect")
+        )
+    else:
+        log(f"{dev}: applied {len(settings_written)} setting(s) and saved "
+            f"to nonvolatile memory")
     return 0
 
 

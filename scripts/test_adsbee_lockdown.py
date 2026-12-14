@@ -183,6 +183,123 @@ class DiffSettingsTest(unittest.TestCase):
         self.assertEqual(LOCKDOWN.diff_settings(current, wanted), [])
 
 
+class LockdownFailureReportingTest(unittest.TestCase):
+    """Regression tests for the false-success-on-SAVE-ERROR bug (ADSBEE-3).
+
+    apply_settings() always appends an AT+SETTINGS=SAVE call after writing
+    whatever changed; the hook must treat an ERROR or a dropped (timeout)
+    reply to EITHER a per-setting write or the trailing SAVE as a failure,
+    and its final summary line must say so instead of claiming success.
+    """
+
+    def _run_main_with_replies(self, changes, apply_replies):
+        """Drive main() with one real changed setting, mocking only I/O."""
+        from unittest.mock import patch
+
+        current = {"PLACEHOLDER": "AT+PLACEHOLDER=1"}
+        wanted = dict(changes)
+
+        def fake_config_value(key, default="", path=LOCKDOWN.CONFIG_PATH):
+            if key == "ARYAOS_ADSB_1090_SOURCE":
+                return "adsbee"
+            if key == "ARYAOS_ADSBEE_RADIO":
+                return "off"
+            return default
+
+        logged = []
+        with patch.object(LOCKDOWN.os, "geteuid", return_value=0), \
+             patch.object(LOCKDOWN, "config_value", side_effect=fake_config_value), \
+             patch.object(LOCKDOWN, "device_from_config", return_value="/dev/fake-adsbee"), \
+             patch.object(LOCKDOWN.os.path, "exists", return_value=True), \
+             patch.object(LOCKDOWN, "port_is_busy", return_value=False), \
+             patch.object(LOCKDOWN, "read_settings", return_value=current), \
+             patch.object(LOCKDOWN, "desired_settings", return_value=wanted), \
+             patch.object(LOCKDOWN, "diff_settings", return_value=list(changes.values())), \
+             patch.object(LOCKDOWN, "apply_settings", return_value=apply_replies), \
+             patch.object(LOCKDOWN, "log", side_effect=lambda msg: logged.append(msg)):
+            rc = LOCKDOWN.main()
+        return rc, logged
+
+    def test_lockdown_includes_save_reply_in_result(self):
+        # The bug: lockdown() silently dropped the SAVE reply from its
+        # returned per-command result, so main() never saw a SAVE failure.
+        from unittest.mock import patch
+
+        with patch.object(LOCKDOWN, "read_settings",
+                          return_value={"PLACEHOLDER": "AT+PLACEHOLDER=1"}), \
+             patch.object(LOCKDOWN, "desired_settings",
+                          return_value={"ETHERNET": "AT+ETHERNET=0"}), \
+             patch.object(LOCKDOWN, "diff_settings",
+                          return_value=["AT+ETHERNET=0"]), \
+             patch.object(LOCKDOWN, "apply_settings", return_value={
+                 "AT+ETHERNET=0": "OK",
+                 LOCKDOWN.SAVE_CMD: "ERROR",
+             }):
+            result = LOCKDOWN.lockdown("/dev/fake-adsbee")
+        self.assertIn((LOCKDOWN.SAVE_CMD, "ERROR"), result)
+
+    def test_save_error_is_reported_as_failure_not_success(self):
+        rc, logged = self._run_main_with_replies(
+            {"ETHERNET": "AT+ETHERNET=0"},
+            {"AT+ETHERNET=0": "OK", LOCKDOWN.SAVE_CMD: "ERROR"},
+        )
+        self.assertEqual(rc, 0)  # still fail-open for readsb
+        joined = "\n".join(logged)
+        self.assertIn("FAILED", joined)
+        self.assertIn(LOCKDOWN.SAVE_CMD, joined)
+        # Must NOT emit the old false-success line when SAVE errored.
+        self.assertNotIn("applied 1 setting(s) and saved to", joined)
+
+    def test_per_setting_error_is_reported_as_failure(self):
+        rc, logged = self._run_main_with_replies(
+            {"ETHERNET": "AT+ETHERNET=0", "LOG_LEVEL": "AT+LOG_LEVEL=SILENT"},
+            {
+                "AT+ETHERNET=0": "ERROR",
+                "AT+LOG_LEVEL=SILENT": "OK",
+                LOCKDOWN.SAVE_CMD: "OK",
+            },
+        )
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertIn("FAILED", joined)
+        self.assertIn("AT+ETHERNET=0", joined)
+        self.assertNotIn("applied 2 setting(s) and saved to", joined)
+
+    def test_timeout_no_reply_is_reported_as_failure(self):
+        # A dropped reply (console timeout) is "" from _command(); it must
+        # be treated the same as an explicit ERROR, not as quiet success.
+        rc, logged = self._run_main_with_replies(
+            {"ETHERNET": "AT+ETHERNET=0"},
+            {"AT+ETHERNET=0": "", LOCKDOWN.SAVE_CMD: "OK"},
+        )
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertIn("FAILED", joined)
+        self.assertIn("timeout", joined.lower())
+        self.assertNotIn("applied 1 setting(s) and saved to", joined)
+
+    def test_save_timeout_is_reported_as_failure(self):
+        rc, logged = self._run_main_with_replies(
+            {"ETHERNET": "AT+ETHERNET=0"},
+            {"AT+ETHERNET=0": "OK", LOCKDOWN.SAVE_CMD: ""},
+        )
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertIn("FAILED", joined)
+        self.assertIn(LOCKDOWN.SAVE_CMD, joined)
+        self.assertNotIn("applied 1 setting(s) and saved to", joined)
+
+    def test_all_clean_replies_still_report_honest_success(self):
+        rc, logged = self._run_main_with_replies(
+            {"ETHERNET": "AT+ETHERNET=0"},
+            {"AT+ETHERNET=0": "OK", LOCKDOWN.SAVE_CMD: "OK"},
+        )
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertNotIn("FAILED", joined)
+        self.assertIn("applied 1 setting(s) and saved to", joined)
+
+
 class SatisfiedTest(unittest.TestCase):
     def test_feed_with_leftover_hostname_is_satisfied(self):
         # The firmware keeps the last hostname when a slot is cleared, so a
