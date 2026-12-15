@@ -25,11 +25,11 @@ while (($#)); do
         *) usage;;
     esac
 done
-[[ -n $host && -n $user && -s $pin && -f $key && $expected_commit =~ ^[0-9a-f]{40}$ && -n $expected_ref && $artifact_sha256 =~ ^[0-9a-f]{64}$ && $build_id =~ ^[a-zA-Z0-9._-]+$ ]] || usage
+[[ -n $host && -n $user && -s $pin && -f $key && $expected_commit =~ ^[0-9a-f]{40}$ && -n $expected_ref && $artifact_sha256 =~ ^[0-9a-f]{64}$ && $build_id =~ ^[a-zA-Z0-9._+-]+$ ]] || usage
 [[ $probe_mode == exact-image || $probe_mode == temporary-config ]] || usage
 [[ -n $alias ]] || alias=$host
 # No arbitrary ssh options or remote commands from caller input.
-[[ $host =~ ^[a-zA-Z0-9.:-]+$ && $alias =~ ^[a-zA-Z0-9.:-]+$ && $user =~ ^[a-zA-Z0-9_-]+$ && $expected_ref =~ ^[a-zA-Z0-9._/-]+$ ]] || usage
+[[ $host =~ ^[a-zA-Z0-9.:-]+$ && $alias =~ ^[a-zA-Z0-9.:-]+$ && $user =~ ^[a-zA-Z0-9_-]+$ && $expected_ref =~ ^[a-zA-Z0-9._/+\-]+$ ]] || usage
 # A qualifying receipt requires independently retained release metadata, archive
 # bytes, and the flash operator's record; caller-supplied labels alone never pass.
 if [[ $probe_mode == exact-image ]]; then

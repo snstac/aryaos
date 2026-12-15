@@ -59,7 +59,8 @@ Flash the selected candidate archive on the isolated Pi before exact-image HIL.
 Measure the compressed archive SHA-256 and compare it with the published candidate digest.
 Record its build ID and the full commit and build ref from its release metadata.
 Require `image_commit` and `image_ref` in the release metadata alongside the archive hash and build ID.
-Current schema-1 `image-info.json` output lacks those fields, so it cannot produce an exact-image PASS.
+The image workflow now records both fields from the build checkout and stamped ref in schema-1 metadata.
+Older schema-1 `image-info.json` files lack those fields and cannot produce an exact-image PASS.
 Do not infer the full commit from a release tag. The build supports release-tag overrides.
 Retain the selected release's `image-info.json` and the compressed archive locally.
 Retain a separate JSON flash record with `artifact_sha256`, `build_id`, `image_commit`, and `image_ref`.
