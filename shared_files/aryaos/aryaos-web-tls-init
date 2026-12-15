@@ -47,12 +47,30 @@ def main():
     parser.add_argument("--ip-json")
     parser.add_argument("--check", action="store_true", help="validate the served cert and key without changing files")
     parser.add_argument("--reset", action="store_true", help="remove only a proven AryaOS identity during factory reset")
+    parser.add_argument("--apply", action="store_true", help="apply a pending leaf after TLS init and lighttpd start")
     args = parser.parse_args()
     root = Path(args.root)
     marker = root / "etc/aryaos/.web-tls-regenerated"
+    pending = root / "etc/aryaos/.web-tls-pending"
     pem = root / "etc/lighttpd/ssl/snakeoil-combined.pem"
     cert = root / "etc/ssl/certs/ssl-cert-snakeoil.pem"
     key = root / "etc/ssl/private/ssl-cert-snakeoil.key"
+    if args.apply:
+        if not pending.exists():
+            return
+        digest = pending.read_text().strip()
+        if (not re.fullmatch(r"[0-9a-f]{64}", digest) or not cert.is_file()
+                or not pem.is_file() or hashlib.sha256(cert.read_bytes()).hexdigest() != digest
+                or pem.read_bytes() != cert.read_bytes() + key.read_bytes()):
+            raise RuntimeError("pending web TLS identity changed; refusing to apply")
+        # An inactive listener will consume the PEM at its next start. Keep the
+        # marker so a later timer tick can retry if it starts meanwhile.
+        if subprocess.run(["systemctl", "is-active", "--quiet", "lighttpd.service"],
+                          check=False).returncode != 0:
+            return
+        subprocess.run(["systemctl", "try-reload-or-restart", "lighttpd.service"], check=True)
+        pending.unlink()
+        return
     if args.check:
         if not pem.is_file() or not pem.stat().st_size:
             raise RuntimeError("web TLS served PEM is missing or empty")
@@ -92,7 +110,7 @@ def main():
             expected = ("managed-san-v1:" + hashlib.sha256(cert.read_bytes()).hexdigest()
                         if managed else "factory-seed-v1:" + hashlib.sha256(pem.read_bytes()).hexdigest())
             if (managed or factory) and recorded == expected:
-                for path in (pem, cert, key, marker):
+                for path in (pem, cert, key, marker, pending):
                     path.unlink()
         return
     if existing:
@@ -172,10 +190,7 @@ def main():
         os.replace(new_cert, cert)
         os.replace(new_pem, pem)
         marker.write_text("managed-san-v1:" + certificate_digest + "\n")
-        if root == Path("/") and subprocess.run(
-                ["systemctl", "is-active", "--quiet", "lighttpd.service"],
-                check=False).returncode == 0:
-            subprocess.run(["systemctl", "--no-block", "try-reload-or-restart", "lighttpd.service"], check=True)
+        pending.write_text(certificate_digest + "\n")
         print("Device web TLS certificate reconciled (self-signed trust still required).")
     finally:
         for path in temporary:

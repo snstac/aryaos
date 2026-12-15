@@ -452,6 +452,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "aryaos-time-refresh.path",
             "aryaos-time-refresh.timer",
             "aryaos-web-tls-init.service",
+            "aryaos-web-tls-apply.service",
             "aryaos-web-tls-init.timer",
         ):
             self.assertIn(artifact, builder)

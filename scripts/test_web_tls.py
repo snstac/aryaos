@@ -49,11 +49,7 @@ class WebTlsTest(unittest.TestCase):
     def test_tls_reconciliation_does_not_wait_on_ordered_lighttpd_restart(self):
         unit = (ROOT / "shared_files/aryaos/systemd/aryaos-web-tls-init.service").read_text()
         self.assertIn("Before=lighttpd.service", unit)
-        # Only the isolated fixture's root comparison changes; the shipped helper runs unchanged.
-        fixture = self.root / "tls-fixture.py"
-        fixture.write_text(HELPER.read_text().replace(
-            'if root == Path("/") and subprocess.run(',
-            'if root == Path(' + repr(str(self.root)) + ') and subprocess.run('))
+        fixture = HELPER
         bin_dir = self.root / "bin"
         bin_dir.mkdir()
         log = self.root / "systemctl.log"
@@ -74,10 +70,63 @@ class WebTlsTest(unittest.TestCase):
                                  "--hostname", "aryaos-55ef", "--ip-json", json.dumps(data)],
                                 env=env, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(log.read_text().splitlines(), [
-            "is-active --quiet lighttpd.service",
-            "--no-block try-reload-or-restart lighttpd.service"])
+        self.assertFalse(log.exists(), "TLS init must not synchronously wait for the listener")
+        self.assertIn("ExecStartPost=/usr/bin/systemctl --no-block start aryaos-web-tls-apply.service", unit)
         self.assertTrue(self.pem.is_file())
+
+    def test_rejected_reload_retries_on_unchanged_dhcp_tick(self):
+        """A queued reload can fail after TLS init exits; the next tick must apply it."""
+        self.run_helper()
+        old = self.pem.read_bytes()
+        served = self.root / "served.pem"
+        served.write_bytes(old)
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        reject = self.root / "reject"
+        reject.touch()
+        attempts = self.root / "attempts"
+        systemctl = bin_dir / "systemctl"
+        systemctl.write_text("#!/bin/sh\n"
+                             "case \"$*\" in\n"
+                             "  'is-active --quiet lighttpd.service') exit 0;;\n"
+                             "  'try-reload-or-restart lighttpd.service')\n"
+                             "    echo reload >> \"$ATTEMPTS\"\n"
+                             "    test ! -e \"$REJECT\" || exit 37\n"
+                             "    cp \"$PEM\" \"$SERVED\";;\n"
+                             "  *) exit 99;;\n"
+                             "esac\n")
+        systemctl.chmod(0o755)
+        env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+                   ATTEMPTS=str(attempts), REJECT=str(reject), PEM=str(self.pem),
+                   SERVED=str(served))
+        def invoke(*extra):
+            return subprocess.run(["python3", str(HELPER), "--root", str(self.root),
+                                   "--hostname", "aryaos-55ef", "--ip-json",
+                                   json.dumps([{"ifname": "eth0", "addr_info": [
+                                       {"family": "inet", "local": "192.0.2.8"}]}]), *extra],
+                                  env=env, capture_output=True, text=True)
+        self.assertEqual(invoke().returncode, 0)
+        self.assertNotEqual(old, self.pem.read_bytes())
+        renewed = self.cert.read_bytes()
+        pending = self.root / "etc/aryaos/.web-tls-pending"
+        self.assertEqual(pending.read_text().strip(), hashlib.sha256(renewed).hexdigest())
+        self.assertNotEqual(invoke("--apply").returncode, 0)
+        self.assertEqual(served.read_bytes(), old)
+        self.assertTrue(pending.is_file())
+        reject.unlink()
+        self.assertEqual(invoke().returncode, 0)
+        self.assertEqual(self.cert.read_bytes(), renewed)
+        self.assertEqual(invoke("--apply").returncode, 0)
+        self.assertEqual(served.read_bytes(), self.pem.read_bytes())
+        self.assertFalse(pending.exists())
+        self.assertEqual(attempts.read_text(), "reload\nreload\n")
+        self.assertEqual(invoke("--apply").returncode, 0)
+        self.assertEqual(attempts.read_text(), "reload\nreload\n")
+        unit = (ROOT / "shared_files/aryaos/systemd/aryaos-web-tls-apply.service").read_text()
+        self.assertIn("After=aryaos-web-tls-init.service lighttpd.service", unit)
+        init = (ROOT / "shared_files/aryaos/systemd/aryaos-web-tls-init.service").read_text()
+        self.assertIn("Before=lighttpd.service", init)
+        self.assertIn("--no-block start aryaos-web-tls-apply.service", init)
 
     def test_unchanged_address_preserves_trusted_leaf(self):
         self.run_helper()

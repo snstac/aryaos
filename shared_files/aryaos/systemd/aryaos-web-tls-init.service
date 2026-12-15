@@ -10,6 +10,7 @@ Before=lighttpd.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/aryaos-web-tls-init
+ExecStartPost=/usr/bin/systemctl --no-block start aryaos-web-tls-apply.service
 
 [Install]
 WantedBy=multi-user.target
