@@ -44,6 +44,10 @@ class CutoverReplay(unittest.TestCase):
             manager = '''
 set -e
 sleep() { :; }
+touch() {
+  if [ "$FAILURE" = marker ] && [ "$1" = "$FIXTURE/snapshot/complete" ]; then return 29; fi
+  command touch "$@"
+}
 python3() {
   if [ "$FAILURE" = inventory_write ] && [ "${2:-}" = "$FIXTURE/site" ]; then return 27; fi
   command python3 "$@"
@@ -92,6 +96,7 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertEqual(cleared.returncode, 0, cleared.stderr)
                 self.assertFalse((snapshot / "prior-systemd").exists())
             first = invoke()
+            self.assertEqual(list(root.glob('site.gutcheck-prior.*')), [], 'temporary inventory must be removed')
             if failure == "rollback":
                 self.assertEqual(first.returncode, 0, first.stderr)
                 self.assertIn("migrated", (root / "log").read_text())
@@ -102,18 +107,21 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertEqual(site.read_text(), 'AOS_SERVICES="cotbridge gutcheck adsbcot"\n')
                 self.assertEqual((snapshot / "prior-aos-services").read_text(), inventory)
                 self.assertTrue((snapshot / "complete").exists())
-            elif failure in ("activation", "no_position", "inventory_write"):
+            elif failure in ("activation", "no_position", "inventory_write", "marker"):
                 self.assertNotEqual(first.returncode, 0)
                 self.assertEqual((root / "publisher").read_text().strip(), "lincot")
                 self.assertEqual((root / "enabled").read_text().strip(), prior_enabled)
                 self.assertFalse((root / "gutcheck-runtime").exists(), "rollback must clear runtime GutCheck enablement")
                 self.assertFalse((snapshot / "complete").exists())
-                self.assertEqual(site.read_text(), inventory if isinstance(inventory, str) else 'AOS_SERVICES="cotbridge lincot"\n')
-                if failure == "inventory_write":
+                self.assertEqual(site.read_text(), inventory if isinstance(inventory, str) else
+                                 ('OTHER=keep\n' if inventory is False else 'AOS_SERVICES="cotbridge lincot"\n'))
+                if failure in ("inventory_write", "marker"):
                     env["FAILURE"] = "none"
                     second = invoke()
                     self.assertEqual(second.returncode, 0, second.stderr)
-                    self.assertEqual(site.read_text(), 'AOS_SERVICES="cotbridge gutcheck"\n')
+                    self.assertEqual(site.read_text(),
+                                     'OTHER=keep\n\nAOS_SERVICES="cotbridge gutcheck"\n' if inventory is False
+                                     else 'AOS_SERVICES="cotbridge gutcheck"\n')
                     self.assertTrue((snapshot / "complete").exists())
             elif failure == "interrupt":
                 self.assertEqual(first.returncode, 97, first.stderr)
@@ -206,6 +214,11 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
 
     def test_inventory_write_failure_restores_lincot_and_can_retry(self):
         self.replay("inventory_write", inventory='AOS_SERVICES="cotbridge lincot gutcheck"\n', prior_enabled="enabled-runtime")
+
+    def test_marker_failure_restores_original_inventory_and_retries(self):
+        for inventory in ('AOS_SERVICES="cotbridge lincot gutcheck"\n', False):
+            with self.subTest(inventory=inventory):
+                self.replay("marker", inventory=inventory, prior_enabled="enabled-runtime")
 
     def test_failed_start_retires_runtime_gutcheck_enablement(self):
         self.replay("activation", prior_enabled="enabled-runtime")

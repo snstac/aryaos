@@ -321,7 +321,21 @@ case "$1" in
             systemctl is-active --quiet lincot.service 2>/dev/null || return 1
           fi
         }
+        prior_inventory=''
+        inventory_committed=0
         inventory_write_failed() {
+          # The marker and inventory form one handoff: undo a committed
+          # inventory before retiring the candidate publisher.
+          rm -f /var/lib/aryaos/gutcheck-migration/complete
+          if [ -n "$prior_inventory" ]; then
+            if [ "$inventory_committed" = 1 ]; then
+              if ! mv -f "$prior_inventory" "$aryaos_config"; then
+                printf '%s\n' 'aryaos-overlay: inventory restoration failed.' >&2
+              fi
+            else
+              rm -f "$prior_inventory"
+            fi
+          fi
           if ! restore_previous_publisher; then
             printf '%s\n' 'aryaos-overlay: inventory write failed; LINCOT restoration also failed.' >&2
           else
@@ -397,6 +411,10 @@ except (OSError, ValueError, TypeError, KeyError, AssertionError):
           exit 1
         fi
         if [ -f "$aryaos_config" ]; then
+          # Retain byte-exact site state in the same directory until the
+          # completion marker is written; a failed marker restores it by rename.
+          prior_inventory="$(mktemp "${aryaos_config}.gutcheck-prior.XXXXXX")" || inventory_write_failed
+          cp -p "$aryaos_config" "$prior_inventory" || inventory_write_failed
           if [ ! -e /var/lib/aryaos/gutcheck-migration/prior-aos-services ]; then
             if grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services; then
               :
@@ -454,8 +472,10 @@ PY
           then
             inventory_write_failed
           fi
+          inventory_committed=1
         fi
         touch /var/lib/aryaos/gutcheck-migration/complete || inventory_write_failed
+        if [ -n "$prior_inventory" ]; then rm -f "$prior_inventory"; fi
       fi
     fi
 
