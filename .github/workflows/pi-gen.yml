@@ -407,10 +407,16 @@ jobs:
           IMG_SHA="$(xz -dc "${IMG_XZ}" | sha256sum | awk '{print $1}')"
           IS_DEV=false
           [ "${ARYAOS_LAB_ACCESS}" = "1" ] && IS_DEV=true
+          # Bind the manifest to the same checkout and ref stamped in the image.
+          IMAGE_COMMIT="$(git rev-parse HEAD)"
+          [[ ${IMAGE_COMMIT} =~ ^[0-9a-f]{40}$ && ${IMAGE_COMMIT} == "${ARYAOS_BUILD_SHA}" ]] || exit 1
+          [[ ${ARYAOS_BUILD_REF} =~ ^[a-zA-Z0-9._/-]+$ ]] || exit 1
           cat > deploy/imager/image-info.json <<EOF
           {
             "schema": 1,
             "tag": "${{ steps.reltag.outputs.tag }}",
+            "image_commit": "${IMAGE_COMMIT}",
+            "image_ref": "${ARYAOS_BUILD_REF}",
             "is_dev": ${IS_DEV},
             "image_name": "$(basename "${IMG_XZ}")",
             "xz_sha256": "${XZ_SHA}",
