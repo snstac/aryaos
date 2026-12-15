@@ -45,7 +45,7 @@ GDLCOT is PyTAK-style, configured via `/etc/default/gdlcot` (systemd `Environmen
 | `GDL90_URL` | `udp+broadcast://255.255.255.255:4000` | GDL90 egress. Broadcast is the stratux/ForeFlight convention. unicast `udp://host:port` also works. |
 | `STALE_SECS` | `60` | Drop tracks not updated within this many seconds. |
 | `UPDATE_HZ` | `1` | GDL90 update rate (heartbeat convention is 1 Hz). |
-| `OWNSHIP_UID` | - | CoT UID whose track becomes the Ownship Report (e.g. This device's GPSCOT/LINCOT UID). |
+| `OWNSHIP_UID` | - | CoT UID whose track becomes the Ownship Report (for example, this device's GutCheck UID). |
 | `OWNSHIP_LAT` / `OWNSHIP_LON` / `OWNSHIP_ALT_FT` | - | Static ownship position fallback. |
 | `CALLSIGN` | `GDLCOT` | Ownship callsign shown in the EFB. |
 
@@ -53,7 +53,7 @@ GDLCOT is PyTAK-style, configured via `/etc/default/gdlcot` (systemd `Environmen
 
 Give the EFB a blue "you are here" ownship in one of two ways:
 
-- **Live:** set `OWNSHIP_UID` to this box's GPSCOT/LINCOT CoT UID so the device's own GPS becomes ownship. See [Own position / GPS](./own-position-gps.md).
+- **Live:** set `OWNSHIP_UID` to this box's GutCheck CoT UID so the device's own GPS becomes ownship. See [Own position / GPS](./own-position-gps.md).
 - **Static:** set `OWNSHIP_LAT` / `OWNSHIP_LON` / `OWNSHIP_ALT_FT` for a fixed location.
 
 If no ownship is configured, GDLCOT sends heartbeat + traffic only.

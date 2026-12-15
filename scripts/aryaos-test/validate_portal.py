@@ -21,7 +21,7 @@ REQUIRED_TOP = (
 
 EXPECTED_GATEWAY_IDS = (
     "cotbridge",
-    "lincot",
+    "gutcheck",
     "adsbcot",
     "dronecot",
 )

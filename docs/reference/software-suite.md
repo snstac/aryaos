@@ -3,7 +3,7 @@
 AryaOS ships the [Sensors & Signals](https://www.snstac.com) open-source TAK gateways and CoT tools. Each gateway has a touch-friendly [Cockpit](https://cockpit-project.org/) plugin. Every gateway uses [PyTAK](#pytak) and feeds the [COTBridge](#cotbridge) hub.
 
 !!! info "How the pieces fit together"
-    Local feeders (adsbcot, dronecot, lincot) send CoT to COTBridge at `udp+wo://127.0.0.1:28087`. COTBridge listens on `udp+ro://127.0.0.1:28087` and forwards through `site-output`. This targets the Mesh SA multicast `udp+wo://239.2.3.1:6969` by default or a TAK Server selected in the AryaOS Site page. See [Ports & protocols](ports.md) and [Relay & routing](../deploy/relay-routing.md).
+    Local feeders (adsbcot, dronecot, gutcheck) send CoT to COTBridge at `udp+wo://127.0.0.1:28087`. COTBridge listens on `udp+ro://127.0.0.1:28087` and forwards through `site-output`. This targets the Mesh SA multicast `udp+wo://239.2.3.1:6969` by default or a TAK Server selected in the AryaOS Site page. See [Ports & protocols](ports.md) and [Relay & routing](../deploy/relay-routing.md).
 
 ## Foundation
 
@@ -37,7 +37,7 @@ Deploy: [Counter-UAS (drones)](../deploy/counter-uas.md).
 
 <div class="grid cards" markdown>
 
-- :material-map-marker: **[LINCOT](https://github.com/snstac/lincot)** - Sends a Linux device's own position (GPS) to TAK.
+- :material-map-marker: **[GutCheck](https://github.com/snstac/gutcheck)** - Sends this box's own position through COTBridge. It can use GPS or a static position.
 
 </div>
 
@@ -75,7 +75,6 @@ Every gateway on AryaOS is managed from a browser UI built on [Cockpit](https://
 | [cockpit-aryaos](https://github.com/snstac/cockpit-aryaos) | AryaOS Site |
 | [cockpit-adsbcot](https://github.com/snstac/cockpit-adsbcot) | ADSBCOT (aircraft) |
 | [cockpit-dronecot](https://github.com/snstac/cockpit-dronecot) | DJI, DroneScout, Wi-Fi, and Bluetooth DroneCOT services |
-| [cockpit-lincot](https://github.com/snstac/cockpit-lincot) | LINCOT (host position) |
 | [cockpit-gps](https://github.com/snstac/cockpit-gps) | GPS / `gpsd` |
 | [cockpit-cotbridge](https://github.com/snstac/cockpit-cotbridge) | COTBridge lane editor (routing) |
 

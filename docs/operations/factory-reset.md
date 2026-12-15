@@ -17,8 +17,9 @@ Use a factory reset to recover from a configuration problem or to prepare a devi
       `/etc/cotbridge.ini` from the packaged defaults in
       `/usr/share/aryaos/defaults`. It resets `issue`, `issue.net`, and `motd`.
     - **Bundled defaults** - restores `/etc/default/gpsd` and `/etc/default/dronecot-dji` when their bundled files exist.
-    - **Gateway defaults** - restores the managed `adsbcot`, `dronecot`, `lincot`, and `cotbridge` files from verified, version-matched bundled package bytes.
-      This works offline for every role. If the bundle does not match, an online reset tries a current-version reinstall.
+    - **Gateway defaults** - restores the managed `adsbcot`, `dronecot`, `gutcheck`, and `cotbridge` files from verified, version-matched bundled package bytes.
+      It creates a new GutCheck web token. This works offline for every role.
+      If the bundle does not match, an online reset tries a current-version reinstall.
       It removes only the four managed conffiles first. A failed reinstall restores the previous files.
       It also attempts pending package configuration.
       A failed byte check stops the reset with a nonzero status. Unrelated settings remain unchanged.

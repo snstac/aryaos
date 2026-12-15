@@ -81,7 +81,7 @@ sed -i 's/\r$//; s/$/\r/' /etc/issue.net
 # Do not install retired gateways. If installed versions differ, online reinstall
 # is a fallback, but a disconnected box must fail plainly rather than use stale
 # image defaults. Keep originals on a failed transaction.
-GATEWAYS=(adsbcot dronecot lincot cotbridge)
+GATEWAYS=(adsbcot dronecot gutcheck cotbridge)
 GATEWAY_BUNDLE="${DEFAULTS}/gateway"
 gateway_reinstall=()
 bundle_current=1
@@ -163,6 +163,29 @@ else
 fi
 
 # 3. Remove operator-uploaded TAK certificates (keep the directories).
+# The package conffile has been verified above. Make this image's publisher
+# active and mint a new web token before first boot changes the machine ID.
+# GutCheck reads the config as its own user, so do not leave it root-only.
+if [[ -f /etc/default/gutcheck ]]; then
+	sed -i '/^WEB_TOKEN=/d; s/^POSITION_ENABLED=.*/POSITION_ENABLED=1/' /etc/default/gutcheck
+	grep -q '^POSITION_ENABLED=1$' /etc/default/gutcheck || printf '\nPOSITION_ENABLED=1\n' >> /etc/default/gutcheck
+	grep -q '^POSITION_COT_URL=udp+wo://127.0.0.1:28087$' /etc/default/gutcheck || printf 'POSITION_COT_URL=udp+wo://127.0.0.1:28087\n' >> /etc/default/gutcheck
+	grep -q '^DISCOVERY_ENABLED=0$' /etc/default/gutcheck || printf 'DISCOVERY_ENABLED=0\n' >> /etc/default/gutcheck
+	printf 'WEB_TOKEN=%s\n' "$(python3 -c 'import secrets; print(secrets.token_hex(32))')" >> /etc/default/gutcheck
+	chown root:gutcheck /etc/default/gutcheck
+	chmod 0640 /etc/default/gutcheck
+fi
+# Discard old publisher settings and rollback copies on reset. Keep a
+# nonsecret handoff marker so a later overlay upgrade cannot remigrate a
+# retired, previously stopped LINCOT service.
+rm -f /etc/default/lincot
+if [[ -d /var/lib/aryaos/gutcheck-migration ]]; then
+	rm -f /var/lib/aryaos/gutcheck-migration/prior-lincot \
+		/var/lib/aryaos/gutcheck-migration/prior-gutcheck \
+		/var/lib/aryaos/gutcheck-migration/prior-aos-services
+	printf 'not-found\ninactive\n' > /var/lib/aryaos/gutcheck-migration/prior-systemd
+	chmod 0600 /var/lib/aryaos/gutcheck-migration/prior-systemd
+fi
 for d in /etc/aryaos/tls /etc/cotbridge/tls /etc/adsbcot/tls /etc/aiscot/tls /etc/dronecot/tls /etc/lincot/tls; do
 	if [[ -d "${d}" ]]; then
 		find "${d}" -type f -delete 2>/dev/null || true

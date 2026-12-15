@@ -122,7 +122,7 @@ The device's own position is missing or wrong.
 
 1. **Is the puck detected?** GPS uses `gpsd`. Confirm the USB GNSS receiver is recognized (the support bundle captures a `gpsd` snapshot).
 2. **Sky view.** GNSS needs a clear view of the sky. A cold start can take minutes indoors or under cover.
-3. **Is the position gateway running?** `gpsd` reads the receiver. `lincot` sends its position. Check the **Sensor services** card. See [Own position (GPS)](deploy/own-position-gps.md).
+3. **Is the position service running?** `gpsd` reads the receiver. `gutcheck` sends the position marker when it has a valid position. Check the **Sensor services** card. See [Own position (GPS)](deploy/own-position-gps.md).
 
 ## Still stuck?
 

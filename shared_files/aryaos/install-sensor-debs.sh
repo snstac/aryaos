@@ -47,7 +47,7 @@ PYTAK_TOOLS = {
     "djicot",
     "dronecot",
     "inrcot",
-    "lincot",
+    "gutcheck",
     "pulsecot",
     "sikw00fcot",
     "takline",

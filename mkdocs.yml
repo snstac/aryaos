@@ -104,6 +104,7 @@ nav:
       - Aircraft (ADS-B): deploy/air-adsb.md
       - Counter-UAS (drones): deploy/counter-uas.md
       - Own position (GPS): deploy/own-position-gps.md
+      - GutCheck position and web access: gutcheck-cutover.md
       - Multi-sensor COP: deploy/multi-sensor.md
       - Relay & routing: deploy/relay-routing.md
       - Connect to a TAK Server: deploy/connect-tak-server.md

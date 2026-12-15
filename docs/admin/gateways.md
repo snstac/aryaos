@@ -15,7 +15,7 @@ Open any gateway page from Cockpit's left menu.
 | DroneCOT DroneScout | `dronecot-dronescout` | `/etc/default/dronecot-dronescout` | Open Drone ID > CoT |
 | DroneCOT Wi-Fi Remote ID | `dronecot-wifi` | `/etc/default/dronecot-wifi` | Wi-Fi Remote ID > CoT |
 | DroneCOT Bluetooth Remote ID | `dronecot-ble` | `/etc/default/dronecot-ble` | Bluetooth Remote ID > CoT |
-| lincot | `lincot` | `/etc/default/lincot` | This host's position/beacon > CoT |
+| GutCheck | `gutcheck` | `/etc/default/gutcheck` | This host's position marker > COTBridge. Use the AryaOS Site page for the service state. |
 | gps | *(gpsd)* | - | On-board GNSS receiver |
 
 The radio decoders send aircraft data to ADSBCOT. ADSBCOT sends it to COTBridge.

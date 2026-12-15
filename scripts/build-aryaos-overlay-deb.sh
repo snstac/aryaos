@@ -54,6 +54,7 @@ install_file 0644 "${SHARED}/aryaos/README-aryaos.txt" "/README-aryaos.txt"
 install_file 0440 "${SHARED}/aryaos/aryaos.sudoers" "/etc/sudoers.d/aryaos"
 install_file 0644 "${SHARED}/aryaos/aryaos-config.txt" "/usr/share/aryaos/defaults/aryaos-config.txt"
 install_file 0644 "${SHARED}/aryaos/gpsd.default" "/usr/share/aryaos/defaults/gpsd.default"
+install_file 0644 "${SHARED}/gutcheck/gutcheck.default" "/usr/share/aryaos/defaults/gutcheck.default"
 install_file 0644 "${SHARED}/aryaos/dronecot-dji.default" "/usr/share/aryaos/defaults/dronecot-dji.default"
 install_file 0644 "${SHARED}/aryaos/dronecot-dronescout.default" "/usr/share/aryaos/defaults/dronecot-dronescout.default"
 install_file 0644 "${SHARED}/aryaos/dronecot-wifi.default" "/usr/share/aryaos/defaults/dronecot-wifi.default"
@@ -72,7 +73,8 @@ install_file 0755 "${SHARED}/aryaos/aryaos-device-suffix.sh" "/usr/local/sbin/ar
 install_file 0755 "${SHARED}/aryaos/aryaos-firstboot.sh" "/usr/local/sbin/aryaos-firstboot.sh"
 install_file 0755 "${SHARED}/aryaos/aryaos-time-bootstrap" "/usr/local/sbin/aryaos-time-bootstrap"
 install_file 0755 "${SHARED}/aryaos/aryaos-web-tls-init" "/usr/local/sbin/aryaos-web-tls-init"
-install_file 0755 "${SHARED}/aryaos/aryaos-lincot-remarks" "/usr/local/sbin/aryaos-lincot-remarks"
+install_file 0755 "${SHARED}/aryaos/aryaos-gutcheck-migrate" "/usr/local/sbin/aryaos-gutcheck-migrate"
+install_file 0755 "${SHARED}/aryaos/aryaos-gutcheck-rollback" "/usr/local/sbin/aryaos-gutcheck-rollback"
 install_file 0755 "${SHARED}/aryaos/aryaos-cot-detail" "/usr/local/sbin/aryaos-cot-detail"
 install_file 0755 "${SHARED}/aryaos/aryaos-health" "/usr/local/sbin/aryaos-health"
 install_file 0644 "${SHARED}/aryaos/aryaos_cot_target.py" "/usr/lib/python3/dist-packages/aryaos_cot_target.py"
@@ -116,7 +118,7 @@ install_file 0644 "${SHARED}/aryaos/systemd/aryaos-multicast-links.service" "/et
 install_file 0644 "${SHARED}/aryaos/systemd/NetworkManager-wait-online.service.d/aryaos.conf" "/etc/systemd/system/NetworkManager-wait-online.service.d/aryaos.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/dronecot-dronescout.service" "/etc/systemd/system/dronecot-dronescout.service"
 install_file 0644 "${SHARED}/aryaos/systemd/dronecot-dji.service" "/etc/systemd/system/dronecot-dji.service"
-install_file 0644 "${SHARED}/lincot/systemd/lincot.service.d/aryaos-config.conf" "/etc/systemd/system/lincot.service.d/aryaos-config.conf"
+install_file 0644 "${SHARED}/gutcheck/systemd/gutcheck.service.d/aryaos-position.conf" "/etc/systemd/system/gutcheck.service.d/aryaos-position.conf"
 install_file 0644 "${SHARED}/adsbcot/systemd/adsbcot.service.d/aryaos-config.conf" "/etc/systemd/system/adsbcot.service.d/aryaos-config.conf"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-update.service" "/etc/systemd/system/aryaos-update.service"
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-factory-reset.service" "/etc/systemd/system/aryaos-factory-reset.service"
@@ -127,7 +129,7 @@ done
 for svc in readsb dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install_file 0644 "${SHARED}/aryaos/systemd/safe-mode.conf" "/etc/systemd/system/${svc}.service.d/safe-mode.conf"
 done
-for svc in adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout lincot aircot; do
+for svc in adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout gutcheck aircot; do
 	install_file 0644 "${SHARED}/cotbridge/systemd/after-cotbridge.conf" "/etc/systemd/system/${svc}.service.d/after-cotbridge.conf"
 done
 install_file 0644 "${SHARED}/cotbridge/systemd/cotbridge.service.d/aryaos-config.conf" "/etc/systemd/system/cotbridge.service.d/aryaos-config.conf"
@@ -149,13 +151,15 @@ install_file 0644 "${SHARED}/aryaos/modules-load.d/lighttpd-mod-openssl.conf" "/
 install_file 0644 "${SHARED}/aryaos/systemd/lighttpd.service.d/aryaos-netlink.conf" "/etc/systemd/system/lighttpd.service.d/aryaos-netlink.conf"
 
 # Offline documentation: ship the rendered MkDocs site in the portal so the
-# device serves it at https://<host>/docs/ with no internet. CI pre-builds it
-# into the html tree; for local host builds, render it here if mkdocs is
-# available. Never fatal — a build host without mkdocs just omits /docs.
+# device serves it at https://<host>/docs/ with no internet. Render the current
+# source when MkDocs is present; an older generated index is not proof that
+# newly edited operator instructions are present in the package.
 DOCS_OUT="${SHARED}/aryaos/html/docs"
-if [[ ! -f "${DOCS_OUT}/index.html" ]] && command -v mkdocs >/dev/null 2>&1; then
-	( cd "${REPO_ROOT}" && mkdocs build --site-dir "${DOCS_OUT}" ) \
-		|| echo "note: mkdocs build failed; portal /docs will be absent" >&2
+if command -v mkdocs >/dev/null 2>&1; then
+	( cd "${REPO_ROOT}" && mkdocs build --site-dir "${DOCS_OUT}" )
+elif [[ ! -f "${DOCS_OUT}/index.html" ]]; then
+	echo 'error: MkDocs is absent and no pre-rendered portal manual exists' >&2
+	exit 1
 fi
 
 install_tree "${SHARED}/aryaos/html" "/var/www/html"

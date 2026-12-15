@@ -90,7 +90,8 @@ The helper writes archives to `/var/lib/aryaos/backups/`. The archive name ident
         > Restore complete. A reboot is recommended to fully apply network and identity changes.
 
 The helper checks for a manifest entry. It does not authenticate the archive.
-It attempts to start affected running services again. It does not start the device again.
+It attempts to start affected running services again, including GutCheck after the cutover.
+It does not start the device again.
 A completed restore does not verify that the services work.
 
 ## Check the device after a restore

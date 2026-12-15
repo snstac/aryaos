@@ -14,7 +14,7 @@ The single most important thing this file sets is where local feeders send CoT -
 
 ```mermaid
 flowchart LR
-  feeders[Feeders<br/>adsbcot, dronecot, lincot] -->|COT_URL<br/>udp+wo://127.0.0.1:28087| cotbridge[(COTBridge hub)]
+  feeders[Feeders<br/>adsbcot, dronecot, GutCheck] -->|COT_URL<br/>udp+wo://127.0.0.1:28087| cotbridge[(COTBridge hub)]
   cotbridge -->|lane| mesh[Mesh SA<br/>239.2.3.1:6969]
   cotbridge -.->|lane| tak[TAK Server]
 ```
@@ -27,7 +27,7 @@ flowchart LR
 |-----|---------|---------|
 | `COT_URL` | `udp+wo://127.0.0.1:28087` | Where local `*cot` feeders send CoT. Default is the COTBridge hub ingress on localhost. Upstream mesh / TAK Server forwarding is configured in `/etc/cotbridge.ini`. |
 | `COT_HOST_ID` | *(set on first boot)* | Functional source id stamped into CoT flow-tags and remarks by the PyTAK tools. Set on first boot to `aryaos-<suffix>`. Override for a custom name. |
-| `SENSOR_BEACON` | `0` | Disable separate gateway receiver markers. LINCOT sends the device position. |
+| `SENSOR_BEACON` | `0` | Disable separate gateway receiver markers. GutCheck sends the device position when it has a valid fix or static pair. |
 
 TLS material for TAK Server connections is written to this file by the [Site-wide TAK TLS certificates](../admin/aryaos-site.md#site-wide-tak-tls-certificates) card as `PYTAK_TLS_CLIENT_CERT`, `PYTAK_TLS_CLIENT_KEY`. `PYTAK_TLS_CLIENT_CAFILE` (paths under `/etc/aryaos/tls/`), plus `PYTAK_TLS_DONT_VERIFY` (lab only). Prefer the [TAK connection](../admin/aryaos-site.md#tak-connection) card, which sets these for you.
 
@@ -49,7 +49,7 @@ See [Radios & SDRs](./radios-sdr.md) for the serial conventions and decoder-swit
 | `PYTAK_MULTICAST_LOCAL_ADDR` | `10.41.0.1` | Legacy single-interface setting, used only when the plural setting is absent. `0.0.0.0` lets Linux select one route. It does not mean all interfaces. |
 | `ARYAOS_IPV4LL_FALLBACK` | `1` | Enable Ethernet without DHCP on profiles that use automatic addressing. Manage with the AryaOS Site card or `aryaos-ipv4ll`. |
 | `WIFI_AP_IP` | `10.41.0.1` | **Deprecated** legacy setting. |
-| `AOS_SERVICES` | `"cotbridge lincot adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"` | Gateway services eligible for restart after network or site changes. |
+| `AOS_SERVICES` | `"cotbridge gutcheck adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"` | Gateway services eligible for restart after network or site changes. |
 
 !!! note "AOS_SERVICES and the Site page"
     The **Save & restart sensors** button uses `AOS_SERVICES`. The Sensor services card uses the complete health inventory.
@@ -102,7 +102,7 @@ For the normal case, leave `COT_URL` alone and edit lanes:
 If you edit the file directly instead of using the web console, restart the affected units afterward:
 
 ```bash
-sudo systemctl restart cotbridge adsbcot lincot
+sudo systemctl restart cotbridge adsbcot gutcheck
 ```
 
 Prefer the [AryaOS Site page](../admin/aryaos-site.md), which restarts the right services for you.

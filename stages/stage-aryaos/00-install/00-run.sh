@@ -68,7 +68,8 @@ install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-site-output" "${ROOTFS_DIR}/us
 install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-health" "${ROOTFS_DIR}/usr/local/sbin/aryaos-health"
 install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-time-bootstrap" "${ROOTFS_DIR}/usr/local/sbin/aryaos-time-bootstrap"
 install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-web-tls-init" "${ROOTFS_DIR}/usr/local/sbin/aryaos-web-tls-init"
-install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-lincot-remarks" "${ROOTFS_DIR}/usr/local/sbin/aryaos-lincot-remarks"
+install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-gutcheck-migrate" "${ROOTFS_DIR}/usr/local/sbin/aryaos-gutcheck-migrate"
+install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-gutcheck-rollback" "${ROOTFS_DIR}/usr/local/sbin/aryaos-gutcheck-rollback"
 install -v -m 0755 "${SHARED_FILES}/aryaos/aryaos-cot-detail" "${ROOTFS_DIR}/usr/local/sbin/aryaos-cot-detail"
 install -d -m 0755 "${ROOTFS_DIR}/etc/systemd/system"
 for unit in aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.service aryaos-time-refresh.path aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-web-tls-init.timer; do
@@ -426,5 +427,5 @@ sed --follow-symlinks -i -E -e "s/port=80/port=9080/" "${ROOTFS_DIR}/usr/share/c
 ## sed --follow-symlinks -i -E -e "s/SERVER_PORT = 80/SERVER_PORT = ${COMITUP_WEB_PORT}/" /usr/share/comitup/web/comitupweb.py
 
 
-# lincot
+# Legacy position helper retained for an operator-defined static source.
 install -v -m 755 "${SHARED_FILES}/aryaos/get_position.sh" "${ROOTFS_DIR}/usr/local/bin/"

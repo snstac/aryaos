@@ -913,7 +913,7 @@ def gather_tac_gateways():
             aircraft_label, aircraft_short = "ADS-B→TAK / UAT receiver", "ADS-B / UAT"
     specs = (
         ("cotbridge", "CoT bridge", "Bridge", ("cotbridge",)),
-        ("lincot", "GNSS→TAK", "GNSS", ("lincot",)),
+        ("gutcheck", "GNSS→TAK", "GNSS", ("gutcheck",)),
         ("adsbcot", aircraft_label, aircraft_short, aircraft_units),
         (
             "dronecot",

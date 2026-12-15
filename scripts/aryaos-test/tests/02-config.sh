@@ -128,7 +128,7 @@ else
 	ok "local decoder/system services excluded from network restart list"
 fi
 
-for gateway in cotbridge lincot adsbcot \
+for gateway in cotbridge gutcheck adsbcot \
 	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble; do
 	if service_in_inventory "${gateway}"; then
 		ok "${gateway} included in network gateway inventory"
@@ -142,38 +142,15 @@ else
 	ok "stale unguaranteed gateways excluded from AOS_SERVICES"
 fi
 
-if [[ -f /etc/default/lincot ]]; then
-	if grep -q '^ENABLED=1' /etc/default/lincot && grep -q 'gpspipe' /etc/default/lincot; then
-		ok "lincot enabled with gpspipe"
-	else
-		warn "lincot defaults not fully enabled"
-	fi
-	if grep -q '^REMARKS_EXTRA_CMD=/usr/local/sbin/aryaos-lincot-remarks' /etc/default/lincot &&
-		[[ -x /usr/local/sbin/aryaos-lincot-remarks ]]; then
-		ok "lincot host environment remarks helper configured"
-	else
-		fail "lincot host environment remarks helper not configured"
-	fi
-	if id -nG lincot 2>/dev/null | grep -qw video; then
-		ok "lincot can read Raspberry Pi firmware telemetry"
-	else
-		fail "lincot missing video group for Raspberry Pi firmware telemetry"
-	fi
-	REMARKS="$(sudo -u lincot /usr/local/sbin/aryaos-lincot-remarks 2>/dev/null || true)"
-	if grep -q 'Throttle: Can.t open device file' <<<"${REMARKS}"; then
-		fail "lincot remarks leak vcgencmd permission error"
-	else
-		ok "lincot remarks suppress vcgencmd permission errors"
-	fi
-	if grep -Eq 'Throttle: (ok|current:|history:).*\(0x[0-9a-fA-F]+\)' <<<"${REMARKS}"; then
-		ok "lincot remarks decode throttle status"
-	elif grep -q '^Throttle: 0x' <<<"${REMARKS}"; then
-		fail "lincot remarks show raw throttle code only"
-	else
-		skip "lincot throttle status unavailable"
-	fi
+if [[ -f /etc/default/gutcheck ]]; then
+	grep -q '^POSITION_ENABLED=1' /etc/default/gutcheck &&
+		ok "GutCheck own-position worker enabled" || fail "GutCheck own-position worker disabled"
+	grep -q '^POSITION_COT_URL=udp+wo://127.0.0.1:28087' /etc/default/gutcheck &&
+		ok "GutCheck writes only to local COTBridge ingress" || fail "GutCheck has no local ingress"
+	grep -q '^DISCOVERY_ENABLED=0' /etc/default/gutcheck &&
+		ok "GutCheck discovery off by default" || fail "GutCheck discovery unexpectedly enabled"
 else
-	skip "lincot defaults not present"
+	fail "GutCheck defaults missing"
 fi
 
 ipv4ll_status="$(/usr/local/sbin/aryaos-ipv4ll status --json 2>/dev/null || true)"

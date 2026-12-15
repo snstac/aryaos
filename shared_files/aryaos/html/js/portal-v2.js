@@ -139,7 +139,7 @@
   function fillSensors(tg) {
     if (!tg || tg.ok === false) { setTile("aos-v2-tile-sensors", "pending", "…"); return; }
     var items = tg.items || [];
-    var skip = { cotbridge: true, lincot: true };
+    var skip = { cotbridge: true, gutcheck: true };
     var sensors = items.filter(function (i) {
       return i && !skip[i.id] &&
         i.state !== "disabled" && i.state !== "absent" && i.state !== "unavailable";
