@@ -46,6 +46,23 @@ def _dump(path):
     return LOCKDOWN.parse_settings_dump(path.read_text(encoding="utf-8"))
 
 
+def _summary_line(logged):
+    """The single final FAILED summary log line, not any per-command
+    WARNING line.
+
+    Each per-command WARNING line already says e.g. "-> unconfirmed (no
+    OK)" or "-> ERROR" regardless of how (or whether) the trailing summary
+    line aggregates those reasons correctly, so a positive assertion that
+    merely scans every logged line for the word "unconfirmed" can pass
+    even when the summary itself misclassifies the failure. Assertions
+    about the summary's category counts/wording must target this one
+    line specifically.
+    """
+    lines = [line for line in logged if "radio lockdown FAILED" in line]
+    assert len(lines) == 1, f"expected exactly one FAILED summary line, got {lines!r}"
+    return lines[0]
+
+
 class ReadsbPrivilegeTest(unittest.TestCase):
     def test_lockdown_prestart_runs_as_root_and_keeps_failure_nonfatal(self):
         unit = (ROOT / "shared_files" / "adsbcot" / "readsb.service").read_text(encoding="utf-8")
@@ -321,11 +338,15 @@ class LockdownFailureReportingTest(unittest.TestCase):
         self.assertNotIn("applied 1 setting(s) and saved to", joined)
         # ADSBEE-5: an echo-only (unconfirmed, non-ERROR, nonempty) reply
         # must be reported as "unconfirmed", never folded into the
-        # "ERROR or no reply (timeout)" label -- it is neither.
-        self.assertIn("unconfirmed", joined.lower())
-        self.assertNotIn("ERROR or no reply (timeout)", joined)
-        self.assertNotIn("1 ERROR", joined)
-        self.assertNotIn("1 timeout", joined)
+        # "ERROR or no reply (timeout)" label -- it is neither. Assert
+        # against the FAILED summary line itself, not any log line (a
+        # per-command WARNING also says "unconfirmed" regardless of what
+        # the summary claims).
+        summary = _summary_line(logged)
+        self.assertIn("unconfirmed", summary.lower())
+        self.assertNotIn("ERROR or no reply (timeout)", summary)
+        self.assertNotIn("1 ERROR", summary)
+        self.assertNotIn("1 timeout", summary)
 
     def test_per_setting_echo_only_reply_is_reported_as_failure(self):
         # Same bug, but on a per-setting write instead of SAVE: an
@@ -343,11 +364,13 @@ class LockdownFailureReportingTest(unittest.TestCase):
         # the behavior consistent with the passphrase-bearing case.
         self.assertNotIn("applied 1 setting(s) and saved to", joined)
         # ADSBEE-5: same per-setting echo-only case must also be labeled
-        # "unconfirmed", not misreported as an ERROR or a timeout.
-        self.assertIn("unconfirmed", joined.lower())
-        self.assertNotIn("ERROR or no reply (timeout)", joined)
-        self.assertNotIn("1 ERROR", joined)
-        self.assertNotIn("1 timeout", joined)
+        # "unconfirmed", not misreported as an ERROR or a timeout. Assert
+        # against the FAILED summary line itself, not any log line.
+        summary = _summary_line(logged)
+        self.assertIn("unconfirmed", summary.lower())
+        self.assertNotIn("ERROR or no reply (timeout)", summary)
+        self.assertNotIn("1 ERROR", summary)
+        self.assertNotIn("1 timeout", summary)
 
     def test_save_reply_with_trailing_whitespace_still_succeeds(self):
         # The console's EOL framing can leave incidental whitespace around
@@ -365,6 +388,12 @@ class LockdownFailureReportingTest(unittest.TestCase):
 # Obviously-synthetic marker, never a real credential: fails fast and loud
 # (grep-able) if this literal ever turns up outside these tests.
 SYNTHETIC_AP_PASSPHRASE = "SYNTHETIC-TEST-PASSPHRASE-za9Qp2"
+
+# Obviously-synthetic, deliberately carries the literal substring "ERROR"
+# to reproduce the ADSBEE-6 finding: an echoed setter/SAVE reply must never
+# be misclassified as a protocol ERROR merely because one of the command's
+# own arguments happens to contain that word.
+SYNTHETIC_AP_PASSPHRASE_WITH_ERROR_SUBSTRING = "SYNTHETIC-TEST-PASSERRORphrase-9Qp2"
 
 
 def _wifi_ap_current(passphrase=SYNTHETIC_AP_PASSPHRASE, enabled=True):
@@ -518,11 +547,71 @@ class PassphraseRedactionTest(unittest.TestCase):
         self.assertNotIn("applied", joined)
         # ADSBEE-5: the final summary must say "unconfirmed" for this
         # echo-only SAVE, not "ERROR or no reply (timeout)" -- it is
-        # neither an ERROR nor a dropped (empty) reply.
-        self.assertIn("unconfirmed", joined.lower())
-        self.assertNotIn("ERROR or no reply (timeout)", joined)
-        self.assertNotIn("1 ERROR", joined)
-        self.assertNotIn("1 timeout", joined)
+        # neither an ERROR nor a dropped (empty) reply. Assert against the
+        # FAILED summary line itself, not any log line.
+        summary = _summary_line(logged)
+        self.assertIn("unconfirmed", summary.lower())
+        self.assertNotIn("ERROR or no reply (timeout)", summary)
+        self.assertNotIn("1 ERROR", summary)
+        self.assertNotIn("1 timeout", summary)
+
+    def test_wifi_ap_echo_with_error_substring_in_passphrase_is_unconfirmed(self):
+        # ADSBEE-6: the old substring check ("ERROR" in reply.upper())
+        # misclassified an echo-only setter reply as a real protocol ERROR
+        # whenever the echoed passphrase itself happened to contain the
+        # word "ERROR" -- even though the device never sent an ERROR
+        # token and the reply is just the command being echoed back.
+        current = _wifi_ap_current(
+            passphrase=SYNTHETIC_AP_PASSPHRASE_WITH_ERROR_SUBSTRING
+        )
+        changes, wifi_ap_cmd = self._real_wifi_ap_change(current)
+        self.assertIn(SYNTHETIC_AP_PASSPHRASE_WITH_ERROR_SUBSTRING, wifi_ap_cmd)
+
+        apply_replies = {cmd: "OK" for cmd in changes}
+        # Echo-only: the console hands the triggering command straight
+        # back, no leading ERROR or OK token -- just like a real echo.
+        apply_replies[wifi_ap_cmd] = wifi_ap_cmd
+        apply_replies[LOCKDOWN.SAVE_CMD] = "OK"
+
+        rc, logged = self._run_main_with_real_diff(current, apply_replies)
+        self.assertEqual(rc, 0)
+        self.assertNotIn(SYNTHETIC_AP_PASSPHRASE_WITH_ERROR_SUBSTRING,
+                          "\n".join(logged))
+        self.assertNotIn(wifi_ap_cmd, "\n".join(logged))
+        summary = _summary_line(logged)
+        self.assertIn("AT+WIFI_AP", "\n".join(logged))
+        self.assertIn("unconfirmed", summary.lower())
+        self.assertNotIn("ERROR or no reply (timeout)", summary)
+        self.assertNotIn("1 ERROR", summary)
+        self.assertNotIn("1 timeout", summary)
+
+    def test_save_echo_with_error_substring_in_passphrase_is_unconfirmed(self):
+        # Same fix, SAVE side: SAVE's reply can echo back the WIFI_AP
+        # command it last received (no arguments of its own), and that
+        # echoed passphrase may itself contain "ERROR". Must still be
+        # "unconfirmed", never misclassified as a real protocol ERROR,
+        # and the passphrase must still never reach the log.
+        current = _wifi_ap_current(
+            passphrase=SYNTHETIC_AP_PASSPHRASE_WITH_ERROR_SUBSTRING
+        )
+        changes, wifi_ap_cmd = self._real_wifi_ap_change(current)
+        self.assertIn(SYNTHETIC_AP_PASSPHRASE_WITH_ERROR_SUBSTRING, wifi_ap_cmd)
+
+        apply_replies = {cmd: "OK" for cmd in changes}
+        apply_replies[wifi_ap_cmd] = "OK"
+        apply_replies[LOCKDOWN.SAVE_CMD] = wifi_ap_cmd  # echo-only SAVE reply
+
+        rc, logged = self._run_main_with_real_diff(current, apply_replies)
+        self.assertEqual(rc, 0)
+        self.assertNotIn(SYNTHETIC_AP_PASSPHRASE_WITH_ERROR_SUBSTRING,
+                          "\n".join(logged))
+        self.assertNotIn(wifi_ap_cmd, "\n".join(logged))
+        self.assertIn(LOCKDOWN.SAVE_CMD, "\n".join(logged))
+        summary = _summary_line(logged)
+        self.assertIn("unconfirmed", summary.lower())
+        self.assertNotIn("ERROR or no reply (timeout)", summary)
+        self.assertNotIn("1 ERROR", summary)
+        self.assertNotIn("1 timeout", summary)
 
 
 class SatisfiedTest(unittest.TestCase):

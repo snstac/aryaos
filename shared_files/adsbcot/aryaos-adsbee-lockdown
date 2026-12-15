@@ -431,10 +431,18 @@ def main():
         secret arguments) back, including on an ERROR or on an otherwise
         unconfirmed reply; a timed-out command has no reply at all. Report
         only which of those happened, never the reply text itself.
+
+        The firmware's protocol-level ERROR response is the error token
+        leading the reply (e.g. "ERROR", or "ERROR <echoed command>") --
+        never merely present somewhere inside it. An echoed AT command
+        always starts with "AT+", never "ERROR", so this never confuses
+        an echo-only reply for a real error even when one of the command's
+        own arguments (e.g. a Wi-Fi passphrase) happens to contain the
+        substring "ERROR".
         """
         if not reply:
             return "timeout/no reply"
-        if "ERROR" in reply.upper():
+        if reply.strip().upper().startswith("ERROR"):
             return "ERROR"
         return "unconfirmed (no OK)"
 
