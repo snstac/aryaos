@@ -1,6 +1,7 @@
 """Exercise the real certificate generator in an isolated filesystem."""
 import json
 import hashlib
+import os
 import shlex
 from pathlib import Path
 import subprocess
@@ -44,6 +45,39 @@ class WebTlsTest(unittest.TestCase):
         self.assertEqual(self.pem.stat().st_mode & 0o777, 0o640)
         self.assertEqual(self.marker.read_text(),
                          "managed-san-v1:" + hashlib.sha256(self.cert.read_bytes()).hexdigest() + "\n")
+
+    def test_tls_reconciliation_does_not_wait_on_ordered_lighttpd_restart(self):
+        unit = (ROOT / "shared_files/aryaos/systemd/aryaos-web-tls-init.service").read_text()
+        self.assertIn("Before=lighttpd.service", unit)
+        # Only the isolated fixture's root comparison changes; the shipped helper runs unchanged.
+        fixture = self.root / "tls-fixture.py"
+        fixture.write_text(HELPER.read_text().replace(
+            'if root == Path("/") and subprocess.run(',
+            'if root == Path(' + repr(str(self.root)) + ') and subprocess.run('))
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        log = self.root / "systemctl.log"
+        systemctl = bin_dir / "systemctl"
+        systemctl.write_text("#!/bin/sh\n"
+                             "printf '%s\\n' \"$*\" >> \"$SYSTEMCTL_LOG\"\n"
+                             "case \"$*\" in\n"
+                             "  'is-active --quiet lighttpd.service') exit 0;;\n"
+                             "  '--no-block try-reload-or-restart lighttpd.service') exit 0;;\n"
+                             "  *) exit 124;;\n"
+                             "esac\n")
+        systemctl.chmod(0o755)
+        env = os.environ.copy()
+        env["PATH"] = str(bin_dir) + os.pathsep + env["PATH"]
+        env["SYSTEMCTL_LOG"] = str(log)
+        data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.7"}]}]
+        result = subprocess.run(["python3", str(fixture), "--root", str(self.root),
+                                 "--hostname", "aryaos-55ef", "--ip-json", json.dumps(data)],
+                                env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(log.read_text().splitlines(), [
+            "is-active --quiet lighttpd.service",
+            "--no-block try-reload-or-restart lighttpd.service"])
+        self.assertTrue(self.pem.is_file())
 
     def test_unchanged_address_preserves_trusted_leaf(self):
         self.run_helper()

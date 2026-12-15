@@ -175,7 +175,7 @@ def main():
         if root == Path("/") and subprocess.run(
                 ["systemctl", "is-active", "--quiet", "lighttpd.service"],
                 check=False).returncode == 0:
-            subprocess.run(["systemctl", "try-reload-or-restart", "lighttpd.service"], check=True)
+            subprocess.run(["systemctl", "--no-block", "try-reload-or-restart", "lighttpd.service"], check=True)
         print("Device web TLS certificate reconciled (self-signed trust still required).")
     finally:
         for path in temporary:
