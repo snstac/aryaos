@@ -316,13 +316,17 @@ case "$1" in
           old_active="$(systemctl is-active lincot.service 2>/dev/null || true)"
           printf '%s\n%s\n' "${old_enabled:-not-found}" "${old_active:-inactive}" > "$snapshot"
           chmod 0600 "$snapshot"
-          # A stopped old publisher must not become an enabled new publisher.
-          if [ -f /etc/default/lincot ] && [ "$old_active" != active ]; then
-            sed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=0/' /etc/default/gutcheck
-          fi
         fi
         old_enabled="$(sed -n '1p' "$snapshot")"
         old_active="$(sed -n '2p' "$snapshot")"
+        # The checkpoint can survive an interruption before policy setup.
+        # Apply the saved activity policy on every incomplete configure.
+        if [ -f /etc/default/lincot ] && [ "$old_active" != active ]; then
+          if ! sed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=0/' /etc/default/gutcheck; then
+            printf '%s\n' 'aryaos-overlay: GutCheck position policy failed; LINCOT kept.' >&2
+            exit 1
+          fi
+        fi
         restore_previous_publisher() {
           systemctl stop gutcheck.service 2>/dev/null || return 1
           systemctl disable gutcheck.service 2>/dev/null || return 1
@@ -376,7 +380,18 @@ case "$1" in
         case "$old_enabled" in
           disabled|masked|masked-runtime)
             systemctl disable gutcheck.service 2>/dev/null || true ;;
-          *) systemctl enable gutcheck.service 2>/dev/null || true ;;
+          *)
+            # A failed enable can leave the candidate running without a boot link.
+            # Never retire LINCOT or commit the marker in that state.
+            if ! systemctl enable gutcheck.service 2>/dev/null \
+              || [ "$(systemctl is-enabled gutcheck.service 2>/dev/null || true)" != enabled ]; then
+              if ! restore_previous_publisher; then
+                printf '%s\n' 'aryaos-overlay: GutCheck enable failed; LINCOT restoration also failed.' >&2
+              else
+                printf '%s\n' 'aryaos-overlay: GutCheck enable failed; LINCOT restored.' >&2
+              fi
+              exit 1
+            fi ;;
         esac
         if [ -d /run/systemd/system ]; then
           readiness_since="$(date +%s.%N)"

@@ -10,7 +10,7 @@ POSTINST = Path(__file__).resolve().parents[1] / "packaging/aryaos-overlay/posti
 
 
 class CutoverReplay(unittest.TestCase):
-    def replay(self, failure, inventory=True, prior_enabled="enabled"):
+    def replay(self, failure, inventory=True, prior_enabled="enabled", prior_active="active"):
         src = POSTINST.read_text()
         start = src.index("      if [ -x /usr/local/sbin/aryaos-gutcheck-migrate ]")
         end = src.index("\n    fi", start)
@@ -29,6 +29,15 @@ class CutoverReplay(unittest.TestCase):
             candidate = root / "candidate"
             candidate.write_text("POSITION_ENABLED=1\n")
             (root / "enabled").write_text(prior_enabled + "\n")
+            if failure == "enable_obstructed":
+                unit_dir = root / "usr/lib/systemd/system"
+                unit_dir.mkdir(parents=True)
+                (unit_dir / "gutcheck.service").write_text(
+                    "[Unit]\nDescription=Fixture\n[Service]\nExecStart=/bin/true\n"
+                    "[Install]\nWantedBy=multi-user.target\n")
+                wants = root / "etc/systemd/system/multi-user.target.wants"
+                wants.mkdir(parents=True)
+                (wants / "gutcheck.service").write_text("obstruction\n")
             branch = src[start:end]
             for old, new in (
                 ("/var/lib/aryaos/gutcheck-migration", str(snapshot)),
@@ -52,6 +61,13 @@ touch() {
   esac
   command touch "$@"
 }
+chmod() {
+  command chmod "$@" || return
+  if [ "$FAILURE" = interrupt_policy ] && [ "$2" = "$FIXTURE/snapshot/prior-systemd" ] && [ ! -e "$FIXTURE/interrupted" ]; then
+    command touch "$FIXTURE/interrupted"
+    exit 97
+  fi
+}
 rm() {
   if [ "$FAILURE" = marker_cleanup ] && [ "$1" = -f ] && [ "$2" = "$FIXTURE/snapshot/complete" ]; then return 31; fi
   command rm "$@"
@@ -68,11 +84,12 @@ systemctl() {
   printf '%s\\n' "$*" >> "$FIXTURE/log"
   case "$*" in
     'is-enabled lincot.service') printf '%s\\n' "$PRIOR_ENABLED";;
-    'is-active lincot.service') printf 'active\\n';;
+    'is-active lincot.service') printf '%s\\n' "$PRIOR_ACTIVE";;
     'daemon-reload') if [ "$FAILURE" = interrupt ] && [ ! -e "$FIXTURE/interrupted" ]; then touch "$FIXTURE/interrupted"; exit 97; fi ;;
     'start gutcheck.service') if [ "$FAILURE" = activation ]; then printf 'inactive\\n' > "$FIXTURE/publisher"; return 1; fi; printf 'gutcheck\\n' > "$FIXTURE/publisher"; if [ "$FAILURE" != no_position ]; then printf '{"wall_t":%s,"health":{"state":"ok"},"counters":{"local_queued":1}}\\n' "$(date +%s.%N)" > "$FIXTURE/status.json"; fi ;;
     'stop gutcheck.service') printf 'inactive\\n' > "$FIXTURE/publisher" ;;
-    'enable gutcheck.service') printf 'gutcheck\\n' > "$FIXTURE/enabled" ;;
+    'enable gutcheck.service') if [ "$FAILURE" = enable_no_link ]; then return 0; fi; if [ "$FAILURE" = enable_obstructed ] || [ "$FAILURE" = enable_recovered ]; then command systemctl --root="$FIXTURE" enable gutcheck.service; return; fi; printf 'gutcheck\\n' > "$FIXTURE/enabled" ;;
+    'is-enabled gutcheck.service') if [ "$FAILURE" = enable_no_link ]; then printf 'disabled\\n'; return 1; fi; if [ "$FAILURE" = enable_obstructed ] || [ "$FAILURE" = enable_recovered ]; then command systemctl --root="$FIXTURE" is-enabled gutcheck.service; return; fi; printf 'enabled\\n' ;;
     'disable gutcheck.service') printf 'none\\n' > "$FIXTURE/enabled" ;;
     'disable --runtime gutcheck.service') rm -f "$FIXTURE/gutcheck-runtime" ;;
     'disable --now lincot.service') if [ "$FAILURE" = stop ]; then return 1; fi; printf 'gutcheck\\n' > "$FIXTURE/enabled" ;;
@@ -89,7 +106,8 @@ systemctl() {
 aryaos_config="$FIXTURE/site"
 new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
 '''
-            env = dict(os.environ, FIXTURE=tmp, FAILURE=failure, PRIOR_ENABLED=prior_enabled)
+            env = dict(os.environ, FIXTURE=tmp, FAILURE=failure, PRIOR_ENABLED=prior_enabled,
+                       PRIOR_ACTIVE=prior_active)
             if failure in ("activation", "no_position", "inventory_write"):
                 (root / "gutcheck-runtime").touch()
             def invoke():
@@ -108,6 +126,20 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertEqual(cleared.returncode, 0, cleared.stderr)
                 self.assertFalse((snapshot / "prior-systemd").exists())
             first = invoke()
+            if failure == "enable_obstructed":
+                link = root / "etc/systemd/system/multi-user.target.wants/gutcheck.service"
+                self.assertNotEqual(first.returncode, 0, "failed persistent enable must refuse cutover")
+                self.assertFalse((snapshot / "complete").exists())
+                self.assertNotIn("mask lincot.service", (root / "log").read_text().splitlines())
+                self.assertEqual(site.read_bytes(), original_bytes)
+                self.assertEqual((root / "publisher").read_text().strip(), "lincot")
+                link.unlink()
+                env["FAILURE"] = "enable_recovered"
+                second = invoke()
+                self.assertEqual(second.returncode, 0, second.stderr)
+                self.assertTrue(link.is_symlink(), "retry must establish boot enablement")
+                self.assertTrue((snapshot / "complete").exists())
+                return
             if failure in ("marker_cleanup", "marker_restore"):
                 self.assertNotEqual(first.returncode, 0)
                 self.assertEqual((root / "publisher").read_text().strip(), "lincot")
@@ -158,7 +190,7 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                                      'OTHER=keep\n\nAOS_SERVICES="cotbridge gutcheck"\n' if inventory is False
                                      else 'AOS_SERVICES="cotbridge gutcheck"\n')
                     self.assertTrue((snapshot / "complete").exists())
-            elif failure == "interrupt":
+            elif failure in ("interrupt", "interrupt_policy"):
                 self.assertEqual(first.returncode, 97, first.stderr)
                 self.assertNotIn("start gutcheck.service", (root / "log").read_text())
                 second = invoke()
@@ -168,6 +200,8 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertIn("mask lincot.service", log)
                 self.assertEqual(log.count("migrated"), 1)
                 self.assertIn("gutcheck", site.read_text())
+                if failure == "interrupt_policy":
+                    self.assertIn("POSITION_ENABLED=0", candidate.read_text())
                 third = invoke()
                 self.assertEqual(third.returncode, 0, third.stderr)
                 self.assertEqual(log, (root / "log").read_text())
@@ -328,6 +362,15 @@ systemctl() {
 
     def test_interrupted_configure_retries_without_re_migrating(self):
         self.replay("interrupt")
+
+    def test_failed_persistent_enable_refuses_cutover_and_retry_repairs_link(self):
+        self.replay("enable_obstructed")
+
+    def test_enable_success_without_persistent_state_refuses_cutover(self):
+        self.replay("enable_no_link")
+
+    def test_interrupted_policy_preparation_keeps_stopped_publisher_off(self):
+        self.replay("interrupt_policy", prior_enabled="enabled-runtime", prior_active="inactive")
 
     def test_missing_inventory_stays_unchanged_on_failed_mask_then_recovers(self):
         self.replay("mask", inventory=False)
