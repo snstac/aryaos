@@ -302,6 +302,7 @@ case "$1" in
         if [ -e "$pending_inventory" ]; then
           if ! rm -f /var/lib/aryaos/gutcheck-migration/complete \
             || ! restore_pending_inventory \
+            || ! rm -f /var/lib/aryaos/gutcheck-migration/prior-aos-services \
             || ! rm -f "$pending_inventory"; then
             printf '%s\n' "aryaos-overlay: pending inventory recovery failed; restore $pending_inventory to $aryaos_config before retry." >&2
             exit 1
@@ -309,7 +310,8 @@ case "$1" in
         fi
         # Refuse a torn or foreign checkpoint before migration or service changes.
         validate_prior_systemd() {
-          [ -f "$snapshot" ] && [ "$(wc -l < "$snapshot")" -eq 2 ] || return 1
+          [ -f "$snapshot" ] && [ "$(wc -l < "$snapshot")" -eq 2 ] \
+            && awk 'END { exit (NR != 2) }' "$snapshot" || return 1
           old_enabled="$(sed -n '1p' "$snapshot")"
           old_active="$(sed -n '2p' "$snapshot")"
           case "$old_enabled" in
@@ -329,6 +331,14 @@ case "$1" in
           fi
           old_enabled="$(systemctl is-enabled lincot.service 2>/dev/null || true)"
           old_active="$(systemctl is-active lincot.service 2>/dev/null || true)"
+          case "${old_enabled:-not-found}" in
+            enabled|enabled-runtime|disabled|static|indirect|masked|masked-runtime|not-found) : ;;
+            *) printf '%s\n' 'aryaos-overlay: Invalid sampled LINCOT enablement; retry when stable.' >&2; exit 1 ;;
+          esac
+          case "${old_active:-inactive}" in
+            active|inactive|failed) : ;;
+            *) printf '%s\n' 'aryaos-overlay: Invalid sampled LINCOT activity; retry when stable.' >&2; exit 1 ;;
+          esac
           # Publish only complete, private bytes; a killed writer leaves no checkpoint.
           snapshot_tmp="$(mktemp "${snapshot}.XXXXXX")" || exit 1
           if ! printf '%s\n%s\n' "${old_enabled:-not-found}" "${old_active:-inactive}" > "$snapshot_tmp" \
@@ -489,16 +499,18 @@ except (OSError, ValueError, TypeError, KeyError, AssertionError):
           fi
           prior_inventory="$pending_inventory"
           if [ ! -e /var/lib/aryaos/gutcheck-migration/prior-aos-services ]; then
-            if grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services; then
+            inventory_snapshot=/var/lib/aryaos/gutcheck-migration/prior-aos-services
+            inventory_tmp="$(mktemp "${inventory_snapshot}.XXXXXX")" || inventory_write_failed
+            if grep '^AOS_SERVICES=' "$aryaos_config" > "$inventory_tmp"; then
               :
             else
               if [ "$?" -ne 1 ]; then
-                rm -f /var/lib/aryaos/gutcheck-migration/prior-aos-services
+                rm -f "$inventory_tmp"
                 inventory_write_failed
               fi
             fi
-            if ! chmod 0600 /var/lib/aryaos/gutcheck-migration/prior-aos-services; then
-              rm -f /var/lib/aryaos/gutcheck-migration/prior-aos-services
+            if ! chmod 0600 "$inventory_tmp" || ! mv -f "$inventory_tmp" "$inventory_snapshot"; then
+              rm -f "$inventory_tmp"
               inventory_write_failed
             fi
           fi

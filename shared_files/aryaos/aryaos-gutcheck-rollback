@@ -13,7 +13,8 @@ if [ ! -f "$snapshot/prior-systemd" ]; then
 fi
 old_enabled="$(sed -n '1p' "$snapshot/prior-systemd")"
 old_active="$(sed -n '2p' "$snapshot/prior-systemd")"
-if [ "$(wc -l < "$snapshot/prior-systemd")" -ne 2 ]; then
+if [ "$(wc -l < "$snapshot/prior-systemd")" -ne 2 ] \
+    || ! awk 'END { exit (NR != 2) }' "$snapshot/prior-systemd"; then
     echo 'Invalid saved LINCOT service state; GutCheck left running.' >&2
     exit 1
 fi
@@ -30,26 +31,38 @@ if [ ! -f "$snapshot/prior-lincot" ]; then
     echo 'No installed prior LINCOT publisher to restore.' >&2
     exit 1
 fi
+if [ -f "$snapshot/prior-aos-services" ]; then
+    saved="$(sed -n '1p' "$snapshot/prior-aos-services")"
+    case "$saved" in
+        ''|AOS_SERVICES=*) : ;;
+        *) echo 'Invalid saved service inventory; GutCheck left running.' >&2; exit 1 ;;
+    esac
+fi
+# Leave the candidate's settings intact until the prior publisher runs.
+# On failure, retain the checkpoint and recover a working publisher.
+recover_candidate() {
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        if systemctl is-active --quiet lincot.service 2>/dev/null; then
+            echo 'Rollback failed; LINCOT remains active.' >&2
+        else
+            systemctl disable lincot.service 2>/dev/null || true
+            systemctl disable --runtime lincot.service 2>/dev/null || true
+            systemctl enable gutcheck.service 2>/dev/null || true
+            if systemctl start gutcheck.service 2>/dev/null \
+                && systemctl is-active --quiet gutcheck.service 2>/dev/null; then
+                echo 'Rollback failed; GutCheck restored.' >&2
+            else
+                echo 'Rollback failed; GutCheck recovery also failed.' >&2
+            fi
+        fi
+    fi
+}
+trap recover_candidate EXIT
 systemctl stop gutcheck.service
 systemctl disable gutcheck.service
 systemctl disable --runtime gutcheck.service
-if [ -f "$snapshot/prior-gutcheck" ]; then
-    install -m 0640 -o root -g gutcheck "$snapshot/prior-gutcheck" /etc/default/gutcheck
-fi
-if [ -f "$snapshot/prior-lincot" ]; then
-    install -m 0644 -o root -g root "$snapshot/prior-lincot" /etc/default/lincot
-fi
-if [ -f "$snapshot/prior-aos-services" ] && [ -f /etc/aryaos/aryaos-config.txt ]; then
-    saved="$(sed -n '1p' "$snapshot/prior-aos-services")"
-    case "$saved" in
-        ''|AOS_SERVICES=*)
-            sed -i '/^AOS_SERVICES=/d' /etc/aryaos/aryaos-config.txt
-            if [ -n "$saved" ]; then
-                printf '%s\n' "$saved" >> /etc/aryaos/aryaos-config.txt
-            fi ;;
-        *) echo 'Invalid saved service inventory; stop without guessing.' >&2; exit 1 ;;
-    esac
-fi
+install -m 0644 -o root -g root "$snapshot/prior-lincot" /etc/default/lincot
 systemctl daemon-reload
 case "$old_enabled" in
     enabled) systemctl unmask lincot.service; systemctl enable lincot.service ;;
@@ -59,13 +72,19 @@ case "$old_enabled" in
     disabled|static|indirect|not-found) systemctl unmask lincot.service 2>/dev/null || true ;;
     *) echo "Unknown previous LINCOT state: $old_enabled" >&2; exit 1 ;;
 esac
-if [ "$old_active" = active ]; then
-    systemctl start lincot.service
-elif [ "$old_active" != inactive ] && [ "$old_active" != failed ]; then
-    echo "Unknown previous LINCOT activity: $old_active" >&2
-    exit 1
+systemctl start lincot.service
+systemctl is-active --quiet lincot.service
+if [ -f "$snapshot/prior-gutcheck" ]; then
+    install -m 0640 -o root -g gutcheck "$snapshot/prior-gutcheck" /etc/default/gutcheck
+fi
+if [ -f "$snapshot/prior-aos-services" ] && [ -f /etc/aryaos/aryaos-config.txt ]; then
+    sed -i '/^AOS_SERVICES=/d' /etc/aryaos/aryaos-config.txt
+    if [ -n "$saved" ]; then
+        printf '%s\n' "$saved" >> /etc/aryaos/aryaos-config.txt
+    fi
 fi
 # A later overlay configure must prepare the candidate again. Keep the
 # original settings snapshots for audit, but discard the handoff checkpoint.
 rm -f "$snapshot/complete" "$snapshot/prior-systemd"
+trap - EXIT
 # The approved destination's marker receipt, not systemctl, proves rollback.

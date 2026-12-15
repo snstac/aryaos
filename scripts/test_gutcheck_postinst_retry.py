@@ -18,8 +18,9 @@ class CutoverReplay(unittest.TestCase):
             root = Path(tmp)
             snapshot = root / "snapshot"
             snapshot.mkdir()
-            if failure == "invalid_snapshot":
-                (snapshot / "prior-systemd").write_bytes(b"")
+            if failure in ("invalid_snapshot", "unterminated_third"):
+                (snapshot / "prior-systemd").write_bytes(
+                    b"enabled-runtime\nactive\npartial" if failure == "unterminated_third" else b"")
             migrate = root / "migrate"
             migrate.write_text("#!/bin/sh\nprintf 'migrated\\n' >> \"$FIXTURE/log\"\nsed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=1/' \"$FIXTURE/candidate\"\n")
             migrate.chmod(0o700)
@@ -84,6 +85,12 @@ mv() {
     exit 97
   fi
 }
+grep() {
+  if [ "$FAILURE" = interrupt_inventory ] && [ "$1" = '^AOS_SERVICES=' ]; then
+    kill -KILL "$$"
+  fi
+  command grep "$@"
+}
 python3() {
   if [ "$FAILURE" = inventory_write ] && [ "${2:-}" = "$FIXTURE/site" ]; then return 27; fi
   command python3 "$@"
@@ -92,7 +99,7 @@ systemctl() {
   printf '%s\\n' "$*" >> "$FIXTURE/log"
   case "$*" in
     'is-enabled lincot.service') printf '%s\\n' "$PRIOR_ENABLED";;
-    'is-active lincot.service') printf '%s\\n' "$PRIOR_ACTIVE";;
+    'is-active lincot.service') if [ "$FAILURE" = transient ]; then printf 'activating\\n'; else printf '%s\\n' "$PRIOR_ACTIVE"; fi;;
     'daemon-reload') if [ "$FAILURE" = interrupt ] && [ ! -e "$FIXTURE/interrupted" ]; then touch "$FIXTURE/interrupted"; exit 97; fi ;;
     'start gutcheck.service') if [ "$FAILURE" = activation ]; then printf 'inactive\\n' > "$FIXTURE/publisher"; return 1; fi; printf 'gutcheck\\n' > "$FIXTURE/publisher"; if [ "$FAILURE" != no_position ]; then printf '{"wall_t":%s,"health":{"state":"ok"},"counters":{"local_queued":1}}\\n' "$(date +%s.%N)" > "$FIXTURE/status.json"; fi ;;
     'stop gutcheck.service') printf 'inactive\\n' > "$FIXTURE/publisher" ;;
@@ -134,13 +141,41 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertEqual(cleared.returncode, 0, cleared.stderr)
                 self.assertFalse((snapshot / "prior-systemd").exists())
             first = invoke()
-            if failure == "invalid_snapshot":
+            if failure in ("invalid_snapshot", "unterminated_third"):
                 self.assertNotEqual(first.returncode, 0)
                 self.assertIn("Invalid saved LINCOT", first.stderr)
                 self.assertFalse((root / "log").exists(), "no migration or systemctl before validation")
                 self.assertFalse((snapshot / "complete").exists())
                 self.assertEqual(site.read_bytes(), original_bytes)
                 self.assertIn("POSITION_ENABLED=1", candidate.read_text())
+                return
+            if failure == "transient":
+                self.assertNotEqual(first.returncode, 0)
+                self.assertFalse((snapshot / "prior-systemd").exists(), "transient state must not persist")
+                env["FAILURE"] = "none"
+                second = invoke()
+                self.assertEqual(second.returncode, 0, second.stderr)
+                self.assertEqual((snapshot / "prior-systemd").read_text(), "enabled-runtime\nactive\n")
+                return
+            if failure == "interrupt_inventory":
+                self.assertEqual(first.returncode, -9)
+                self.assertEqual((root / "site.gutcheck-pending").read_bytes(), original_bytes)
+                env["FAILURE"] = "none"
+                second = invoke()
+                self.assertEqual(second.returncode, 0, second.stderr)
+                self.assertEqual((snapshot / "prior-aos-services").read_bytes(), b'AOS_SERVICES="cotbridge lincot"\n')
+                rollback = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+                for old, new in (("/var/lib/aryaos/gutcheck-migration", str(snapshot)),
+                                 ("/etc/aryaos/aryaos-config.txt", str(site)),
+                                 ("/etc/default/lincot", str(legacy)),
+                                 ("/etc/default/gutcheck", str(candidate))):
+                    rollback = rollback.replace(old, new)
+                (snapshot / "prior-lincot").write_text("ENABLED=1\n")
+                rollback_result = subprocess.run(
+                    ["sh", "-c", manager + 'id() { printf "0\\n"; }\ninstall() { :; }\n' + rollback],
+                    env=env, text=True, capture_output=True)
+                self.assertEqual(rollback_result.returncode, 0, rollback_result.stderr)
+                self.assertIn(b'AOS_SERVICES="cotbridge lincot"', site.read_bytes())
                 return
             if failure == "interrupt_snapshot_write":
                 self.assertEqual(first.returncode, -9, first.stderr)
@@ -296,7 +331,7 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
     def test_manual_rollback_clears_real_runtime_gutcheck_link(self):
         # File operations use the actual manager against an isolated root.
         source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
-        snippet = source[source.index("systemctl stop gutcheck.service"):source.index('if [ -f "$snapshot/prior-gutcheck" ]')]
+        snippet = source[source.index("systemctl stop gutcheck.service"):source.index('install -m 0644 -o root -g root "$snapshot/prior-lincot"')]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             unit_dir = root / "usr/lib/systemd/system"
@@ -431,6 +466,64 @@ systemctl() {
     def test_invalid_checkpoint_refuses_configure_before_service_mutation(self):
         # Reuse the real cutover branch, without any migration or systemctl calls.
         self.replay("invalid_snapshot", prior_enabled="enabled-runtime")
+
+    def test_unterminated_third_line_refuses_configure(self):
+        self.replay("unterminated_third", prior_enabled="enabled-runtime")
+
+    def test_transient_activity_retries_from_stable_sample(self):
+        self.replay("transient", prior_enabled="enabled-runtime")
+
+    def test_interrupted_inventory_capture_preserves_explicit_line(self):
+        self.replay("interrupt_inventory", prior_enabled="enabled-runtime")
+
+    def test_unterminated_third_line_refuses_manual_rollback(self):
+        source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = Path(tmp) / "snapshot"
+            snapshot.mkdir()
+            (snapshot / "prior-systemd").write_bytes(b"enabled-runtime\nactive\npartial")
+            (snapshot / "prior-lincot").write_text("ENABLED=1\n")
+            script = source.replace("/var/lib/aryaos/gutcheck-migration", str(snapshot))
+            manager = 'id() { printf "0\\n"; }\nsystemctl() { printf "%s\\n" "$*" >> "$FIXTURE/calls"; }\n'
+            result = subprocess.run(["sh", "-c", manager + script],
+                                    env=dict(os.environ, FIXTURE=tmp), capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((Path(tmp) / "calls").exists())
+
+    def test_failed_legacy_start_recovers_candidate_publisher(self):
+        source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snapshot = root / "snapshot"
+            snapshot.mkdir()
+            (snapshot / "prior-systemd").write_text("enabled-runtime\nactive\n")
+            (snapshot / "prior-lincot").write_text("ENABLED=1\n")
+            (snapshot / "complete").touch()
+            (root / "candidate").write_text("POSITION_ENABLED=1\n")
+            (root / "publisher").write_text("gutcheck\n")
+            for old, new in (("/var/lib/aryaos/gutcheck-migration", str(snapshot)),
+                             ("/etc/default/lincot", str(root / "legacy")),
+                             ("/etc/default/gutcheck", str(root / "candidate")),
+                             ("/etc/aryaos/aryaos-config.txt", str(root / "site"))):
+                source = source.replace(old, new)
+            manager = '''id() { printf '0\\n'; }
+install() { :; }
+systemctl() {
+  printf '%s\\n' "$*" >> "$FIXTURE/calls"
+  case "$*" in
+    'stop gutcheck.service') printf 'none\\n' > "$FIXTURE/publisher";;
+    'start lincot.service') return 1;;
+    'start gutcheck.service') printf 'gutcheck\\n' > "$FIXTURE/publisher";;
+    'is-active --quiet gutcheck.service') [ "$(cat "$FIXTURE/publisher")" = gutcheck ];;
+    'is-active --quiet lincot.service') return 1;;
+  esac
+}
+'''
+            result = subprocess.run(["sh", "-c", manager + source],
+                                    env=dict(os.environ, FIXTURE=tmp), capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual((root / "publisher").read_text().strip(), "gutcheck")
+            self.assertTrue((snapshot / "complete").exists())
 
     def test_inactive_saved_publisher_refuses_manual_rollback_before_stop(self):
         source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
