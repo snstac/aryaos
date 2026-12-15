@@ -57,6 +57,8 @@ try:
              and info['image_name'] == os.path.basename(archive)
              and info['xz_size'] == os.stat(archive).st_size
              and info['xz_sha256'] == digest == h.hexdigest()
+             and info['image_commit'] == commit
+             and info['image_ref'] == ref
              and flash['artifact_sha256'] == digest
              and flash['build_id'] == build_id
              and flash['image_commit'] == commit

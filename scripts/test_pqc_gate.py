@@ -30,7 +30,9 @@ class PqcGateTest(unittest.TestCase):
         self.info = self.dir / 'image-info.json'
         self.info.write_text(json.dumps({'schema': 1, 'tag': self.build_id,
             'image_name': self.artifact.name, 'xz_sha256': self.digest,
-            'xz_size': self.artifact.stat().st_size}))
+            'xz_size': self.artifact.stat().st_size,
+            'image_commit': 'abcdef0123456789abcdef0123456789abcdef01',
+            'image_ref': 'main'}))
         self.flash = self.dir / 'flash-record.json'
         self.flash.write_text(json.dumps({'artifact_sha256': self.digest,
             'build_id': self.build_id, 'image_commit': 'abcdef0123456789abcdef0123456789abcdef01',
@@ -191,6 +193,20 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
         self.artifact.write_bytes(b'changed after metadata was produced')
         result = self.run_gate()
         self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
+
+    def test_release_metadata_requires_commit_and_ref(self):
+        info = json.loads(self.info.read_text())
+        for field in ('image_commit', 'image_ref'):
+            with self.subTest(field=field):
+                incomplete = {key: value for key, value in info.items() if key != field}
+                self.info.write_text(json.dumps(incomplete))
+                result = self.run_gate()
+                self.assertIn('FAIL artifact', result.stdout)
+                self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
+        self.info.write_text(json.dumps({**info, 'image_ref': 'other-ref'}))
+        result = self.run_gate()
+        self.assertIn('FAIL artifact', result.stdout)
         self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
 
     def test_missing_candidate_digest_refused(self):
@@ -417,6 +433,27 @@ os.execv('/usr/bin/ssh', ['/usr/bin/ssh', '-p', '{port}', *args])
         result = self.run_loopback()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('RECEIPT PASS exact-image', result.stdout)
+
+    def test_real_loopback_rejects_coherent_archive_from_other_commit(self):
+        self.start_hybrid_daemon()
+        other_commit = '2222222222222222222222222222222222222222'
+        self.fixture.build_id = 'v2026.12.14.235959-222222222222-dev'
+        self.fixture.artifact.write_bytes(b'archive from another commit')
+        self.fixture.digest = hashlib.sha256(self.fixture.artifact.read_bytes()).hexdigest()
+        self.fixture.info.write_text(json.dumps({
+            'schema': 1, 'tag': self.fixture.build_id,
+            'image_name': self.fixture.artifact.name,
+            'xz_sha256': self.fixture.digest,
+            'xz_size': self.fixture.artifact.stat().st_size,
+            'image_commit': other_commit, 'image_ref': 'main'}))
+        self.fixture.flash.write_text(json.dumps({
+            'artifact_sha256': self.fixture.digest, 'build_id': self.fixture.build_id,
+            'image_commit': 'abcdef0123456789abcdef0123456789abcdef01',
+            'image_ref': 'main'}))
+        result = self.run_loopback()
+        self.assertIn('FAIL artifact', result.stdout, result.stdout + result.stderr)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
 
     def test_real_loopback_rejects_unrelated_artifact_metadata(self):
         self.start_hybrid_daemon()

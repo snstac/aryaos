@@ -58,6 +58,9 @@ than every intermediate development image.
 Flash the selected candidate archive on the isolated Pi before exact-image HIL.
 Measure the compressed archive SHA-256 and compare it with the published candidate digest.
 Record its build ID and the full commit and build ref from its release metadata.
+Require `image_commit` and `image_ref` in the release metadata alongside the archive hash and build ID.
+Current schema-1 `image-info.json` output lacks those fields, so it cannot produce an exact-image PASS.
+Do not infer the full commit from a release tag. The build supports release-tag overrides.
 Retain the selected release's `image-info.json` and the compressed archive locally.
 Retain a separate JSON flash record with `artifact_sha256`, `build_id`, `image_commit`, and `image_ref`.
 Record the values observed during the flash, not values copied from the gate command.
@@ -82,7 +85,7 @@ Never put the sudo password in the command or the receipt.
 The gate compares every byte of the two-field `/etc/aryaos/image-commit` stamp.
 It emits `RECEIPT PASS exact-image` only after SSH, stamp, daemon, and TLS checks pass.
 That receipt binds the result to the measured local archive, selected release metadata, flash record, commit, and ref.
-The gate checks record agreement but cannot attest who created the flash record or prove the card's written bytes.
+The gate checks record agreement but cannot attest who created the records or prove the card's written bytes.
 Retain the measured archive hash, original flash record, gate output, and date together.
 Check the installed package versions and required client compatibility separately.
 Require default SSH ML-KEM hybrid key exchange, TLS 1.3-only, and X25519MLKEM768 on port 443.
