@@ -16,12 +16,17 @@ class PqcGateTest(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.pin = self.dir / 'known_hosts'
         self.pin.write_text('fixture ssh-ed25519 AAAA\n')
+        self.digest = 'a' * 64
+        self.build_id = 'v2026.12.14-test-dev'
         self.key = self.dir / 'key'
         self.key.write_text('fixture\n')
         self.bin = self.dir / 'bin'
         self.bin.mkdir()
         self.stub('ssh', '''#!/bin/sh
 printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+case " $* " in
+  *' /usr/sbin/sshd -T '*) echo 'kexalgorithms mlkem768x25519-sha256,curve25519-sha256'; exit 0;;
+esac
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 exit 0
 ''')
@@ -46,17 +51,85 @@ esac
         path.chmod(0o755)
 
     def run_gate(self, *args):
-        env = {**os.environ, 'PATH': str(self.bin) + ':' + os.environ['PATH']}
+        env = {**os.environ, 'PATH': str(self.bin) + ':' + os.environ['PATH'],
+               'PQC_TEST_PIN': str(self.pin)}
         return subprocess.run(['bash', str(GATE), '--host', 'fixture', '--user', 'pi',
                                '--known-hosts', str(self.pin), '--identity', str(self.key),
                                '--image-commit', 'abcdef0123456789abcdef0123456789abcdef01', '--image-ref', 'main',
-                               *args], env=env, text=True, capture_output=True, timeout=15)
+                               '--artifact-sha256', self.digest, '--build-id', self.build_id,
+                               '--probe-mode', 'exact-image', *args], env=env, text=True, capture_output=True, timeout=15)
+
+    def test_pin_path_is_literal_and_only_explicit_key_used(self):
+        self.pin.rename(self.dir / 'pin with spaces')
+        self.pin = self.dir / 'pin with spaces'
+        self.stub('ssh', '''#!/bin/sh
+case " $* " in
+  *' -o UserKnownHostsFile='*) ;;
+  *) exit 61;;
+esac
+for arg do
+  case "$arg" in
+    UserKnownHostsFile=*) file=${arg#*=}; test "$file" != "$PQC_TEST_PIN" || exit 62; test -f "$file" || exit 63; cmp -s "$file" "$PQC_TEST_PIN" || exit 64;;
+  esac
+done
+for option in PreferredAuthentications=publickey PasswordAuthentication=no KbdInteractiveAuthentication=no IdentityFile= CertificateFile=none; do
+  case " $* " in *" $option"*) ;; *) echo "missing $option" >&2; exit 65;; esac
+done
+case " $* " in *' /usr/sbin/sshd -T '*) echo 'kexalgorithms mlkem768x25519-sha256,curve25519-sha256'; exit 0;; esac
+printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
+''')
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_first_kex_not_later_rekey(self):
+        self.stub('ssh', '''#!/bin/sh
+printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: curve25519-sha256' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
+''')
+        result = self.run_gate()
+        self.assertIn('FAIL ssh', result.stdout)
+        self.assertNotIn('tls-hybrid', result.stdout)
+
+    def test_effective_daemon_preference_rejected(self):
+        self.stub('ssh', '''#!/bin/sh
+case " $* " in *' /usr/sbin/sshd -T '*) echo 'kexalgorithms curve25519-sha256,mlkem768x25519-sha256'; exit 0;; esac
+printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
+''')
+        result = self.run_gate()
+        self.assertIn('FAIL ssh-daemon', result.stdout)
+        self.assertNotIn('tls-hybrid', result.stdout)
+
+    def test_extra_stamp_line_rejected(self):
+        self.stub('ssh', '''#!/bin/sh
+printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on line two'
+''')
+        self.assertIn('FAIL image', self.run_gate().stdout)
+
+    def test_receipt_binds_candidate_and_temporary_probe_never_qualifies(self):
+        result = self.run_gate()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('RECEIPT PASS exact-image', result.stdout)
+        self.assertIn(self.digest, result.stdout)
+        self.assertIn(self.build_id, result.stdout)
+        temporary = self.run_gate('--probe-mode', 'temporary-config')
+        self.assertEqual(temporary.returncode, 0, temporary.stdout + temporary.stderr)
+        self.assertIn('NON-QUALIFYING', temporary.stdout)
+        self.assertNotIn('RECEIPT PASS exact-image', temporary.stdout)
+
+    def test_missing_candidate_digest_refused(self):
+        result = self.run_gate('--artifact-sha256', '')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('RECEIPT PASS', result.stdout)
 
     def test_pin_is_exclusive_and_precedes_tls(self):
         self.stub('ssh', '''#!/bin/sh
 case " $* " in *' -o GlobalKnownHostsFile=/dev/null '*) ;; *) exit 1;; esac
 case " $* " in *' -o IdentitiesOnly=yes '*) ;; *) exit 1;; esac
 case " $* " in *' -o IdentityAgent=none '*) ;; *) exit 1;; esac
+case " $* " in *' /usr/sbin/sshd -T '*) echo 'kexalgorithms mlkem768x25519-sha256,curve25519-sha256'; exit 0;; esac
 printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 ''')

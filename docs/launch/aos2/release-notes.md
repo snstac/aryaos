@@ -55,24 +55,39 @@ than every intermediate development image.
 
 ## PQC readiness
 
-Flash the selected image before running the PQC gate. Verify the archive digest separately.
-Run this read-only gate with the expected full image commit and build ref:
+Flash the selected candidate archive on the isolated Pi before exact-image HIL.
+Measure the compressed archive SHA-256 and compare it with the published candidate digest.
+Record its build ID and the full commit and build ref from its release metadata.
+Run the read-only gate against that flashed image:
 
 ```sh
 bash tools/pqc-gate.sh --host HOST --user USER --known-hosts PIN_FILE \
-  --identity SSH_KEY --image-commit FULL_SHA --image-ref BUILD_REF
+  --identity SSH_KEY --image-commit FULL_SHA --image-ref BUILD_REF \
+  --artifact-sha256 COMPRESSED_ARCHIVE_SHA256 --build-id BUILD_ID \
+  --probe-mode exact-image
 ```
 
-The gate checks the two-field `/etc/aryaos/image-commit` stamp before TLS probes.
-A stamp match is not proof of archive provenance, installed packages, or the PR's configuration.
-Verify the exact configuration and restore the bench before recording a temporary policy probe.
-Record the archive digest, image commit, build ref, gate output, and date in the release receipt.
+Supply a preverified pin and only the intended SSH identity key.
+The gate stages the pin in a private file and disables other SSH host stores and identities.
+It checks the first negotiated SSH KEX and the effective daemon's first KexAlgorithms entry.
+The daemon read uses `sudo -S` over SSH.
+Supply the sudo password on stdin if required.
+Never put the sudo password in the command or the receipt.
+The gate compares every byte of the two-field `/etc/aryaos/image-commit` stamp.
+It emits `RECEIPT PASS exact-image` only after SSH, stamp, daemon, and TLS checks pass.
+That receipt binds the result to the supplied archive SHA-256, build ID, commit, and ref.
+The gate does not hash the archive or prove which archive was flashed.
+Retain the measured archive hash, flash record, gate output, and date together.
+Check the installed package versions and required client compatibility separately.
 Require default SSH ML-KEM hybrid key exchange, TLS 1.3-only, and X25519MLKEM768 on port 443.
 The factory RSA leaf remains a warning pending a separately tracked certificate migration.
 Issue #345 closed for the SAN fix. It did not replace the factory RSA key.
 Use `--strict-cert` to require a NIST P-384 or P-521 EC leaf.
-Do not mark the release ready without a gate receipt from the exact shipped image.
-A temporary bench configuration probe does not qualify the shipped image.
+For a temporary configuration probe, use `--probe-mode temporary-config`.
+It emits `RECEIPT NON-QUALIFYING` even if every check passes.
+A temporary probe on the older main image is not exact-image HIL.
+Run exact-image HIL later on the built RC image.
+No source or temporary-config receipt clears release.
 
 ## Known PQC exceptions
 

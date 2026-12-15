@@ -2,53 +2,74 @@
 # Read-only AryaOS PQC release probe. Requires a pre-pinned SSH host key.
 set -u
 usage() {
-    echo 'Usage: pqc-gate.sh --host HOST --user USER --known-hosts FILE --identity KEY --image-commit SHA --image-ref REF [--host-key-alias ALIAS] [--strict-cert]' >&2
+    echo 'Usage: pqc-gate.sh --host HOST --user USER --known-hosts FILE --identity KEY --image-commit SHA --image-ref REF --artifact-sha256 SHA256 --build-id ID --probe-mode exact-image|temporary-config [--host-key-alias ALIAS] [--strict-cert]' >&2
     exit 2
 }
 host='' user='' pin='' key='' alias='' strict=0 expected_commit='' expected_ref=''
+artifact_sha256='' build_id='' probe_mode=''
 while (($#)); do
     case "$1" in
-        --host|--user|--known-hosts|--identity|--host-key-alias|--image-commit|--image-ref)
+        --host|--user|--known-hosts|--identity|--host-key-alias|--image-commit|--image-ref|--artifact-sha256|--build-id|--probe-mode)
             (($# >= 2)) || usage
             case "$1" in
                 --host) host=$2;; --user) user=$2;; --known-hosts) pin=$2;;
                 --identity) key=$2;; --host-key-alias) alias=$2;;
                 --image-commit) expected_commit=$2;; --image-ref) expected_ref=$2;;
+                --artifact-sha256) artifact_sha256=$2;; --build-id) build_id=$2;;
+                --probe-mode) probe_mode=$2;;
             esac
             shift 2;;
         --strict-cert) strict=1; shift;;
         *) usage;;
     esac
 done
-[[ -n $host && -n $user && -s $pin && -f $key && $expected_commit =~ ^[0-9a-f]{40}$ && -n $expected_ref ]] || usage
+[[ -n $host && -n $user && -s $pin && -f $key && $expected_commit =~ ^[0-9a-f]{40}$ && -n $expected_ref && $artifact_sha256 =~ ^[0-9a-f]{64}$ && $build_id =~ ^[a-zA-Z0-9._-]+$ ]] || usage
+[[ $probe_mode == exact-image || $probe_mode == temporary-config ]] || usage
 [[ -n $alias ]] || alias=$host
 # No arbitrary ssh options or remote commands from caller input.
 [[ $host =~ ^[a-zA-Z0-9.:-]+$ && $alias =~ ^[a-zA-Z0-9.:-]+$ && $user =~ ^[a-zA-Z0-9_-]+$ && $expected_ref =~ ^[a-zA-Z0-9._/-]+$ ]] || usage
 fail=0
-scratch=$(mktemp -d) || exit 2
+scratch=$(umask 077; mktemp -d "${TMPDIR:-/tmp}/pqc-gate.XXXXXXXX") || exit 2
 trap 'rm -rf -- "$scratch"' EXIT
+# OpenSSH tokenizes and expands known-hosts paths. Never pass the caller's path.
+[[ $scratch =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo 'FAIL ssh: unsafe scratch path'; exit 2; }
+cp -- "$pin" "$scratch/known_hosts" || exit 2
+chmod 600 "$scratch/known_hosts" || exit 2
+ssh_opts=(-vv -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes
+    -o "UserKnownHostsFile=$scratch/known_hosts" -o GlobalKnownHostsFile=/dev/null
+    -o PreferredAuthentications=publickey -o PubkeyAuthentication=yes
+    -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no
+    -o GSSAPIAuthentication=no -o IdentitiesOnly=yes -o IdentityAgent=none
+    -o "IdentityFile=$key" -o CertificateFile=none -o UpdateHostKeys=no
+    -o CheckHostIP=no -o "HostKeyAlias=$alias" -o ControlMaster=no
+    -o ControlPath=none -o ConnectTimeout=5 -o ConnectionAttempts=1)
 # Verify the default negotiation: forcing hybrid would hide server preference.
-# No SSH configuration, ambient agent, global pin store, or credential fallback.
-if timeout 12 ssh -vv -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes \
-    -o "UserKnownHostsFile=$pin" -o GlobalKnownHostsFile=/dev/null \
-    -o IdentitiesOnly=yes -o IdentityAgent=none -o UpdateHostKeys=no \
-    -o CheckHostIP=no -o "HostKeyAlias=$alias" -o ControlMaster=no \
-    -o ControlPath=none -o ConnectTimeout=5 -o ConnectionAttempts=1 \
-    -i "$key" -p 22 "${user}@${host}" cat /etc/aryaos/image-commit \
+if timeout 12 ssh "${ssh_opts[@]}" -p 22 "${user}@${host}" cat /etc/aryaos/image-commit \
     >"$scratch/ssh" 2>"$scratch/ssh-debug" &&
     tr -d '\r' <"$scratch/ssh-debug" >"$scratch/ssh-clean" &&
     grep -Eq '^debug1: Host .* is known and matches the .* host key\.$' "$scratch/ssh-clean" &&
-    grep -Eq '^debug1: kex: algorithm: mlkem768x25519-sha256$' "$scratch/ssh-clean"; then
-    echo 'PASS ssh: exclusively pinned host authenticated; default KEX mlkem768x25519-sha256'
+    [[ $(grep -m1 '^debug1: kex: algorithm:' "$scratch/ssh-clean") == 'debug1: kex: algorithm: mlkem768x25519-sha256' ]]; then
+    echo 'PASS ssh: staged pin authenticated; first default KEX mlkem768x25519-sha256'
 else
-    echo 'FAIL ssh: pin/authentication or default hybrid KEX failed; no TLS probes run'
+    echo 'FAIL ssh: pin/authentication or first default hybrid KEX failed; no TLS probes run'
     exit 1
 fi
-read -r stamp_commit stamp_ref stamp_extra <"$scratch/ssh"
-if [[ $stamp_commit == "$expected_commit" && $stamp_ref == "$expected_ref" && -z $stamp_extra ]]; then
-    echo "PASS image: commit $stamp_commit ref $stamp_ref"
+printf '%s %s\n' "$expected_commit" "$expected_ref" >"$scratch/expected-stamp"
+if cmp -s "$scratch/expected-stamp" "$scratch/ssh"; then
+    echo "PASS image: full stamp commit $expected_commit ref $expected_ref"
 else
-    echo 'FAIL image: flashed image commit/ref differs from expected release; no TLS probes run'
+    echo 'FAIL image: full flashed image stamp differs from expected release; no TLS probes run'
+    exit 1
+fi
+# The release HIL must verify the effective daemon policy as well as the client handshake.
+# sudo -S consumes the operator's stdin, never a password in argv or output.
+if timeout 12 ssh "${ssh_opts[@]}" -p 22 "${user}@${host}" \
+    "sudo -S -p '' /usr/sbin/sshd -T" <&0 >"$scratch/sshd-config" 2>"$scratch/sshd-error" &&
+    [[ $(grep -m1 '^kexalgorithms ' "$scratch/sshd-config") == 'kexalgorithms mlkem768x25519-sha256'* ]] &&
+    [[ $(grep -m1 '^kexalgorithms ' "$scratch/sshd-config" | cut -d' ' -f2 | cut -d, -f1) == mlkem768x25519-sha256 ]]; then
+    echo 'PASS ssh-daemon: effective first KexAlgorithms entry is mlkem768x25519-sha256'
+else
+    echo 'FAIL ssh-daemon: effective first KexAlgorithms entry not verified; no TLS probes run'
     exit 1
 fi
 # s_client may return zero even when the peer sends no usable certificate;
@@ -111,5 +132,17 @@ if timeout 12 openssl s_client -connect "${host}:443" -noservername \
     fi
 else
     echo 'FAIL cert: no parseable leaf certificate'; fail=1
+fi
+if ((fail == 0)); then
+    if [[ $probe_mode == exact-image ]]; then
+        printf 'RECEIPT PASS exact-image artifact_sha256=%s build_id=%s image_commit=%s image_ref=%s\n' \
+            "$artifact_sha256" "$build_id" "$expected_commit" "$expected_ref"
+    else
+        printf 'RECEIPT NON-QUALIFYING temporary-config artifact_sha256=%s build_id=%s image_commit=%s image_ref=%s\n' \
+            "$artifact_sha256" "$build_id" "$expected_commit" "$expected_ref"
+    fi
+else
+    printf 'RECEIPT FAIL probe_mode=%s artifact_sha256=%s build_id=%s image_commit=%s image_ref=%s\n' \
+        "$probe_mode" "$artifact_sha256" "$build_id" "$expected_commit" "$expected_ref"
 fi
 exit "$fail"
