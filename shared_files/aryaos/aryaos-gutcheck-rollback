@@ -13,7 +13,20 @@ if [ ! -f "$snapshot/prior-systemd" ]; then
 fi
 old_enabled="$(sed -n '1p' "$snapshot/prior-systemd")"
 old_active="$(sed -n '2p' "$snapshot/prior-systemd")"
-if [ "$old_enabled" = not-found ] || [ ! -f "$snapshot/prior-lincot" ]; then
+if [ "$(wc -l < "$snapshot/prior-systemd")" -ne 2 ]; then
+    echo 'Invalid saved LINCOT service state; GutCheck left running.' >&2
+    exit 1
+fi
+case "$old_enabled" in
+    enabled|enabled-runtime|disabled|static|indirect|masked|masked-runtime) : ;;
+    *) echo 'Invalid saved LINCOT enablement; GutCheck left running.' >&2; exit 1 ;;
+esac
+# Only stop the candidate when rollback can restore an active publisher.
+if [ "$old_active" != active ]; then
+    echo 'Invalid saved LINCOT activity for rollback; GutCheck left running.' >&2
+    exit 1
+fi
+if [ ! -f "$snapshot/prior-lincot" ]; then
     echo 'No installed prior LINCOT publisher to restore.' >&2
     exit 1
 fi

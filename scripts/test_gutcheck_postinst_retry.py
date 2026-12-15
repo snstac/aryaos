@@ -18,6 +18,8 @@ class CutoverReplay(unittest.TestCase):
             root = Path(tmp)
             snapshot = root / "snapshot"
             snapshot.mkdir()
+            if failure == "invalid_snapshot":
+                (snapshot / "prior-systemd").write_bytes(b"")
             migrate = root / "migrate"
             migrate.write_text("#!/bin/sh\nprintf 'migrated\\n' >> \"$FIXTURE/log\"\nsed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=1/' \"$FIXTURE/candidate\"\n")
             migrate.chmod(0o700)
@@ -53,6 +55,12 @@ class CutoverReplay(unittest.TestCase):
             self.assertNotIn("/usr/local/sbin/", branch)
             manager = '''
 set -e
+printf() {
+  if [ "$FAILURE" = interrupt_snapshot_write ] && [ "$1" = '%s\\n%s\\n' ]; then
+    kill -KILL "$$"
+  fi
+  command printf "$@"
+}
 sleep() { :; }
 touch() {
   case "$FAILURE:$1" in
@@ -62,11 +70,7 @@ touch() {
   command touch "$@"
 }
 chmod() {
-  command chmod "$@" || return
-  if [ "$FAILURE" = interrupt_policy ] && [ "$2" = "$FIXTURE/snapshot/prior-systemd" ] && [ ! -e "$FIXTURE/interrupted" ]; then
-    command touch "$FIXTURE/interrupted"
-    exit 97
-  fi
+  command chmod "$@"
 }
 rm() {
   if [ "$FAILURE" = marker_cleanup ] && [ "$1" = -f ] && [ "$2" = "$FIXTURE/snapshot/complete" ]; then return 31; fi
@@ -74,7 +78,11 @@ rm() {
 }
 mv() {
   if [ "$FAILURE" = marker_restore ] && [ "$1" = -f ] && [ "$3" = "$FIXTURE/site" ]; then return 32; fi
-  command mv "$@"
+  command mv "$@" || return
+  if [ "$FAILURE" = interrupt_policy ] && [ "${3:-}" = "$FIXTURE/snapshot/prior-systemd" ] && [ ! -e "$FIXTURE/interrupted" ]; then
+    command touch "$FIXTURE/interrupted"
+    exit 97
+  fi
 }
 python3() {
   if [ "$FAILURE" = inventory_write ] && [ "${2:-}" = "$FIXTURE/site" ]; then return 27; fi
@@ -126,6 +134,29 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertEqual(cleared.returncode, 0, cleared.stderr)
                 self.assertFalse((snapshot / "prior-systemd").exists())
             first = invoke()
+            if failure == "invalid_snapshot":
+                self.assertNotEqual(first.returncode, 0)
+                self.assertIn("Invalid saved LINCOT", first.stderr)
+                self.assertFalse((root / "log").exists(), "no migration or systemctl before validation")
+                self.assertFalse((snapshot / "complete").exists())
+                self.assertEqual(site.read_bytes(), original_bytes)
+                self.assertIn("POSITION_ENABLED=1", candidate.read_text())
+                return
+            if failure == "interrupt_snapshot_write":
+                self.assertEqual(first.returncode, -9, first.stderr)
+                self.assertEqual(site.read_bytes(), original_bytes)
+                self.assertFalse((snapshot / "complete").exists())
+                checkpoint = snapshot / "prior-systemd"
+                self.assertFalse(checkpoint.exists(), "a torn checkpoint must never be published")
+                env["FAILURE"] = "none"
+                retry = invoke()
+                self.assertEqual(retry.returncode, 0, retry.stderr)
+                self.assertEqual(checkpoint.read_text(), "enabled-runtime\nactive\n")
+                self.assertEqual(checkpoint.stat().st_mode & 0o777, 0o600)
+                self.assertIn("POSITION_ENABLED=1", candidate.read_text())
+                self.assertTrue((snapshot / "complete").exists())
+                self.assertIn("mask lincot.service", (root / "log").read_text())
+                return
             if failure == "enable_obstructed":
                 link = root / "etc/systemd/system/multi-user.target.wants/gutcheck.service"
                 self.assertNotEqual(first.returncode, 0, "failed persistent enable must refuse cutover")
@@ -377,6 +408,45 @@ systemctl() {
 
     def test_failed_lincot_stop_refuses_inventory_change_then_retries(self):
         self.replay("stop")
+
+    def test_interrupted_first_checkpoint_write_retries_with_original_active_policy(self):
+        self.replay("interrupt_snapshot_write", prior_enabled="enabled-runtime")
+
+    def test_invalid_checkpoint_refuses_manual_rollback_before_stopping_candidate(self):
+        source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snapshot = root / "snapshot"
+            snapshot.mkdir()
+            (snapshot / "prior-systemd").write_bytes(b"")
+            (snapshot / "prior-lincot").write_text("ENABLED=1\n")
+            script = source.replace("/var/lib/aryaos/gutcheck-migration", str(snapshot))
+            manager = 'id() { printf "0\\n"; }\nsystemctl() { printf "%s\\n" "$*" >> "$FIXTURE/calls"; }\n'
+            result = subprocess.run(["sh", "-c", manager + script],
+                                    env=dict(os.environ, FIXTURE=tmp), capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((root / "calls").exists(), "invalid state cannot stop GutCheck")
+            self.assertIn("Invalid saved LINCOT", result.stderr)
+
+    def test_invalid_checkpoint_refuses_configure_before_service_mutation(self):
+        # Reuse the real cutover branch, without any migration or systemctl calls.
+        self.replay("invalid_snapshot", prior_enabled="enabled-runtime")
+
+    def test_inactive_saved_publisher_refuses_manual_rollback_before_stop(self):
+        source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snapshot = root / "snapshot"
+            snapshot.mkdir()
+            (snapshot / "prior-systemd").write_text("enabled-runtime\ninactive\n")
+            (snapshot / "prior-lincot").write_text("ENABLED=1\n")
+            script = source.replace("/var/lib/aryaos/gutcheck-migration", str(snapshot))
+            manager = 'id() { printf "0\\n"; }\nsystemctl() { printf "%s\\n" "$*" >> "$FIXTURE/calls"; }\n'
+            result = subprocess.run(["sh", "-c", manager + script],
+                                    env=dict(os.environ, FIXTURE=tmp), capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((root / "calls").exists())
+            self.assertIn("GutCheck left running", result.stderr)
 
     def test_failed_lincot_mask_refuses_inventory_change_then_retries(self):
         self.replay("mask")

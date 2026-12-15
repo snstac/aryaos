@@ -307,6 +307,21 @@ case "$1" in
             exit 1
           fi
         fi
+        # Refuse a torn or foreign checkpoint before migration or service changes.
+        validate_prior_systemd() {
+          [ -f "$snapshot" ] && [ "$(wc -l < "$snapshot")" -eq 2 ] || return 1
+          old_enabled="$(sed -n '1p' "$snapshot")"
+          old_active="$(sed -n '2p' "$snapshot")"
+          case "$old_enabled" in
+            enabled|enabled-runtime|disabled|static|indirect|masked|masked-runtime|not-found) : ;;
+            *) return 1 ;;
+          esac
+          case "$old_active" in active|inactive|failed) : ;; *) return 1 ;; esac
+        }
+        if [ -e "$snapshot" ] && ! validate_prior_systemd; then
+          printf '%s\n' 'aryaos-overlay: Invalid saved LINCOT service state; cutover stopped.' >&2
+          exit 1
+        fi
         if [ ! -e "$snapshot" ]; then
           if ! /usr/local/sbin/aryaos-gutcheck-migrate; then
             printf '%s\n' 'aryaos-overlay: GutCheck migration failed; LINCOT kept.' >&2
@@ -314,11 +329,20 @@ case "$1" in
           fi
           old_enabled="$(systemctl is-enabled lincot.service 2>/dev/null || true)"
           old_active="$(systemctl is-active lincot.service 2>/dev/null || true)"
-          printf '%s\n%s\n' "${old_enabled:-not-found}" "${old_active:-inactive}" > "$snapshot"
-          chmod 0600 "$snapshot"
+          # Publish only complete, private bytes; a killed writer leaves no checkpoint.
+          snapshot_tmp="$(mktemp "${snapshot}.XXXXXX")" || exit 1
+          if ! printf '%s\n%s\n' "${old_enabled:-not-found}" "${old_active:-inactive}" > "$snapshot_tmp" \
+            || ! chmod 0600 "$snapshot_tmp" \
+            || ! mv -f "$snapshot_tmp" "$snapshot"; then
+            rm -f "$snapshot_tmp" || true
+            printf '%s\n' 'aryaos-overlay: LINCOT checkpoint write failed; cutover stopped.' >&2
+            exit 1
+          fi
         fi
-        old_enabled="$(sed -n '1p' "$snapshot")"
-        old_active="$(sed -n '2p' "$snapshot")"
+        if ! validate_prior_systemd; then
+          printf '%s\n' 'aryaos-overlay: Invalid saved LINCOT service state; cutover stopped.' >&2
+          exit 1
+        fi
         # The checkpoint can survive an interruption before policy setup.
         # Apply the saved activity policy on every incomplete configure.
         if [ -f /etc/default/lincot ] && [ "$old_active" != active ]; then
