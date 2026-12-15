@@ -128,6 +128,63 @@ class WebTlsTest(unittest.TestCase):
         self.assertIn("Before=lighttpd.service", init)
         self.assertIn("--no-block start aryaos-web-tls-apply.service", init)
 
+    def test_reset_without_pending_continues_set_e_caller(self):
+        self.run_helper()
+        pending = self.root / "etc/aryaos/.web-tls-pending"
+        pending.unlink()
+        command = ("set -e\npython3 " + shlex.quote(str(HELPER)) + " --root "
+                   + shlex.quote(str(self.root)) + " --hostname aryaos-55ef --ip-json '[]' --reset\n"
+                   + "printf 'continued\\n'")
+        result = subprocess.run(["bash", "-c", command], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("continued", result.stdout)
+        self.assertFalse(any(path.exists() for path in (self.pem, self.cert, self.key, self.marker)))
+
+    def test_interrupted_pending_publication_recovers_unchanged_san(self):
+        self.run_helper()
+        old = self.cert.read_bytes()
+        # Publish the first identity normally so a durable applied record exists.
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        served = self.root / "served"
+        served.write_bytes(old)
+        manager = bin_dir / "systemctl"
+        manager.write_text("#!/bin/sh\ncase \"$*\" in\n"
+                           " 'is-active --quiet lighttpd.service') exit 0;;\n"
+                           " 'try-reload-or-restart lighttpd.service') cp \"$PEM\" \"$SERVED\";;\n"
+                           " *) exit 99;;\nesac\n")
+        manager.chmod(0o755)
+        env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+                   PEM=str(self.pem), SERVED=str(served))
+        pending = self.root / "etc/aryaos/.web-tls-pending"
+        def invoke(*extra):
+            data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.8"}]}]
+            return subprocess.run(["python3", str(HELPER), "--root", str(self.root),
+                                   "--hostname", "aryaos-55ef", "--ip-json", json.dumps(data), *extra],
+                                  env=env, capture_output=True, text=True)
+        self.assertEqual(invoke("--apply").returncode, 0)
+        for broken in (None, b"", b"partial"):
+            self.assertEqual(invoke().returncode, 0)
+            renewed = self.cert.read_bytes()
+            self.assertNotEqual(self.pem.read_bytes(), served.read_bytes())
+            if broken is None:
+                pending.unlink()
+            else:
+                pending.write_bytes(broken)
+            self.assertEqual(invoke().returncode, 0)
+            self.assertEqual(self.cert.read_bytes(), renewed)
+            self.assertEqual(pending.read_text().strip(), hashlib.sha256(renewed).hexdigest())
+            applied = invoke("--apply")
+            self.assertEqual(applied.returncode, 0, applied.stderr)
+            self.assertEqual(served.read_bytes(), self.pem.read_bytes())
+            self.assertFalse(pending.exists())
+            # A fresh SAN change gives each interruption case a distinct leaf.
+            data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.7"}]}]
+            subprocess.run(["python3", str(HELPER), "--root", str(self.root),
+                            "--hostname", "aryaos-55ef", "--ip-json", json.dumps(data)],
+                           check=True, capture_output=True)
+            # Reconcile back to .8 in the next iteration.
+
     def test_unchanged_address_preserves_trusted_leaf(self):
         self.run_helper()
         before = self.cert.read_bytes()

@@ -55,12 +55,28 @@ def main():
     pem = root / "etc/lighttpd/ssl/snakeoil-combined.pem"
     cert = root / "etc/ssl/certs/ssl-cert-snakeoil.pem"
     key = root / "etc/ssl/private/ssl-cert-snakeoil.key"
+    applied = root / "etc/aryaos/.web-tls-applied"
+
+    def publish(path, text):
+        """Replace a state record only after its complete contents are staged."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent,
+                                         prefix=".aryaos-tls-", delete=False) as staged:
+            staged.write(text + "\n")
+            staged_name = staged.name
+        try:
+            os.replace(staged_name, path)
+        finally:
+            Path(staged_name).unlink(missing_ok=True)
+
     if args.apply:
         if not pending.exists():
             return
         digest = pending.read_text().strip()
         if (not re.fullmatch(r"[0-9a-f]{64}", digest) or not cert.is_file()
                 or not pem.is_file() or hashlib.sha256(cert.read_bytes()).hexdigest() != digest
+                or not key.is_file() or not marker.is_file()
+                or marker.read_text().strip() != "managed-san-v1:" + digest
                 or pem.read_bytes() != cert.read_bytes() + key.read_bytes()):
             raise RuntimeError("pending web TLS identity changed; refusing to apply")
         # An inactive listener will consume the PEM at its next start. Keep the
@@ -69,6 +85,7 @@ def main():
                           check=False).returncode != 0:
             return
         subprocess.run(["systemctl", "try-reload-or-restart", "lighttpd.service"], check=True)
+        publish(applied, digest)
         pending.unlink()
         return
     if args.check:
@@ -110,8 +127,8 @@ def main():
             expected = ("managed-san-v1:" + hashlib.sha256(cert.read_bytes()).hexdigest()
                         if managed else "factory-seed-v1:" + hashlib.sha256(pem.read_bytes()).hexdigest())
             if (managed or factory) and recorded == expected:
-                for path in (pem, cert, key, marker, pending):
-                    path.unlink()
+                for path in (pem, cert, key, marker, pending, applied):
+                    path.unlink(missing_ok=True)
         return
     if existing:
         if pem.is_file() and pem.stat().st_size and cert.is_file() and key.is_file():
@@ -144,6 +161,15 @@ def main():
                 return
         elif recorded != "managed-san-v1:" + hashlib.sha256(cert.read_bytes()).hexdigest():
             return
+        # The listener can still serve an older leaf if publication was
+        # interrupted before pending was written (or that record was torn).
+        # A missing applied record on an upgraded node costs one safe reload.
+        if managed:
+            digest = hashlib.sha256(cert.read_bytes()).hexdigest()
+            last_applied = applied.read_text().strip() if applied.is_file() else ""
+            waiting = pending.read_text().strip() if pending.is_file() else ""
+            if (pending.exists() and waiting != digest) or (not pending.exists() and last_applied != digest):
+                publish(pending, digest)
     # With no identity, first boot or zeroize may issue a new key.
     if managed and existing:
         try:
@@ -189,8 +215,8 @@ def main():
         certificate_digest = hashlib.sha256(new_cert.read_bytes()).hexdigest()
         os.replace(new_cert, cert)
         os.replace(new_pem, pem)
-        marker.write_text("managed-san-v1:" + certificate_digest + "\n")
-        pending.write_text(certificate_digest + "\n")
+        publish(marker, "managed-san-v1:" + certificate_digest)
+        publish(pending, certificate_digest)
         print("Device web TLS certificate reconciled (self-signed trust still required).")
     finally:
         for path in temporary:
