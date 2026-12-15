@@ -319,6 +319,13 @@ class LockdownFailureReportingTest(unittest.TestCase):
         self.assertIn("FAILED", joined)
         self.assertIn(LOCKDOWN.SAVE_CMD, joined)
         self.assertNotIn("applied 1 setting(s) and saved to", joined)
+        # ADSBEE-5: an echo-only (unconfirmed, non-ERROR, nonempty) reply
+        # must be reported as "unconfirmed", never folded into the
+        # "ERROR or no reply (timeout)" label -- it is neither.
+        self.assertIn("unconfirmed", joined.lower())
+        self.assertNotIn("ERROR or no reply (timeout)", joined)
+        self.assertNotIn("1 ERROR", joined)
+        self.assertNotIn("1 timeout", joined)
 
     def test_per_setting_echo_only_reply_is_reported_as_failure(self):
         # Same bug, but on a per-setting write instead of SAVE: an
@@ -335,6 +342,12 @@ class LockdownFailureReportingTest(unittest.TestCase):
         # appear in the log even though it isn't secret here; this keeps
         # the behavior consistent with the passphrase-bearing case.
         self.assertNotIn("applied 1 setting(s) and saved to", joined)
+        # ADSBEE-5: same per-setting echo-only case must also be labeled
+        # "unconfirmed", not misreported as an ERROR or a timeout.
+        self.assertIn("unconfirmed", joined.lower())
+        self.assertNotIn("ERROR or no reply (timeout)", joined)
+        self.assertNotIn("1 ERROR", joined)
+        self.assertNotIn("1 timeout", joined)
 
     def test_save_reply_with_trailing_whitespace_still_succeeds(self):
         # The console's EOL framing can leave incidental whitespace around
@@ -503,6 +516,13 @@ class PassphraseRedactionTest(unittest.TestCase):
         # Must not be misreported as success, and must not be labeled
         # ERROR either -- it genuinely never answered, it only echoed.
         self.assertNotIn("applied", joined)
+        # ADSBEE-5: the final summary must say "unconfirmed" for this
+        # echo-only SAVE, not "ERROR or no reply (timeout)" -- it is
+        # neither an ERROR nor a dropped (empty) reply.
+        self.assertIn("unconfirmed", joined.lower())
+        self.assertNotIn("ERROR or no reply (timeout)", joined)
+        self.assertNotIn("1 ERROR", joined)
+        self.assertNotIn("1 timeout", joined)
 
 
 class SatisfiedTest(unittest.TestCase):

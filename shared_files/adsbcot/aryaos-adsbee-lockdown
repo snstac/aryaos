@@ -442,20 +442,34 @@ def main():
     save_reply = dict(result).get(SAVE_CMD, "")
     save_failed = _failed(save_reply)
 
-    errors = [f"{_safe_command_id(cmd)} -> {_failure_reason(reply)}"
-              for cmd, reply in settings_written if _failed(reply)]
+    failures = [(cmd, _failure_reason(reply))
+                for cmd, reply in settings_written if _failed(reply)]
     if save_failed:
-        errors.append(
-            f"{_safe_command_id(SAVE_CMD)} -> {_failure_reason(save_reply)}"
-        )
+        failures.append((SAVE_CMD, _failure_reason(save_reply)))
+    errors = [f"{_safe_command_id(cmd)} -> {reason}" for cmd, reason in failures]
     for item in errors:
         log(f"WARNING: {dev}: {item}")
 
     if errors:
+        # Per-category counts so an unconfirmed-but-nonempty reply (echo-only,
+        # BUSY, ...) is never folded into "ERROR or no reply (timeout)" --
+        # that label is only accurate for the other two categories.
+        reasons = [reason for _cmd, reason in failures]
+        n_error = reasons.count("ERROR")
+        n_timeout = reasons.count("timeout/no reply")
+        n_unconfirmed = reasons.count("unconfirmed (no OK)")
+        categories = []
+        if n_error:
+            categories.append(f"{n_error} ERROR")
+        if n_timeout:
+            categories.append(f"{n_timeout} timeout (no reply)")
+        if n_unconfirmed:
+            categories.append(f"{n_unconfirmed} unconfirmed (no OK)")
+        category_summary = ", ".join(categories) if categories else "failed or unconfirmed"
         log(
             f"ERROR: {dev}: radio lockdown FAILED; attempted "
-            f"{len(settings_written)} setting(s), {len(errors)} reported "
-            "ERROR or no reply (timeout)"
+            f"{len(settings_written)} setting(s), {len(errors)} "
+            f"failed or unconfirmed ({category_summary})"
             + (f"; SAVE FAILED so changes may not be persisted to "
                "nonvolatile memory" if save_failed else
                "; SAVE itself succeeded but earlier settings may not have "
