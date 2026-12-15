@@ -333,11 +333,20 @@ def port_is_busy(port):
         return False
 
 
+SAVE_CMD = "AT+SETTINGS=SAVE"
+
+
 def lockdown(port, disable_radio=True):
     """Bring one ADSBee to the AryaOS radio-lockdown configuration.
 
     Reads current settings first and writes only what differs (the RP2040
     flash has a finite erase budget and this runs on every readsb start).
+
+    The returned list always carries the SAVE_CMD reply as its last entry
+    when any setting was written, so a caller that inspects every (cmd,
+    reply) pair can see a failed save -- apply_settings() always issues
+    AT+SETTINGS=SAVE after writing changes, and that reply must not be
+    dropped on the floor.
     """
     current = read_settings(port)
     if not current:
@@ -347,7 +356,9 @@ def lockdown(port, disable_radio=True):
     if not changes:
         return []
     replies = apply_settings(port, changes)
-    return [(cmd, replies.get(cmd, "")) for cmd in changes]
+    result = [(cmd, replies.get(cmd, "")) for cmd in changes]
+    result.append((SAVE_CMD, replies.get(SAVE_CMD, "")))
+    return result
 
 
 def main():
@@ -389,12 +400,92 @@ def main():
         log(f"{dev}: radio lockdown already in effect (no settings changed)")
         return 0
 
-    errors = [f"{cmd} -> {reply[:120]}" for cmd, reply in result
-              if "ERROR" in reply.upper()]
+    def _failed(reply):
+        """Only an explicit OK counts as success.
+
+        ERROR, a dropped reply (timeout), and any other nonempty reply
+        that never actually confirms the write -- including the console
+        echoing the triggering command back without an OK or an ERROR --
+        all mean the write is NOT confirmed. Require the protocol-defined
+        success token instead of merely the absence of the word ERROR, so
+        an echo-only or garbled reply can never be read as success.
+        """
+        return reply.strip().upper() != "OK"
+
+    def _safe_command_id(cmd):
+        """A log-safe identifier for an AT command -- its name, never its
+        arguments.
+
+        Several setters (AT+WIFI_AP among them) carry the configured Wi-Fi
+        AP passphrase or SSID as positional arguments (see desired_settings()
+        above). Only the text before '=' is ever safe to put in the journal
+        or on stderr. AT+SETTINGS=SAVE is a fixed literal with no arguments
+        of its own, so it is already safe to log as-is.
+        """
+        return cmd if cmd == SAVE_CMD else cmd.partition("=")[0]
+
+    def _failure_reason(reply):
+        """A normalized failure reason -- never the raw console reply.
+
+        The device's own reply can echo the triggering command (and so its
+        secret arguments) back, including on an ERROR or on an otherwise
+        unconfirmed reply; a timed-out command has no reply at all. Report
+        only which of those happened, never the reply text itself.
+
+        The firmware's protocol-level ERROR response is the error token
+        leading the reply (e.g. "ERROR", or "ERROR <echoed command>") --
+        never merely present somewhere inside it. An echoed AT command
+        always starts with "AT+", never "ERROR", so this never confuses
+        an echo-only reply for a real error even when one of the command's
+        own arguments (e.g. a Wi-Fi passphrase) happens to contain the
+        substring "ERROR".
+        """
+        if not reply:
+            return "timeout/no reply"
+        if reply.strip().upper().startswith("ERROR"):
+            return "ERROR"
+        return "unconfirmed (no OK)"
+
+    settings_written = [(cmd, reply) for cmd, reply in result if cmd != SAVE_CMD]
+    save_reply = dict(result).get(SAVE_CMD, "")
+    save_failed = _failed(save_reply)
+
+    failures = [(cmd, _failure_reason(reply))
+                for cmd, reply in settings_written if _failed(reply)]
+    if save_failed:
+        failures.append((SAVE_CMD, _failure_reason(save_reply)))
+    errors = [f"{_safe_command_id(cmd)} -> {reason}" for cmd, reason in failures]
     for item in errors:
         log(f"WARNING: {dev}: {item}")
-    log(f"{dev}: applied {len(result)} setting(s) and saved to "
-        f"nonvolatile memory" + (f"; {len(errors)} reported ERROR" if errors else ""))
+
+    if errors:
+        # Per-category counts so an unconfirmed-but-nonempty reply (echo-only,
+        # BUSY, ...) is never folded into "ERROR or no reply (timeout)" --
+        # that label is only accurate for the other two categories.
+        reasons = [reason for _cmd, reason in failures]
+        n_error = reasons.count("ERROR")
+        n_timeout = reasons.count("timeout/no reply")
+        n_unconfirmed = reasons.count("unconfirmed (no OK)")
+        categories = []
+        if n_error:
+            categories.append(f"{n_error} ERROR")
+        if n_timeout:
+            categories.append(f"{n_timeout} timeout (no reply)")
+        if n_unconfirmed:
+            categories.append(f"{n_unconfirmed} unconfirmed (no OK)")
+        category_summary = ", ".join(categories) if categories else "failed or unconfirmed"
+        log(
+            f"ERROR: {dev}: radio lockdown FAILED; attempted "
+            f"{len(settings_written)} setting(s), {len(errors)} "
+            f"failed or unconfirmed ({category_summary})"
+            + (f"; SAVE FAILED so changes may not be persisted to "
+               "nonvolatile memory" if save_failed else
+               "; SAVE itself succeeded but earlier settings may not have "
+               "taken effect")
+        )
+    else:
+        log(f"{dev}: applied {len(settings_written)} setting(s) and saved "
+            f"to nonvolatile memory")
     return 0
 
 
