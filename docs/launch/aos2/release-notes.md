@@ -58,26 +58,32 @@ than every intermediate development image.
 Flash the selected candidate archive on the isolated Pi before exact-image HIL.
 Measure the compressed archive SHA-256 and compare it with the published candidate digest.
 Record its build ID and the full commit and build ref from its release metadata.
+Retain the selected release's `image-info.json` and the compressed archive locally.
+Retain a separate JSON flash record with `artifact_sha256`, `build_id`, `image_commit`, and `image_ref`.
+Record the values observed during the flash, not values copied from the gate command.
+The gate compares these records and hashes the local compressed archive before any connection.
 Run the read-only gate against that flashed image:
 
 ```sh
 bash tools/pqc-gate.sh --host HOST --user USER --known-hosts PIN_FILE \
   --identity SSH_KEY --image-commit FULL_SHA --image-ref BUILD_REF \
   --artifact-sha256 COMPRESSED_ARCHIVE_SHA256 --build-id BUILD_ID \
-  --probe-mode exact-image
+  --artifact-file COMPRESSED_ARCHIVE --image-info RELEASE_IMAGE_INFO_JSON \
+  --flash-record FLASH_RECORD_JSON --probe-mode exact-image
 ```
 
 Supply a preverified pin and only the intended SSH identity key.
-The gate stages the pin in a private file and disables other SSH host stores and identities.
-It checks the first negotiated SSH KEX and the effective daemon's first KexAlgorithms entry.
+The gate stages both the pin and the identity in private files and disables other SSH host stores and identities.
+It checks the first negotiated SSH KEX and the running server's first KEXINIT proposal.
+It also checks the effective daemon's first KexAlgorithms entry.
 The daemon read uses `sudo -S` over SSH.
 Supply the sudo password on stdin if required.
 Never put the sudo password in the command or the receipt.
 The gate compares every byte of the two-field `/etc/aryaos/image-commit` stamp.
 It emits `RECEIPT PASS exact-image` only after SSH, stamp, daemon, and TLS checks pass.
-That receipt binds the result to the supplied archive SHA-256, build ID, commit, and ref.
-The gate does not hash the archive or prove which archive was flashed.
-Retain the measured archive hash, flash record, gate output, and date together.
+That receipt binds the result to the measured local archive, selected release metadata, flash record, commit, and ref.
+The gate checks record agreement but cannot attest who created the flash record or prove the card's written bytes.
+Retain the measured archive hash, original flash record, gate output, and date together.
 Check the installed package versions and required client compatibility separately.
 Require default SSH ML-KEM hybrid key exchange, TLS 1.3-only, and X25519MLKEM768 on port 443.
 The factory RSA leaf remains a warning pending a separately tracked certificate migration.

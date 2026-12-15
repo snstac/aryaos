@@ -1,5 +1,12 @@
 """Offline release-gate fixtures: no network connections or live SSH."""
+import hashlib
+import json
 import os
+import getpass
+import shlex
+import shutil
+import socket
+import time
 from pathlib import Path
 import subprocess
 import tempfile
@@ -16,14 +23,24 @@ class PqcGateTest(unittest.TestCase):
         self.dir = Path(self.tmp.name)
         self.pin = self.dir / 'known_hosts'
         self.pin.write_text('fixture ssh-ed25519 AAAA\n')
-        self.digest = 'a' * 64
-        self.build_id = 'v2026.12.14-test-dev'
+        self.artifact = self.dir / 'synthetic.img.xz'
+        self.artifact.write_bytes(b'synthetic archive fixture')
+        self.digest = hashlib.sha256(self.artifact.read_bytes()).hexdigest()
+        self.build_id = 'v2026.12.14-abcdef01-test-dev'
+        self.info = self.dir / 'image-info.json'
+        self.info.write_text(json.dumps({'schema': 1, 'tag': self.build_id,
+            'image_name': self.artifact.name, 'xz_sha256': self.digest,
+            'xz_size': self.artifact.stat().st_size}))
+        self.flash = self.dir / 'flash-record.json'
+        self.flash.write_text(json.dumps({'artifact_sha256': self.digest,
+            'build_id': self.build_id, 'image_commit': 'abcdef0123456789abcdef0123456789abcdef01',
+            'image_ref': 'main'}))
         self.key = self.dir / 'key'
         self.key.write_text('fixture\n')
         self.bin = self.dir / 'bin'
         self.bin.mkdir()
         self.stub('ssh', '''#!/bin/sh
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 case " $* " in
   *' /usr/sbin/sshd -T '*) echo 'kexalgorithms mlkem768x25519-sha256,curve25519-sha256'; exit 0;;
 esac
@@ -50,18 +67,22 @@ esac
         path.write_text(content)
         path.chmod(0o755)
 
-    def run_gate(self, *args):
+    def run_gate(self, *args, stdin=None):
         env = {**os.environ, 'PATH': str(self.bin) + ':' + os.environ['PATH'],
-               'PQC_TEST_PIN': str(self.pin)}
+               'PQC_TEST_PIN': str(self.pin), 'PQC_TEST_KEY': str(self.key)}
         return subprocess.run(['bash', str(GATE), '--host', 'fixture', '--user', 'pi',
                                '--known-hosts', str(self.pin), '--identity', str(self.key),
                                '--image-commit', 'abcdef0123456789abcdef0123456789abcdef01', '--image-ref', 'main',
                                '--artifact-sha256', self.digest, '--build-id', self.build_id,
-                               '--probe-mode', 'exact-image', *args], env=env, text=True, capture_output=True, timeout=15)
+                               '--artifact-file', str(self.artifact), '--image-info', str(self.info),
+                               '--flash-record', str(self.flash),
+                               '--probe-mode', 'exact-image', *args], env=env, text=True, input=stdin, capture_output=True, timeout=15)
 
     def test_pin_path_is_literal_and_only_explicit_key_used(self):
         self.pin.rename(self.dir / 'pin with spaces')
         self.pin = self.dir / 'pin with spaces'
+        self.key.rename(self.dir / 'key with spaces')
+        self.key = self.dir / 'key with spaces'
         self.stub('ssh', '''#!/bin/sh
 case " $* " in
   *' -o UserKnownHostsFile='*) ;;
@@ -70,21 +91,50 @@ esac
 for arg do
   case "$arg" in
     UserKnownHostsFile=*) file=${arg#*=}; test "$file" != "$PQC_TEST_PIN" || exit 62; test -f "$file" || exit 63; cmp -s "$file" "$PQC_TEST_PIN" || exit 64;;
+    IdentityFile=*) file=${arg#*=}; test "$file" != "$PQC_TEST_KEY" || exit 66; test -f "$file" || exit 67
+      /usr/bin/ssh -F /dev/null -o "$arg" -G fixture >/dev/null || exit 68;;
   esac
 done
 for option in PreferredAuthentications=publickey PasswordAuthentication=no KbdInteractiveAuthentication=no IdentityFile= CertificateFile=none; do
   case " $* " in *" $option"*) ;; *) echo "missing $option" >&2; exit 65;; esac
 done
 case " $* " in *' /usr/sbin/sshd -T '*) echo 'kexalgorithms mlkem768x25519-sha256,curve25519-sha256'; exit 0;; esac
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 ''')
         result = self.run_gate()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_sudo_input_survives_stamp_connection(self):
+        self.stub('ssh', '''#!/bin/sh
+case " $* " in
+  *' /usr/sbin/sshd -T '*)
+    IFS= read -r password || exit 70
+    test "$password" = 'synthetic-sudo-line' || exit 71
+    echo 'kexalgorithms mlkem768x25519-sha256,curve25519-sha256'; exit 0;;
+esac
+cat >/dev/null
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
+''')
+        result = self.run_gate(stdin='synthetic-sudo-line\n')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_running_server_proposal_rejects_stale_disk_policy(self):
+        self.stub('ssh', '''#!/bin/sh
+case " $* " in
+  *' /usr/sbin/sshd -T '*) echo 'kexalgorithms mlkem768x25519-sha256,curve25519-sha256'; exit 0;;
+esac
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: curve25519-sha256,mlkem768x25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
+''')
+        result = self.run_gate()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
+
     def test_first_kex_not_later_rekey(self):
         self.stub('ssh', '''#!/bin/sh
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: curve25519-sha256' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: curve25519-sha256' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 ''')
         result = self.run_gate()
@@ -94,7 +144,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
     def test_effective_daemon_preference_rejected(self):
         self.stub('ssh', '''#!/bin/sh
 case " $* " in *' /usr/sbin/sshd -T '*) echo 'kexalgorithms curve25519-sha256,mlkem768x25519-sha256'; exit 0;; esac
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 ''')
         result = self.run_gate()
@@ -103,7 +153,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 
     def test_extra_stamp_line_rejected(self):
         self.stub('ssh', '''#!/bin/sh
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on line two'
 ''')
         self.assertIn('FAIL image', self.run_gate().stdout)
@@ -119,6 +169,30 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
         self.assertIn('NON-QUALIFYING', temporary.stdout)
         self.assertNotIn('RECEIPT PASS exact-image', temporary.stdout)
 
+    def test_unrelated_candidate_metadata_cannot_pass(self):
+        for args in (('--artifact-sha256', 'b' * 64),
+                     ('--build-id', 'unrelated-build'),
+                     ('--artifact-file', str(self.key)),
+                     ('--image-info', str(self.key)),
+                     ('--flash-record', str(self.key))):
+            with self.subTest(args=args):
+                result = self.run_gate(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
+        self.flash.write_text(json.dumps({'artifact_sha256': 'b' * 64,
+            'build_id': self.build_id, 'image_commit': 'abcdef0123456789abcdef0123456789abcdef01',
+            'image_ref': 'main'}))
+        result = self.run_gate()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
+        self.flash.write_text(json.dumps({'artifact_sha256': self.digest,
+            'build_id': self.build_id, 'image_commit': 'abcdef0123456789abcdef0123456789abcdef01',
+            'image_ref': 'main'}))
+        self.artifact.write_bytes(b'changed after metadata was produced')
+        result = self.run_gate()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
+
     def test_missing_candidate_digest_refused(self):
         result = self.run_gate('--artifact-sha256', '')
         self.assertNotEqual(result.returncode, 0)
@@ -130,7 +204,7 @@ case " $* " in *' -o GlobalKnownHostsFile=/dev/null '*) ;; *) exit 1;; esac
 case " $* " in *' -o IdentitiesOnly=yes '*) ;; *) exit 1;; esac
 case " $* " in *' -o IdentityAgent=none '*) ;; *) exit 1;; esac
 case " $* " in *' /usr/sbin/sshd -T '*) echo 'kexalgorithms mlkem768x25519-sha256,curve25519-sha256'; exit 0;; esac
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 ''')
         self.assertEqual(self.run_gate().returncode, 0)
@@ -142,14 +216,14 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
     def test_default_kex_preference_not_forced(self):
         self.stub('ssh', '''#!/bin/sh
 case " $* " in *' -o KexAlgorithms='*) exit 1;; esac
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: curve25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: curve25519-sha256' >&2
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 ''')
         self.assertIn('FAIL ssh', self.run_gate().stdout)
 
     def test_image_stamp_must_match_commit_and_ref(self):
         self.stub('ssh', '''#!/bin/sh
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 wrong-ref'
 ''')
         result = self.run_gate()
@@ -230,12 +304,128 @@ esac
 
     def test_wrong_image_commit_stops_tls(self):
         self.stub('ssh', '''#!/bin/sh
-printf '%s\\n' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
+printf '%s\\n' 'debug2: peer server KEXINIT proposal' 'debug2: KEX algorithms: mlkem768x25519-sha256,curve25519-sha256' 'debug1: Host '\''fixture'\'' is known and matches the ED25519 host key.' 'debug1: kex: algorithm: mlkem768x25519-sha256' >&2
 printf '%s\\n' '0000000000000000000000000000000000000000 main'
 ''')
         result = self.run_gate()
         self.assertIn('FAIL image', result.stdout)
         self.assertNotIn('tls-hybrid', result.stdout)
+
+
+
+class PqcGateLoopbackTest(unittest.TestCase):
+    """Real unprivileged sshd/OpenSSH on loopback; TLS remains synthetic."""
+
+    def setUp(self):
+        if not shutil.which('sshd') or not shutil.which('ssh-keygen'):
+            self.skipTest('OpenSSH daemon/keygen unavailable')
+        self.fixture = PqcGateTest()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        d = self.fixture.dir
+        self.fixture.key = d / 'identity with spaces'
+        host_key = d / 'host-key'
+        for path in (self.fixture.key, host_key):
+            subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(path)],
+                           check=True, capture_output=True)
+        self.fixture.pin = d / 'pin with spaces'
+        self.fixture.pin.write_text('fixture ' + ' '.join(host_key.with_suffix('.pub').read_text().split()[:2]) + '\n')
+        authorized = d / 'authorized'
+        authorized.write_text(self.fixture.key.with_suffix('.pub').read_text())
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        self.config = d / 'sshd.conf'
+        dispatcher = d / 'dispatch'
+        dispatcher.write_text('#!/bin/sh\n'
+            'case "$SSH_ORIGINAL_COMMAND" in\n'
+            '  *"/usr/sbin/sshd -T"*)\n'
+            '    IFS= read -r password || exit 71\n'
+            '    test "$password" = synthetic-sudo-line || exit 72\n'
+            f'    exec /usr/sbin/sshd -T -f {shlex.quote(str(self.config))};;\n'
+            '  *) printf "%s\\n" "abcdef0123456789abcdef0123456789abcdef01 main";;\n'
+            'esac\n')
+        dispatcher.chmod(0o755)
+        self.config.write_text(f'''Port {port}
+ListenAddress 127.0.0.1
+HostKey {host_key}
+AuthorizedKeysFile {authorized}
+StrictModes no
+UsePAM no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+ForceCommand {dispatcher}
+PidFile {d / 'pid'}
+KexAlgorithms curve25519-sha256,mlkem768x25519-sha256
+''')
+        wrapper = d / 'bin' / 'ssh'
+        wrapper.write_text(f'''#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+idx = args.index('-p')
+del args[idx:idx + 2]
+args[args.index('{getpass.getuser()}@fixture')] = '{getpass.getuser()}@127.0.0.1'
+os.execv('/usr/bin/ssh', ['/usr/bin/ssh', '-p', '{port}', *args])
+''')
+        wrapper.chmod(0o755)
+        self.daemon = subprocess.Popen(['/usr/sbin/sshd', '-D', '-e', '-f', str(self.config)],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.addCleanup(self.stop_daemon)
+        for _ in range(50):
+            with socket.socket() as sock:
+                if sock.connect_ex(('127.0.0.1', port)) == 0:
+                    break
+            if self.daemon.poll() is not None:
+                self.fail('loopback sshd exited early')
+            time.sleep(0.02)
+        else:
+            self.fail('loopback sshd did not listen')
+
+    def stop_daemon(self):
+        self.daemon.terminate()
+        try:
+            self.daemon.communicate(timeout=2)
+        except subprocess.TimeoutExpired:
+            self.daemon.kill()
+            self.daemon.communicate()
+
+    def run_loopback(self, stdin='synthetic-sudo-line\n'):
+        return self.fixture.run_gate('--user', getpass.getuser(), stdin=stdin)
+
+    def test_running_reverse_order_refused_even_when_disk_changes(self):
+        # sshd retains the reverse-order listener; disk now reports hybrid-first.
+        text = self.config.read_text().replace(
+            'curve25519-sha256,mlkem768x25519-sha256',
+            'mlkem768x25519-sha256,curve25519-sha256')
+        self.config.write_text(text)
+        result = self.run_loopback()
+        self.assertIn('FAIL ssh-server', result.stdout, result.stdout + result.stderr)
+        self.assertNotIn('RECEIPT PASS', result.stdout)
+
+    def start_hybrid_daemon(self):
+        self.stop_daemon()
+        self.config.write_text(self.config.read_text().replace(
+            'curve25519-sha256,mlkem768x25519-sha256',
+            'mlkem768x25519-sha256,curve25519-sha256'))
+        self.daemon = subprocess.Popen(['/usr/sbin/sshd', '-D', '-e', '-f', str(self.config)],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        time.sleep(0.15)
+
+    def test_real_ssh_keeps_sudo_input_and_space_paths(self):
+        self.start_hybrid_daemon()
+        result = self.run_loopback()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('RECEIPT PASS exact-image', result.stdout)
+
+    def test_real_loopback_rejects_unrelated_artifact_metadata(self):
+        self.start_hybrid_daemon()
+        self.fixture.info.write_text(json.dumps({'schema': 1, 'tag': 'unrelated-build',
+            'image_name': self.fixture.artifact.name, 'xz_sha256': self.fixture.digest,
+            'xz_size': self.fixture.artifact.stat().st_size}))
+        result = self.run_loopback()
+        self.assertIn('FAIL artifact', result.stdout)
+        self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
 
 if __name__ == '__main__':
     unittest.main()

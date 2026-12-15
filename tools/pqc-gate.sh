@@ -2,14 +2,14 @@
 # Read-only AryaOS PQC release probe. Requires a pre-pinned SSH host key.
 set -u
 usage() {
-    echo 'Usage: pqc-gate.sh --host HOST --user USER --known-hosts FILE --identity KEY --image-commit SHA --image-ref REF --artifact-sha256 SHA256 --build-id ID --probe-mode exact-image|temporary-config [--host-key-alias ALIAS] [--strict-cert]' >&2
+    echo 'Usage: pqc-gate.sh --host HOST --user USER --known-hosts FILE --identity KEY --image-commit SHA --image-ref REF --artifact-sha256 SHA256 --build-id ID --artifact-file ARCHIVE --image-info JSON --flash-record JSON --probe-mode exact-image|temporary-config [--host-key-alias ALIAS] [--strict-cert]' >&2
     exit 2
 }
 host='' user='' pin='' key='' alias='' strict=0 expected_commit='' expected_ref=''
-artifact_sha256='' build_id='' probe_mode=''
+artifact_sha256='' build_id='' probe_mode='' artifact_file='' image_info='' flash_record=''
 while (($#)); do
     case "$1" in
-        --host|--user|--known-hosts|--identity|--host-key-alias|--image-commit|--image-ref|--artifact-sha256|--build-id|--probe-mode)
+        --host|--user|--known-hosts|--identity|--host-key-alias|--image-commit|--image-ref|--artifact-sha256|--build-id|--probe-mode|--artifact-file|--image-info|--flash-record)
             (($# >= 2)) || usage
             case "$1" in
                 --host) host=$2;; --user) user=$2;; --known-hosts) pin=$2;;
@@ -17,6 +17,8 @@ while (($#)); do
                 --image-commit) expected_commit=$2;; --image-ref) expected_ref=$2;;
                 --artifact-sha256) artifact_sha256=$2;; --build-id) build_id=$2;;
                 --probe-mode) probe_mode=$2;;
+                --artifact-file) artifact_file=$2;; --image-info) image_info=$2;;
+                --flash-record) flash_record=$2;;
             esac
             shift 2;;
         --strict-cert) strict=1; shift;;
@@ -28,6 +30,46 @@ done
 [[ -n $alias ]] || alias=$host
 # No arbitrary ssh options or remote commands from caller input.
 [[ $host =~ ^[a-zA-Z0-9.:-]+$ && $alias =~ ^[a-zA-Z0-9.:-]+$ && $user =~ ^[a-zA-Z0-9_-]+$ && $expected_ref =~ ^[a-zA-Z0-9._/-]+$ ]] || usage
+# A qualifying receipt requires independently retained release metadata, archive
+# bytes, and the flash operator's record; caller-supplied labels alone never pass.
+if [[ $probe_mode == exact-image ]]; then
+    [[ -f $artifact_file && -f $image_info && -f $flash_record ]] || {
+        echo 'FAIL artifact: archive, release metadata, or flash record missing'; exit 1;
+    }
+    if ! python3 - "$artifact_file" "$image_info" "$flash_record" \
+        "$artifact_sha256" "$build_id" "$expected_commit" "$expected_ref" <<'PY'
+import hashlib
+import json
+import os
+import sys
+
+archive, info_path, flash_path, digest, build_id, commit, ref = sys.argv[1:]
+try:
+    with open(info_path, encoding='utf-8') as source:
+        info = json.load(source)
+    with open(flash_path, encoding='utf-8') as source:
+        flash = json.load(source)
+    h = hashlib.sha256()
+    with open(archive, 'rb') as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b''):
+            h.update(chunk)
+    valid = (info['schema'] == 1 and info['tag'] == build_id
+             and info['image_name'] == os.path.basename(archive)
+             and info['xz_size'] == os.stat(archive).st_size
+             and info['xz_sha256'] == digest == h.hexdigest()
+             and flash['artifact_sha256'] == digest
+             and flash['build_id'] == build_id
+             and flash['image_commit'] == commit
+             and flash['image_ref'] == ref)
+except (OSError, ValueError, TypeError, KeyError):
+    valid = False
+sys.exit(0 if valid else 1)
+PY
+    then
+        echo 'FAIL artifact: measured archive, release metadata, and flash record disagree'
+        exit 1
+    fi
+fi
 fail=0
 scratch=$(umask 077; mktemp -d "${TMPDIR:-/tmp}/pqc-gate.XXXXXXXX") || exit 2
 trap 'rm -rf -- "$scratch"' EXIT
@@ -35,17 +77,20 @@ trap 'rm -rf -- "$scratch"' EXIT
 [[ $scratch =~ ^/[a-zA-Z0-9._/-]+$ ]] || { echo 'FAIL ssh: unsafe scratch path'; exit 2; }
 cp -- "$pin" "$scratch/known_hosts" || exit 2
 chmod 600 "$scratch/known_hosts" || exit 2
+# OpenSSH reparses IdentityFile as an option; stage the key at a literal path.
+cp -- "$key" "$scratch/identity" || exit 2
+chmod 600 "$scratch/identity" || exit 2
 ssh_opts=(-vv -F /dev/null -o BatchMode=yes -o StrictHostKeyChecking=yes
     -o "UserKnownHostsFile=$scratch/known_hosts" -o GlobalKnownHostsFile=/dev/null
     -o PreferredAuthentications=publickey -o PubkeyAuthentication=yes
     -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no
     -o GSSAPIAuthentication=no -o IdentitiesOnly=yes -o IdentityAgent=none
-    -o "IdentityFile=$key" -o CertificateFile=none -o UpdateHostKeys=no
+    -o "IdentityFile=$scratch/identity" -o CertificateFile=none -o UpdateHostKeys=no
     -o CheckHostIP=no -o "HostKeyAlias=$alias" -o ControlMaster=no
     -o ControlPath=none -o ConnectTimeout=5 -o ConnectionAttempts=1)
 # Verify the default negotiation: forcing hybrid would hide server preference.
 if timeout 12 ssh "${ssh_opts[@]}" -p 22 "${user}@${host}" cat /etc/aryaos/image-commit \
-    >"$scratch/ssh" 2>"$scratch/ssh-debug" &&
+    </dev/null >"$scratch/ssh" 2>"$scratch/ssh-debug" &&
     tr -d '\r' <"$scratch/ssh-debug" >"$scratch/ssh-clean" &&
     grep -Eq '^debug1: Host .* is known and matches the .* host key\.$' "$scratch/ssh-clean" &&
     [[ $(grep -m1 '^debug1: kex: algorithm:' "$scratch/ssh-clean") == 'debug1: kex: algorithm: mlkem768x25519-sha256' ]]; then
@@ -61,7 +106,19 @@ else
     echo 'FAIL image: full flashed image stamp differs from expected release; no TLS probes run'
     exit 1
 fi
-# The release HIL must verify the effective daemon policy as well as the client handshake.
+# The live peer's first server KEXINIT proposal proves running order;
+# sshd -T alone reads disk and can disagree with an un-reloaded listener.
+server_first_kex=$(awk '/^debug2: peer server KEXINIT proposal$/ {
+    if (getline && /^debug2: KEX algorithms: /) {
+        sub(/^debug2: KEX algorithms: /, ""); split($0, kex, ","); print kex[1]
+    }
+    exit
+}' "$scratch/ssh-clean")
+if [[ $server_first_kex != mlkem768x25519-sha256 ]]; then
+    echo 'FAIL ssh-server: running listener did not propose hybrid KEX first; no TLS probes run'
+    exit 1
+fi
+echo 'PASS ssh-server: running listener proposed mlkem768x25519-sha256 first'
 # sudo -S consumes the operator's stdin, never a password in argv or output.
 if timeout 12 ssh "${ssh_opts[@]}" -p 22 "${user}@${host}" \
     "sudo -S -p '' /usr/sbin/sshd -T" <&0 >"$scratch/sshd-config" 2>"$scratch/sshd-error" &&
