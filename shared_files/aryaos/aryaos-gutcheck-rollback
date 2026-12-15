@@ -19,6 +19,7 @@ if [ "$old_enabled" = not-found ] || [ ! -f "$snapshot/prior-lincot" ]; then
 fi
 systemctl stop gutcheck.service
 systemctl disable gutcheck.service
+systemctl disable --runtime gutcheck.service
 if [ -f "$snapshot/prior-gutcheck" ]; then
     install -m 0640 -o root -g gutcheck "$snapshot/prior-gutcheck" /etc/default/gutcheck
 fi

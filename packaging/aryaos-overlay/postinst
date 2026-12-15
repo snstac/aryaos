@@ -304,6 +304,7 @@ case "$1" in
         restore_previous_publisher() {
           systemctl stop gutcheck.service 2>/dev/null || return 1
           systemctl disable gutcheck.service 2>/dev/null || return 1
+          systemctl disable --runtime gutcheck.service 2>/dev/null || return 1
           if [ "$old_enabled" = not-found ]; then
             return 0
           fi
@@ -319,6 +320,14 @@ case "$1" in
             systemctl start lincot.service 2>/dev/null || return 1
             systemctl is-active --quiet lincot.service 2>/dev/null || return 1
           fi
+        }
+        inventory_write_failed() {
+          if ! restore_previous_publisher; then
+            printf '%s\n' 'aryaos-overlay: inventory write failed; LINCOT restoration also failed.' >&2
+          else
+            printf '%s\n' 'aryaos-overlay: inventory write failed; LINCOT restored.' >&2
+          fi
+          exit 1
         }
         systemctl daemon-reload || true
         case "$old_enabled" in
@@ -389,13 +398,23 @@ except (OSError, ValueError, TypeError, KeyError, AssertionError):
         fi
         if [ -f "$aryaos_config" ]; then
           if [ ! -e /var/lib/aryaos/gutcheck-migration/prior-aos-services ]; then
-            grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services || true
-            chmod 0600 /var/lib/aryaos/gutcheck-migration/prior-aos-services
+            if grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services; then
+              :
+            else
+              if [ "$?" -ne 1 ]; then
+                rm -f /var/lib/aryaos/gutcheck-migration/prior-aos-services
+                inventory_write_failed
+              fi
+            fi
+            if ! chmod 0600 /var/lib/aryaos/gutcheck-migration/prior-aos-services; then
+              rm -f /var/lib/aryaos/gutcheck-migration/prior-aos-services
+              inventory_write_failed
+            fi
           fi
           # Keep the original bytes in the snapshot; the effective inventory
           # must name the new publisher once, even if an older default listed
           # both publishers.
-          python3 - "$aryaos_config" <<'PY'
+          if ! python3 - "$aryaos_config" "$new_aos_services" <<'PY'
 import os
 from pathlib import Path
 import sys
@@ -418,6 +437,8 @@ for line in source.splitlines(keepends=True):
                 tokens.append(token)
         line = "AOS_SERVICES=" + quote + " ".join(tokens) + quote + ("\n" if line.endswith("\n") else "")
     lines.append(line)
+if not any(line.startswith("AOS_SERVICES=") for line in lines) and sys.argv[2]:
+    lines.append("\n" + sys.argv[2] + "\n")
 fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".aryaos-services-")
 try:
     previous = path.stat()
@@ -430,12 +451,11 @@ finally:
     if os.path.exists(tmp):
         os.unlink(tmp)
 PY
-          if ! grep -q '^AOS_SERVICES=' "$aryaos_config" \
-            && [ -n "$new_aos_services" ]; then
-            printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
+          then
+            inventory_write_failed
           fi
         fi
-        touch /var/lib/aryaos/gutcheck-migration/complete
+        touch /var/lib/aryaos/gutcheck-migration/complete || inventory_write_failed
       fi
     fi
 
