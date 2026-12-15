@@ -6,6 +6,7 @@ must re-trust it. Never replace an older, unmarked/customized identity merely
 because an address changed. No private key is written to logs.
 """
 import argparse
+import base64
 import grp
 import hashlib
 import ipaddress
@@ -47,12 +48,104 @@ def main():
     parser.add_argument("--ip-json")
     parser.add_argument("--check", action="store_true", help="validate the served cert and key without changing files")
     parser.add_argument("--reset", action="store_true", help="remove only a proven AryaOS identity during factory reset")
+    parser.add_argument("--apply", action="store_true", help="apply a pending leaf after TLS init and lighttpd start")
     args = parser.parse_args()
     root = Path(args.root)
     marker = root / "etc/aryaos/.web-tls-regenerated"
+    pending = root / "etc/aryaos/.web-tls-pending"
     pem = root / "etc/lighttpd/ssl/snakeoil-combined.pem"
     cert = root / "etc/ssl/certs/ssl-cert-snakeoil.pem"
     key = root / "etc/ssl/private/ssl-cert-snakeoil.key"
+    applied = root / "etc/aryaos/.web-tls-applied"
+    intent = root / "etc/aryaos/.web-tls-publication"
+
+    def sync_dir(directory):
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    def replace_bytes(path, contents, mode=0o600):
+        """Persist the new file and its directory entry before proceeding."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".aryaos-tls-", delete=False) as staged:
+            staged_name = staged.name
+            staged.write(contents)
+            staged.flush()
+            os.fchmod(staged.fileno(), mode)
+            if path == pem and root == Path("/"):
+                os.fchown(staged.fileno(), 0, grp.getgrnam("ssl-cert").gr_gid)
+            os.fsync(staged.fileno())
+        try:
+            os.replace(staged_name, path)
+            sync_dir(path.parent)
+        finally:
+            Path(staged_name).unlink(missing_ok=True)
+
+    def publish(path, text):
+        replace_bytes(path, (text + "\n").encode())
+
+    def snapshot(path):
+        return base64.b64encode(path.read_bytes()).decode("ascii") if path.is_file() else None
+
+    def reconcile_publication():
+        if not intent.exists():
+            return
+        try:
+            record = json.loads(intent.read_text())
+            if record["version"] != 1 or set(record) != {"version", "before", "after"}:
+                raise ValueError("invalid publication version")
+            files = {"key": key, "cert": cert, "pem": pem, "marker": marker, "pending": pending}
+            if set(record["before"]) != set(files) or set(record["after"]) != set(files):
+                raise ValueError("invalid publication paths")
+            before, after = {}, {}
+            for name in files:
+                raw = record["before"][name]
+                before[name] = base64.b64decode(raw, validate=True) if raw is not None else None
+                raw = record["after"][name]
+                after[name] = base64.b64decode(raw, validate=True)
+                if len(after[name]) > 32768:
+                    raise ValueError("oversized publication")
+            if after["pem"] != after["cert"] + after["key"]:
+                raise ValueError("publication pair mismatch")
+            digest = hashlib.sha256(after["cert"]).hexdigest()
+            if after["marker"] != ("managed-san-v1:" + digest + "\n").encode() or after["pending"] != (digest + "\n").encode():
+                raise ValueError("publication provenance mismatch")
+            for name, path in files.items():
+                actual = path.read_bytes() if path.is_file() else None
+                if actual not in (before[name], after[name]):
+                    raise ValueError("publication identity changed")
+            for name, path in files.items():
+                actual = path.read_bytes() if path.is_file() else None
+                if actual != after[name]:
+                    replace_bytes(path, after[name], 0o640 if name == "pem" else 0o600)
+            intent.unlink()
+            sync_dir(intent.parent)
+        except (KeyError, TypeError, ValueError, UnicodeError) as exc:
+            raise RuntimeError("web TLS publication changed; refusing to overwrite identity") from exc
+
+    reconcile_publication()
+    if args.apply:
+        if not pending.exists():
+            return
+        digest = pending.read_text().strip()
+        if (not re.fullmatch(r"[0-9a-f]{64}", digest) or not cert.is_file()
+                or not pem.is_file() or hashlib.sha256(cert.read_bytes()).hexdigest() != digest
+                or not key.is_file() or not marker.is_file()
+                or marker.read_text().strip() != "managed-san-v1:" + digest
+                or pem.read_bytes() != cert.read_bytes() + key.read_bytes()):
+            raise RuntimeError("pending web TLS identity changed; refusing to apply")
+        # An inactive listener will consume the PEM at its next start. Keep the
+        # marker so a later timer tick can retry if it starts meanwhile.
+        if subprocess.run(["systemctl", "is-active", "--quiet", "lighttpd.service"],
+                          check=False).returncode != 0:
+            return
+        subprocess.run(["systemctl", "try-reload-or-restart", "lighttpd.service"], check=True)
+        publish(applied, digest)
+        pending.unlink()
+        sync_dir(pending.parent)
+        return
     if args.check:
         if not pem.is_file() or not pem.stat().st_size:
             raise RuntimeError("web TLS served PEM is missing or empty")
@@ -92,8 +185,8 @@ def main():
             expected = ("managed-san-v1:" + hashlib.sha256(cert.read_bytes()).hexdigest()
                         if managed else "factory-seed-v1:" + hashlib.sha256(pem.read_bytes()).hexdigest())
             if (managed or factory) and recorded == expected:
-                for path in (pem, cert, key, marker):
-                    path.unlink()
+                for path in (pem, cert, key, marker, pending, applied):
+                    path.unlink(missing_ok=True)
         return
     if existing:
         if pem.is_file() and pem.stat().st_size and cert.is_file() and key.is_file():
@@ -126,6 +219,15 @@ def main():
                 return
         elif recorded != "managed-san-v1:" + hashlib.sha256(cert.read_bytes()).hexdigest():
             return
+        # The listener can still serve an older leaf if publication was
+        # interrupted before pending was written (or that record was torn).
+        # A missing applied record on an upgraded node costs one safe reload.
+        if managed:
+            digest = hashlib.sha256(cert.read_bytes()).hexdigest()
+            last_applied = applied.read_text().strip() if applied.is_file() else ""
+            waiting = pending.read_text().strip() if pending.is_file() else ""
+            if (pending.exists() and waiting != digest) or (not pending.exists() and last_applied != digest):
+                publish(pending, digest)
     # With no identity, first boot or zeroize may issue a new key.
     if managed and existing:
         try:
@@ -162,20 +264,19 @@ def main():
             "-subj", "/CN=" + hostname, "-addext", "subjectAltName=" + san)
         new_pem = temp(pem.parent)
         new_pem.write_bytes(new_cert.read_bytes() + signing_key.read_bytes())
-        if new_key:
-            os.chmod(new_key, 0o600)
-            os.replace(new_key, key)
-        os.chmod(new_pem, 0o640)
-        if root == Path("/"):
-            os.chown(new_pem, 0, grp.getgrnam("ssl-cert").gr_gid)
         certificate_digest = hashlib.sha256(new_cert.read_bytes()).hexdigest()
-        os.replace(new_cert, cert)
-        os.replace(new_pem, pem)
-        marker.write_text("managed-san-v1:" + certificate_digest + "\n")
-        if root == Path("/") and subprocess.run(
-                ["systemctl", "is-active", "--quiet", "lighttpd.service"],
-                check=False).returncode == 0:
-            subprocess.run(["systemctl", "try-reload-or-restart", "lighttpd.service"], check=True)
+        paths = {"key": key, "cert": cert, "pem": pem, "marker": marker, "pending": pending}
+        generated = {"key": signing_key.read_bytes(), "cert": new_cert.read_bytes(),
+                     "pem": new_pem.read_bytes(),
+                     "marker": ("managed-san-v1:" + certificate_digest + "\n").encode(),
+                     "pending": (certificate_digest + "\n").encode()}
+        record = {"version": 1,
+                  "before": {name: snapshot(path) for name, path in paths.items()},
+                  "after": {name: base64.b64encode(generated[name]).decode("ascii") for name in paths}}
+        # The intent includes the private key and is 0600. Flush it before any
+        # identity change; recovery accepts only old or intended bytes per path.
+        replace_bytes(intent, json.dumps(record, sort_keys=True).encode())
+        reconcile_publication()
         print("Device web TLS certificate reconciled (self-signed trust still required).")
     finally:
         for path in temporary:

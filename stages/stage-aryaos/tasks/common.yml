@@ -135,6 +135,7 @@
     - aryaos-time-refresh.path
     - aryaos-time-refresh.timer
     - aryaos-web-tls-init.service
+    - aryaos-web-tls-apply.service
     - aryaos-web-tls-init.timer
   notify: Reload systemd
 
