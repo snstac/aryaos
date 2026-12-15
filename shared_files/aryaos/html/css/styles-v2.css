@@ -130,30 +130,6 @@
   margin: 0 auto;
 }
 
-/* ── TAK destination ──────────────────────────────────────────────────── */
-.aos-v2-cot-target {
-  font-family: var(--aos-label);
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  color: var(--aos-muted);
-  border: var(--sns-rule) solid var(--aos-panel-border);
-  border-radius: var(--sns-radius);
-  padding: 0.55rem 0.85rem;
-  margin: 0 0 var(--sns-gutter);
-  background: var(--aos-panel-2);
-}
-
-.aos-v2-cot-target strong {
-  color: var(--aos-text);
-}
-
-.aos-v2-cot-target small {
-  display: block;
-  font-family: var(--aos-mono);
-  font-size: 0.68rem;
-  overflow-wrap: anywhere;
-}
-
 /* ── Tile grid ───────────────────────────────────────────────────────── */
 
 .aos-tile-grid {
@@ -270,6 +246,21 @@
 .aos-tile--bad  .aos-tile-value { color: var(--aos-bad);  }
 .aos-tile--off  .aos-tile-value { color: var(--aos-muted); }
 
+/* ── TAK OUTPUT tile value (destination label + wrapped URL) ─────────── */
+/* Same tile anatomy as every other chip; only the value area grows a
+   second line for the URL, which can run long (tls://host:port). */
+
+.aos-tile-value #aos-v2-tak-url {
+  display: block;
+  font-family: var(--aos-mono);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  margin-top: 0.15rem;
+  color: var(--aos-muted);
+}
+
 /* ── Section heading ─────────────────────────────────────────────────── */
 
 .aos-v2-section-heading {
@@ -354,4 +345,16 @@
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--aos-text);
+}
+
+/* Top-of-page placement: first thing painted, above the app bar. No
+   margin-bottom (the app bar below already carries its own border/gap),
+   and a bottom rule instead of all-around so it reads as a strip, not a
+   floating card. */
+.aos-use-notice--top {
+  margin: 0;
+  border-width: 0 0 var(--sns-rule) 0;
+  border-radius: 0;
+  justify-content: center;
+  text-align: center;
 }
