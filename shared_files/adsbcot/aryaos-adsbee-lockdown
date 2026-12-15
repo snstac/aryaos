@@ -401,8 +401,16 @@ def main():
         return 0
 
     def _failed(reply):
-        """ERROR or no reply at all (timeout) both mean the command failed."""
-        return not reply or "ERROR" in reply.upper()
+        """Only an explicit OK counts as success.
+
+        ERROR, a dropped reply (timeout), and any other nonempty reply
+        that never actually confirms the write -- including the console
+        echoing the triggering command back without an OK or an ERROR --
+        all mean the write is NOT confirmed. Require the protocol-defined
+        success token instead of merely the absence of the word ERROR, so
+        an echo-only or garbled reply can never be read as success.
+        """
+        return reply.strip().upper() != "OK"
 
     def _safe_command_id(cmd):
         """A log-safe identifier for an AT command -- its name, never its
@@ -420,10 +428,15 @@ def main():
         """A normalized failure reason -- never the raw console reply.
 
         The device's own reply can echo the triggering command (and so its
-        secret arguments) back, including on an ERROR; a timed-out command
-        has no reply at all. Report only which of those two happened.
+        secret arguments) back, including on an ERROR or on an otherwise
+        unconfirmed reply; a timed-out command has no reply at all. Report
+        only which of those happened, never the reply text itself.
         """
-        return "ERROR" if reply and "ERROR" in reply.upper() else "timeout/no reply"
+        if not reply:
+            return "timeout/no reply"
+        if "ERROR" in reply.upper():
+            return "ERROR"
+        return "unconfirmed (no OK)"
 
     settings_written = [(cmd, reply) for cmd, reply in result if cmd != SAVE_CMD]
     save_reply = dict(result).get(SAVE_CMD, "")

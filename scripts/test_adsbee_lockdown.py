@@ -184,12 +184,15 @@ class DiffSettingsTest(unittest.TestCase):
 
 
 class LockdownFailureReportingTest(unittest.TestCase):
-    """Regression tests for the false-success-on-SAVE-ERROR bug (ADSBEE-3).
+    """Regression tests for the false-success-on-SAVE-ERROR bug (ADSBEE-3)
+    and the echo-only-SAVE-is-not-success bug (ADSBEE-4 rework).
 
     apply_settings() always appends an AT+SETTINGS=SAVE call after writing
-    whatever changed; the hook must treat an ERROR or a dropped (timeout)
-    reply to EITHER a per-setting write or the trailing SAVE as a failure,
-    and its final summary line must say so instead of claiming success.
+    whatever changed; the hook must treat an ERROR, a dropped (timeout)
+    reply, OR any other nonempty reply that is not an explicit OK (e.g. the
+    console echoing the command back without ever answering it) to EITHER
+    a per-setting write or the trailing SAVE as a failure, and its final
+    summary line must say so instead of claiming success.
     """
 
     def _run_main_with_replies(self, changes, apply_replies):
@@ -302,6 +305,49 @@ class LockdownFailureReportingTest(unittest.TestCase):
         self.assertNotIn("FAILED", joined)
         self.assertIn("applied 1 setting(s) and saved to", joined)
 
+    def test_save_echo_only_reply_is_reported_as_failure(self):
+        # ADSBEE-4 rework: a SAVE reply that is nonempty and contains no
+        # "ERROR" -- e.g. the console echoing the command straight back
+        # without ever answering it -- is NOT a confirmed save. The old
+        # logic ("not reply or ERROR in reply") read this as success.
+        rc, logged = self._run_main_with_replies(
+            {"ETHERNET": "AT+ETHERNET=0"},
+            {"AT+ETHERNET=0": "OK", LOCKDOWN.SAVE_CMD: LOCKDOWN.SAVE_CMD},
+        )
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertIn("FAILED", joined)
+        self.assertIn(LOCKDOWN.SAVE_CMD, joined)
+        self.assertNotIn("applied 1 setting(s) and saved to", joined)
+
+    def test_per_setting_echo_only_reply_is_reported_as_failure(self):
+        # Same bug, but on a per-setting write instead of SAVE: an
+        # echo-only reply to AT+ETHERNET=0 must not be read as success.
+        rc, logged = self._run_main_with_replies(
+            {"ETHERNET": "AT+ETHERNET=0"},
+            {"AT+ETHERNET=0": "AT+ETHERNET=0", LOCKDOWN.SAVE_CMD: "OK"},
+        )
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertIn("FAILED", joined)
+        self.assertIn("AT+ETHERNET", joined)
+        # Safe identifier only -- the echoed full command text must not
+        # appear in the log even though it isn't secret here; this keeps
+        # the behavior consistent with the passphrase-bearing case.
+        self.assertNotIn("applied 1 setting(s) and saved to", joined)
+
+    def test_save_reply_with_trailing_whitespace_still_succeeds(self):
+        # The console's EOL framing can leave incidental whitespace around
+        # an otherwise clean OK; that must still count as success.
+        rc, logged = self._run_main_with_replies(
+            {"ETHERNET": "AT+ETHERNET=0"},
+            {"AT+ETHERNET=0": "OK", LOCKDOWN.SAVE_CMD: "  OK\r\n"},
+        )
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertNotIn("FAILED", joined)
+        self.assertIn("applied 1 setting(s) and saved to", joined)
+
 
 # Obviously-synthetic marker, never a real credential: fails fast and loud
 # (grep-able) if this literal ever turns up outside these tests.
@@ -319,11 +365,13 @@ def _wifi_ap_current(passphrase=SYNTHETIC_AP_PASSPHRASE, enabled=True):
 
 
 class PassphraseRedactionTest(unittest.TestCase):
-    """Regression tests for ADSBEE-4 (exact-head review on #366 at 665e344):
-    the lockdown failure path must never put a configured Wi-Fi AP
-    passphrase -- or any other command's argument -- into the journal or
-    stderr, whether the device times out or replies ERROR (even an ERROR
-    that echoes the triggering command back).
+    """Regression tests for ADSBEE-4 (exact-head review on #366 at 665e344
+    and the echo-only-SAVE rework): the lockdown failure path must never
+    put a configured Wi-Fi AP passphrase -- or any other command's
+    argument -- into the journal or stderr, whether the device times out,
+    replies ERROR (even an ERROR that echoes the triggering command
+    back), or replies with an unconfirmed echo-only non-OK, non-ERROR
+    reply.
 
     Unlike LockdownFailureReportingTest's helper, these drive main() through
     the REAL desired_settings()/diff_settings(), mocking only USB I/O
@@ -427,6 +475,34 @@ class PassphraseRedactionTest(unittest.TestCase):
         self.assertIn("FAILED", joined)
         self.assertIn(LOCKDOWN.SAVE_CMD, joined)
         self.assertIn("ERROR", joined)
+
+    def test_save_echo_only_reply_never_logs_passphrase(self):
+        # ADSBEE-4 rework, combined with the redaction fix: an echo-only
+        # SAVE reply (no ERROR, no OK -- the console just echoing the
+        # triggering WIFI_AP command, passphrase and all, straight back)
+        # must both (a) be reported as a failed save, never success, and
+        # (b) never put the echoed passphrase into the journal or stderr.
+        current = _wifi_ap_current()
+        changes, wifi_ap_cmd = self._real_wifi_ap_change(current)
+        self.assertIn(SYNTHETIC_AP_PASSPHRASE, wifi_ap_cmd)
+
+        apply_replies = {cmd: "OK" for cmd in changes}
+        apply_replies[wifi_ap_cmd] = "OK"
+        # SAVE itself has no arguments, but the device's own reply can
+        # still echo back whatever it was last handed -- model the worst
+        # case: SAVE's reply is the WIFI_AP setter it just received.
+        apply_replies[LOCKDOWN.SAVE_CMD] = wifi_ap_cmd
+
+        rc, logged = self._run_main_with_real_diff(current, apply_replies)
+        self.assertEqual(rc, 0)
+        joined = "\n".join(logged)
+        self.assertNotIn(SYNTHETIC_AP_PASSPHRASE, joined)
+        self.assertNotIn(wifi_ap_cmd, joined)
+        self.assertIn("FAILED", joined)
+        self.assertIn(LOCKDOWN.SAVE_CMD, joined)
+        # Must not be misreported as success, and must not be labeled
+        # ERROR either -- it genuinely never answered, it only echoed.
+        self.assertNotIn("applied", joined)
 
 
 class SatisfiedTest(unittest.TestCase):
