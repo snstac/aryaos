@@ -6,6 +6,7 @@ must re-trust it. Never replace an older, unmarked/customized identity merely
 because an address changed. No private key is written to logs.
 """
 import argparse
+import base64
 import grp
 import hashlib
 import ipaddress
@@ -56,19 +57,75 @@ def main():
     cert = root / "etc/ssl/certs/ssl-cert-snakeoil.pem"
     key = root / "etc/ssl/private/ssl-cert-snakeoil.key"
     applied = root / "etc/aryaos/.web-tls-applied"
+    intent = root / "etc/aryaos/.web-tls-publication"
 
-    def publish(path, text):
-        """Replace a state record only after its complete contents are staged."""
+    def sync_dir(directory):
+        fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+    def replace_bytes(path, contents, mode=0o600):
+        """Persist the new file and its directory entry before proceeding."""
         path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile(mode="w", dir=path.parent,
-                                         prefix=".aryaos-tls-", delete=False) as staged:
-            staged.write(text + "\n")
+        with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".aryaos-tls-", delete=False) as staged:
             staged_name = staged.name
+            staged.write(contents)
+            staged.flush()
+            os.fchmod(staged.fileno(), mode)
+            if path == pem and root == Path("/"):
+                os.fchown(staged.fileno(), 0, grp.getgrnam("ssl-cert").gr_gid)
+            os.fsync(staged.fileno())
         try:
             os.replace(staged_name, path)
+            sync_dir(path.parent)
         finally:
             Path(staged_name).unlink(missing_ok=True)
 
+    def publish(path, text):
+        replace_bytes(path, (text + "\n").encode())
+
+    def snapshot(path):
+        return base64.b64encode(path.read_bytes()).decode("ascii") if path.is_file() else None
+
+    def reconcile_publication():
+        if not intent.exists():
+            return
+        try:
+            record = json.loads(intent.read_text())
+            if record["version"] != 1 or set(record) != {"version", "before", "after"}:
+                raise ValueError("invalid publication version")
+            files = {"key": key, "cert": cert, "pem": pem, "marker": marker, "pending": pending}
+            if set(record["before"]) != set(files) or set(record["after"]) != set(files):
+                raise ValueError("invalid publication paths")
+            before, after = {}, {}
+            for name in files:
+                raw = record["before"][name]
+                before[name] = base64.b64decode(raw, validate=True) if raw is not None else None
+                raw = record["after"][name]
+                after[name] = base64.b64decode(raw, validate=True)
+                if len(after[name]) > 32768:
+                    raise ValueError("oversized publication")
+            if after["pem"] != after["cert"] + after["key"]:
+                raise ValueError("publication pair mismatch")
+            digest = hashlib.sha256(after["cert"]).hexdigest()
+            if after["marker"] != ("managed-san-v1:" + digest + "\n").encode() or after["pending"] != (digest + "\n").encode():
+                raise ValueError("publication provenance mismatch")
+            for name, path in files.items():
+                actual = path.read_bytes() if path.is_file() else None
+                if actual not in (before[name], after[name]):
+                    raise ValueError("publication identity changed")
+            for name, path in files.items():
+                actual = path.read_bytes() if path.is_file() else None
+                if actual != after[name]:
+                    replace_bytes(path, after[name], 0o640 if name == "pem" else 0o600)
+            intent.unlink()
+            sync_dir(intent.parent)
+        except (KeyError, TypeError, ValueError, UnicodeError) as exc:
+            raise RuntimeError("web TLS publication changed; refusing to overwrite identity") from exc
+
+    reconcile_publication()
     if args.apply:
         if not pending.exists():
             return
@@ -87,6 +144,7 @@ def main():
         subprocess.run(["systemctl", "try-reload-or-restart", "lighttpd.service"], check=True)
         publish(applied, digest)
         pending.unlink()
+        sync_dir(pending.parent)
         return
     if args.check:
         if not pem.is_file() or not pem.stat().st_size:
@@ -206,17 +264,19 @@ def main():
             "-subj", "/CN=" + hostname, "-addext", "subjectAltName=" + san)
         new_pem = temp(pem.parent)
         new_pem.write_bytes(new_cert.read_bytes() + signing_key.read_bytes())
-        if new_key:
-            os.chmod(new_key, 0o600)
-            os.replace(new_key, key)
-        os.chmod(new_pem, 0o640)
-        if root == Path("/"):
-            os.chown(new_pem, 0, grp.getgrnam("ssl-cert").gr_gid)
         certificate_digest = hashlib.sha256(new_cert.read_bytes()).hexdigest()
-        os.replace(new_cert, cert)
-        os.replace(new_pem, pem)
-        publish(marker, "managed-san-v1:" + certificate_digest)
-        publish(pending, certificate_digest)
+        paths = {"key": key, "cert": cert, "pem": pem, "marker": marker, "pending": pending}
+        generated = {"key": signing_key.read_bytes(), "cert": new_cert.read_bytes(),
+                     "pem": new_pem.read_bytes(),
+                     "marker": ("managed-san-v1:" + certificate_digest + "\n").encode(),
+                     "pending": (certificate_digest + "\n").encode()}
+        record = {"version": 1,
+                  "before": {name: snapshot(path) for name, path in paths.items()},
+                  "after": {name: base64.b64encode(generated[name]).decode("ascii") for name in paths}}
+        # The intent includes the private key and is 0600. Flush it before any
+        # identity change; recovery accepts only old or intended bytes per path.
+        replace_bytes(intent, json.dumps(record, sort_keys=True).encode())
+        reconcile_publication()
         print("Device web TLS certificate reconciled (self-signed trust still required).")
     finally:
         for path in temporary:

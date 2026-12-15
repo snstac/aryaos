@@ -185,6 +185,149 @@ class WebTlsTest(unittest.TestCase):
                            check=True, capture_output=True)
             # Reconcile back to .8 in the next iteration.
 
+    def test_each_publication_cut_recovers_without_new_san_and_respects_operator_override(self):
+        """Kill before each rename, then demand a fresh served leaf on ordinary ticks."""
+        for cut in ("intent", "cert", "pem", "marker", "pending", "intent-remove"):
+            with self.subTest(cut=cut), tempfile.TemporaryDirectory() as dirname:
+                root = Path(dirname)
+                cert = root / "etc/ssl/certs/ssl-cert-snakeoil.pem"
+                key = root / "etc/ssl/private/ssl-cert-snakeoil.key"
+                pem = root / "etc/lighttpd/ssl/snakeoil-combined.pem"
+                marker = root / "etc/aryaos/.web-tls-regenerated"
+                pending = root / "etc/aryaos/.web-tls-pending"
+                applied = root / "etc/aryaos/.web-tls-applied"
+                intent = root / "etc/aryaos/.web-tls-publication"
+                bin_dir = root / "bin"
+                bin_dir.mkdir()
+                served = root / "served"
+                manager = bin_dir / "systemctl"
+                manager.write_text("#!/bin/sh\ncase \"$*\" in\n"
+                                   " 'is-active --quiet lighttpd.service') exit 0;;\n"
+                                   " 'try-reload-or-restart lighttpd.service') cp \"$PEM\" \"$SERVED\";;\n"
+                                   " *) exit 99;;\nesac\n")
+                manager.chmod(0o755)
+                env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+                           PEM=str(pem), SERVED=str(served))
+                def invoke(ip, *extra):
+                    data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": ip}]}]
+                    return subprocess.run(["python3", str(HELPER), "--root", str(root),
+                                           "--hostname", "q-fixture", "--ip-json", json.dumps(data), *extra],
+                                          env=env, capture_output=True, text=True)
+                self.assertEqual(invoke("192.0.2.1").returncode, 0)
+                self.assertEqual(invoke("192.0.2.1", "--apply").returncode, 0)
+                served.write_bytes(pem.read_bytes())
+                old = cert.read_bytes()
+                hook = root / "cut.py"
+                target = {"intent": intent, "cert": cert, "pem": pem, "marker": marker,
+                          "pending": pending}.get(cut)
+                hook.write_text("import os,runpy,signal,sys\n"
+                                "script=sys.argv.pop(1)\n"
+                                "def audit(event,args):\n"
+                                f" if (event == 'os.rename' and args[1] == {str(target)!r}) or "
+                                f"(event == 'os.remove' and args[0] == {str(intent)!r} and "
+                                f"{cut!r} == 'intent-remove'): os.kill(os.getpid(),signal.SIGKILL)\n"
+                                "sys.addaudithook(audit)\nrunpy.run_path(script,run_name='__main__')\n")
+                data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.2"}]}]
+                killed = subprocess.run(["python3", str(hook), str(HELPER), "--root", str(root),
+                                         "--hostname", "q-fixture", "--ip-json", json.dumps(data)],
+                                        env=env, capture_output=True)
+                self.assertEqual(killed.returncode, -9, (cut, killed.stderr))
+                for ip in ("192.0.2.2", "192.0.2.2", "192.0.2.3"):
+                    tick = invoke(ip)
+                    self.assertEqual(tick.returncode, 0, (cut, tick.stderr))
+                    apply = invoke(ip, "--apply")
+                    self.assertEqual(apply.returncode, 0, (cut, apply.stderr))
+                self.assertNotEqual(cert.read_bytes(), old)
+                self.assertEqual(served.read_bytes(), pem.read_bytes())
+                self.assertFalse(intent.exists())
+                self.assertFalse(pending.exists())
+                self.assertEqual(applied.read_text().strip(), hashlib.sha256(cert.read_bytes()).hexdigest())
+
+    def test_first_mint_key_cut_recovers_and_reset_removes_transaction(self):
+        data = json.dumps([{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.7"}]}])
+        hook = self.root / "cut.py"
+        hook.write_text("import os,runpy,signal,sys\nscript=sys.argv.pop(1)\n"
+                        "def audit(event,args):\n"
+                        f" if event == 'os.rename' and args[1] == {str(self.key)!r}: "
+                        "os.kill(os.getpid(),signal.SIGKILL)\n"
+                        "sys.addaudithook(audit)\nrunpy.run_path(script,run_name='__main__')\n")
+        killed = subprocess.run(["python3", str(hook), str(HELPER), "--root", str(self.root),
+                                 "--hostname", "q-fixture", "--ip-json", data], capture_output=True)
+        self.assertEqual(killed.returncode, -9, killed.stderr)
+        self.assertFalse(self.key.exists())
+        self.assertEqual(self.run_helper(hostname="q-fixture").returncode, 0)
+        self.assertEqual(self.pem.read_bytes(), self.cert.read_bytes() + self.key.read_bytes())
+        self.assertFalse((self.root / "etc/aryaos/.web-tls-publication").exists())
+        reset = subprocess.run(["python3", str(HELPER), "--root", str(self.root), "--reset"],
+                               capture_output=True)
+        self.assertEqual(reset.returncode, 0, reset.stderr)
+        self.assertFalse(any(path.exists() for path in (self.pem, self.cert, self.key, self.marker)))
+
+    def test_operator_override_during_interrupted_publication_is_not_overwritten(self):
+        self.run_helper()
+        intent = self.root / "etc/aryaos/.web-tls-publication"
+        hook = self.root / "cut.py"
+        hook.write_text("import os,runpy,signal,sys\nscript=sys.argv.pop(1)\n"
+                        "def audit(event,args):\n"
+                        f" if event == 'os.rename' and args[1] == {str(self.pem)!r}: "
+                        "os.kill(os.getpid(),signal.SIGKILL)\n"
+                        "sys.addaudithook(audit)\nrunpy.run_path(script,run_name='__main__')\n")
+        data = json.dumps([{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.8"}]}])
+        killed = subprocess.run(["python3", str(hook), str(HELPER), "--root", str(self.root),
+                                 "--hostname", "aryaos-55ef", "--ip-json", data], capture_output=True)
+        self.assertEqual(killed.returncode, -9, killed.stderr)
+        self.assertTrue(intent.exists())
+        self.pem.write_bytes(b"operator-owned-identity")
+        result = subprocess.run(["python3", str(HELPER), "--root", str(self.root),
+                                 "--hostname", "aryaos-55ef", "--ip-json", data], capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.pem.read_bytes(), b"operator-owned-identity")
+        self.assertTrue(intent.exists())
+        reset = subprocess.run(["python3", str(HELPER), "--root", str(self.root), "--reset"],
+                               capture_output=True)
+        self.assertNotEqual(reset.returncode, 0)
+        self.assertEqual(self.pem.read_bytes(), b"operator-owned-identity")
+
+    def test_apply_record_cuts_retry_then_clear_pending(self):
+        self.run_helper()
+        pending = self.root / "etc/aryaos/.web-tls-pending"
+        applied = self.root / "etc/aryaos/.web-tls-applied"
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        served = self.root / "served"
+        manager = bin_dir / "systemctl"
+        manager.write_text("#!/bin/sh\ncase \"$*\" in\n"
+                           " 'is-active --quiet lighttpd.service') exit 0;;\n"
+                           " 'try-reload-or-restart lighttpd.service') cp \"$PEM\" \"$SERVED\";;\n"
+                           " *) exit 99;;\nesac\n")
+        manager.chmod(0o755)
+        env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
+                   PEM=str(self.pem), SERVED=str(served))
+        data = json.dumps([{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.7"}]}])
+        for cut in ("applied", "pending-remove"):
+            with self.subTest(cut=cut):
+                pending.write_text(hashlib.sha256(self.cert.read_bytes()).hexdigest() + "\n")
+                applied.unlink(missing_ok=True)
+                hook = self.root / "cut.py"
+                hook.write_text("import os,runpy,signal,sys\nscript=sys.argv.pop(1)\n"
+                                "def audit(event,args):\n"
+                                f" if (event == 'os.rename' and args[1] == {str(applied)!r} and {cut!r} == 'applied') or "
+                                f"(event == 'os.remove' and args[0] == {str(pending)!r} and {cut!r} == 'pending-remove'): "
+                                "os.kill(os.getpid(),signal.SIGKILL)\n"
+                                "sys.addaudithook(audit)\nrunpy.run_path(script,run_name='__main__')\n")
+                killed = subprocess.run(["python3", str(hook), str(HELPER), "--root", str(self.root),
+                                         "--hostname", "aryaos-55ef", "--ip-json", data, "--apply"],
+                                        env=env, capture_output=True)
+                self.assertEqual(killed.returncode, -9, killed.stderr)
+                self.assertTrue(pending.exists())
+                self.assertEqual(self.run_helper().returncode, 0)
+                retry = subprocess.run(["python3", str(HELPER), "--root", str(self.root),
+                                        "--hostname", "aryaos-55ef", "--ip-json", data, "--apply"],
+                                       env=env, capture_output=True)
+                self.assertEqual(retry.returncode, 0, retry.stderr)
+                self.assertFalse(pending.exists())
+                self.assertEqual(served.read_bytes(), self.pem.read_bytes())
+
     def test_unchanged_address_preserves_trusted_leaf(self):
         self.run_helper()
         before = self.cert.read_bytes()
