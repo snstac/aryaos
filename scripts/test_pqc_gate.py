@@ -274,6 +274,84 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
         self.assertIn('FAIL image', result.stdout)
         self.assertNotIn('RECEIPT PASS exact-image', result.stdout)
 
+    def test_dispatch_ref_and_semver_build_override_reach_gate(self):
+        checkout = self.dir / 'checkout'
+        checkout.mkdir()
+        subprocess.run(['git', 'init', '-q', str(checkout)], check=True)
+        (checkout / 'source').write_text('synthetic checkout\n')
+        subprocess.run(['git', 'add', 'source'], cwd=checkout, check=True)
+        subprocess.run(['git', '-c', 'user.name=Fixture',
+                        '-c', 'user.email=fixture@example.invalid',
+                        'commit', '-qm', 'fixture'], cwd=checkout, check=True)
+        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=checkout, text=True).strip()
+        ref = 'rc/a+b'
+        self.assertEqual(subprocess.run(['git', 'check-ref-format', f'refs/heads/{ref}']).returncode, 0)
+        with (checkout / self.artifact.name).open('wb') as output:
+            subprocess.run(['xz', '-c'], input=b'synthetic image', stdout=output, check=True)
+        self.artifact = checkout / self.artifact.name
+        self.digest = hashlib.sha256(self.artifact.read_bytes()).hexdigest()
+        self.build_id = 'v2.1.19-rc.367+fixture'
+        workflow = WORKFLOW.read_text()
+        step = workflow.split('      - name: Generate image-info.json (hashes + sizes)\n', 1)[1]
+        step = step.split('      - name: Build overlay deb for release asset\n', 1)[0]
+        shell = '\n'.join(line[10:] for line in step.split('        run: |\n', 1)[1].splitlines()
+                          if line.startswith('          '))
+        shell = shell.replace('${{ steps.build_aryaos.outputs.image-path }}', str(self.artifact))
+        shell = shell.replace('${{ steps.reltag.outputs.tag }}', self.build_id)
+        env = {**os.environ, 'ARYAOS_LAB_ACCESS': '0', 'ARYAOS_BUILD_SHA': commit,
+               'ARYAOS_BUILD_REF': ref}
+        produced = subprocess.run(['bash', '-e', '-c', shell], cwd=checkout, env=env,
+                                  text=True, capture_output=True)
+        self.assertEqual(produced.returncode, 0, produced.stdout + produced.stderr)
+        self.info = checkout / 'deploy/imager/image-info.json'
+        info = json.loads(self.info.read_text())
+        self.assertEqual((info['image_commit'], info['image_ref'], info['tag']),
+                         (commit, ref, self.build_id))
+        self.flash.write_text(json.dumps({'artifact_sha256': self.digest,
+            'build_id': self.build_id, 'image_commit': commit, 'image_ref': ref}))
+        ssh = self.bin / 'ssh'
+        ssh.write_text(ssh.read_text().replace(
+            'abcdef0123456789abcdef0123456789abcdef01 main', f'{commit} {ref}'))
+        result = self.run_gate('--image-commit', commit, '--image-ref', ref)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('RECEIPT PASS exact-image', result.stdout)
+
+    def test_manifest_checks_precede_tag_publication(self):
+        workflow = WORKFLOW.read_text()
+        self.assertLess(workflow.index('      - name: Generate image-info.json'),
+                        workflow.index('      - name: Create and push release tag'))
+        self.assertLess(workflow.index('      - name: Set filesystem-safe image name'),
+                        workflow.index('      - name: Build RPi AryaOS image'))
+
+    def test_preflight_rejects_unsupported_ref_and_checkout_mismatch(self):
+        workflow = WORKFLOW.read_text()
+        step = workflow.split('      - name: Set filesystem-safe image name\n', 1)[1]
+        step = step.split('      - name: Build offline documentation into the portal\n', 1)[0]
+        shell = '\n'.join(line[10:] for line in step.split('        run: |\n', 1)[1].splitlines()
+                          if line.startswith('          '))
+        checkout = self.dir / 'checkout'
+        checkout.mkdir()
+        subprocess.run(['git', 'init', '-q', str(checkout)], check=True)
+        (checkout / 'source').write_text('synthetic checkout\n')
+        subprocess.run(['git', 'add', 'source'], cwd=checkout, check=True)
+        subprocess.run(['git', '-c', 'user.name=Fixture',
+                        '-c', 'user.email=fixture@example.invalid',
+                        'commit', '-qm', 'fixture'], cwd=checkout, check=True)
+        commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=checkout, text=True).strip()
+        output = self.dir / 'github-env'
+        for ref, sha, accepted in [('rc/a+b', commit, True),
+                                   ('rc/a+b', '0' * 40, False),
+                                   ('rc/a:b', commit, False)]:
+            with self.subTest(ref=ref, sha=sha):
+                output.write_text('')
+                env = {**os.environ, 'ARYAOS_REF_NAME': ref,
+                       'ARYAOS_CHECKOUT_SHA': sha, 'ARYAOS_LAB_ACCESS': '0',
+                       'IMG_NAME': 'fixture', 'GITHUB_ENV': str(output)}
+                result = subprocess.run(['bash', '-e', '-c', shell], cwd=checkout,
+                                        env=env, text=True, capture_output=True)
+                self.assertEqual(result.returncode == 0, accepted, result.stdout + result.stderr)
+                self.assertEqual(bool(output.read_text()), accepted)
+
     def test_missing_candidate_digest_refused(self):
         result = self.run_gate('--artifact-sha256', '')
         self.assertNotEqual(result.returncode, 0)
