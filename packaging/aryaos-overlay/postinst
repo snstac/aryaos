@@ -115,11 +115,13 @@ case "$1" in
           # An older box without an inventory keeps its old publisher until
           # the handoff succeeds. Fresh images have no LINCOT conffile.
           if [ ! -f /etc/default/lincot ] \
-            || [ -e /var/lib/aryaos/gutcheck-migration/complete ]; then
+            || { [ -e /var/lib/aryaos/gutcheck-migration/complete ] \
+              && [ ! -e "${aryaos_config}.gutcheck-pending" ]; }; then
             printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
           fi
         elif [ "$configured_aos_services" = "$old_aos_services" ] \
-          && [ -e /var/lib/aryaos/gutcheck-migration/complete ]; then
+          && [ -e /var/lib/aryaos/gutcheck-migration/complete ] \
+          && [ ! -e "${aryaos_config}.gutcheck-pending" ]; then
           sed -i "s|^AOS_SERVICES=.*|$new_aos_services|" "$aryaos_config"
         fi
       fi
@@ -283,8 +285,28 @@ case "$1" in
       # The snapshot records the ORIGINAL state, not completion. An interrupted
       # configure must resume the service handoff without re-migrating settings.
       if [ -x /usr/local/sbin/aryaos-gutcheck-migrate ] \
-        && [ ! -e /var/lib/aryaos/gutcheck-migration/complete ]; then
+        && { [ ! -e /var/lib/aryaos/gutcheck-migration/complete ] \
+          || [ -e "${aryaos_config}.gutcheck-pending" ]; }; then
         snapshot=/var/lib/aryaos/gutcheck-migration/prior-systemd
+        # A failed rollback keeps the original bytes here. Resolve them
+        # before taking another snapshot or trusting a stale completion mark.
+        pending_inventory="${aryaos_config}.gutcheck-pending"
+        restore_pending_inventory() {
+          restore_tmp="$(mktemp "${aryaos_config}.gutcheck-restore.XXXXXX")" || return 1
+          if ! cp -p "$pending_inventory" "$restore_tmp" \
+            || ! mv -f "$restore_tmp" "$aryaos_config"; then
+            rm -f "$restore_tmp" || true
+            return 1
+          fi
+        }
+        if [ -e "$pending_inventory" ]; then
+          if ! rm -f /var/lib/aryaos/gutcheck-migration/complete \
+            || ! restore_pending_inventory \
+            || ! rm -f "$pending_inventory"; then
+            printf '%s\n' "aryaos-overlay: pending inventory recovery failed; restore $pending_inventory to $aryaos_config before retry." >&2
+            exit 1
+          fi
+        fi
         if [ ! -e "$snapshot" ]; then
           if ! /usr/local/sbin/aryaos-gutcheck-migrate; then
             printf '%s\n' 'aryaos-overlay: GutCheck migration failed; LINCOT kept.' >&2
@@ -324,16 +346,23 @@ case "$1" in
         prior_inventory=''
         inventory_committed=0
         inventory_write_failed() {
-          # The marker and inventory form one handoff: undo a committed
-          # inventory before retiring the candidate publisher.
-          rm -f /var/lib/aryaos/gutcheck-migration/complete
+          # Always roll back services, even if marker cleanup or the
+          # inventory rename fails. Keep the discoverable preimage on error.
+          cleanup_failed=0
+          restore_failed=0
+          if ! rm -f /var/lib/aryaos/gutcheck-migration/complete; then
+            cleanup_failed=1
+            printf '%s\n' 'aryaos-overlay: completion marker cleanup failed.' >&2
+          fi
           if [ -n "$prior_inventory" ]; then
             if [ "$inventory_committed" = 1 ]; then
-              if ! mv -f "$prior_inventory" "$aryaos_config"; then
-                printf '%s\n' 'aryaos-overlay: inventory restoration failed.' >&2
+              if ! restore_pending_inventory; then
+                restore_failed=1
+                printf '%s\n' "aryaos-overlay: inventory restoration failed; original at $prior_inventory." >&2
               fi
-            else
-              rm -f "$prior_inventory"
+            fi
+            if [ "$cleanup_failed" = 0 ] && [ "$restore_failed" = 0 ]; then
+              rm -f "$prior_inventory" || true
             fi
           fi
           if ! restore_previous_publisher; then
@@ -413,8 +442,13 @@ except (OSError, ValueError, TypeError, KeyError, AssertionError):
         if [ -f "$aryaos_config" ]; then
           # Retain byte-exact site state in the same directory until the
           # completion marker is written; a failed marker restores it by rename.
-          prior_inventory="$(mktemp "${aryaos_config}.gutcheck-prior.XXXXXX")" || inventory_write_failed
-          cp -p "$aryaos_config" "$prior_inventory" || inventory_write_failed
+          inventory_stage="$(mktemp "${aryaos_config}.gutcheck-prior.XXXXXX")" || inventory_write_failed
+          if ! cp -p "$aryaos_config" "$inventory_stage" \
+            || ! mv -f "$inventory_stage" "$pending_inventory"; then
+            rm -f "$inventory_stage" || true
+            inventory_write_failed
+          fi
+          prior_inventory="$pending_inventory"
           if [ ! -e /var/lib/aryaos/gutcheck-migration/prior-aos-services ]; then
             if grep '^AOS_SERVICES=' "$aryaos_config" > /var/lib/aryaos/gutcheck-migration/prior-aos-services; then
               :
@@ -475,7 +509,9 @@ PY
           inventory_committed=1
         fi
         touch /var/lib/aryaos/gutcheck-migration/complete || inventory_write_failed
-        if [ -n "$prior_inventory" ]; then rm -f "$prior_inventory"; fi
+        if [ -n "$prior_inventory" ]; then
+          rm -f "$prior_inventory" || inventory_write_failed
+        fi
       fi
     fi
 

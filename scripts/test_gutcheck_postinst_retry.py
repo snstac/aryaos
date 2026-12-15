@@ -23,6 +23,7 @@ class CutoverReplay(unittest.TestCase):
             migrate.chmod(0o700)
             site = root / "site"
             site.write_text((inventory if isinstance(inventory, str) else 'AOS_SERVICES="cotbridge lincot"\n') if inventory else 'OTHER=keep\n')
+            original_bytes = site.read_bytes()
             legacy = root / "legacy"
             legacy.write_text("ENABLED=1\n")
             candidate = root / "candidate"
@@ -45,8 +46,19 @@ class CutoverReplay(unittest.TestCase):
 set -e
 sleep() { :; }
 touch() {
-  if [ "$FAILURE" = marker ] && [ "$1" = "$FIXTURE/snapshot/complete" ]; then return 29; fi
+  case "$FAILURE:$1" in
+    marker_cleanup:"$FIXTURE/snapshot/complete") command touch "$1"; return 29 ;;
+    marker:"$FIXTURE/snapshot/complete"|marker_restore:"$FIXTURE/snapshot/complete") return 29 ;;
+  esac
   command touch "$@"
+}
+rm() {
+  if [ "$FAILURE" = marker_cleanup ] && [ "$1" = -f ] && [ "$2" = "$FIXTURE/snapshot/complete" ]; then return 31; fi
+  command rm "$@"
+}
+mv() {
+  if [ "$FAILURE" = marker_restore ] && [ "$1" = -f ] && [ "$3" = "$FIXTURE/site" ]; then return 32; fi
+  command mv "$@"
 }
 python3() {
   if [ "$FAILURE" = inventory_write ] && [ "${2:-}" = "$FIXTURE/site" ]; then return 27; fi
@@ -96,6 +108,29 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                 self.assertEqual(cleared.returncode, 0, cleared.stderr)
                 self.assertFalse((snapshot / "prior-systemd").exists())
             first = invoke()
+            if failure in ("marker_cleanup", "marker_restore"):
+                self.assertNotEqual(first.returncode, 0)
+                self.assertEqual((root / "publisher").read_text().strip(), "lincot")
+                self.assertEqual((root / "enabled").read_text().strip(), prior_enabled)
+                self.assertFalse((root / "gutcheck-runtime").exists())
+                pending = root / "site.gutcheck-pending"
+                if failure == "marker_restore":
+                    self.assertTrue(pending.exists(), "original preimage must remain discoverable")
+                    self.assertEqual(pending.read_bytes(), original_bytes)
+                else:
+                    self.assertEqual(site.read_bytes(), original_bytes)
+                    self.assertTrue((snapshot / "complete").exists())
+                    self.assertEqual(pending.read_bytes(), original_bytes)
+                env["FAILURE"] = "marker"
+                retry = invoke()
+                self.assertNotEqual(retry.returncode, 0)
+                self.assertEqual(site.read_bytes(), original_bytes)
+                self.assertFalse(pending.exists())
+                env["FAILURE"] = "none"
+                self.assertEqual(invoke().returncode, 0)
+                self.assertTrue((snapshot / "complete").exists())
+                self.assertFalse(pending.exists())
+                return
             self.assertEqual(list(root.glob('site.gutcheck-prior.*')), [], 'temporary inventory must be removed')
             if failure == "rollback":
                 self.assertEqual(first.returncode, 0, first.stderr)
@@ -219,6 +254,16 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
         for inventory in ('AOS_SERVICES="cotbridge lincot gutcheck"\n', False):
             with self.subTest(inventory=inventory):
                 self.replay("marker", inventory=inventory, prior_enabled="enabled-runtime")
+
+    def test_marker_cleanup_failure_still_restores_publisher_and_inventory(self):
+        for inventory in ('AOS_SERVICES="cotbridge lincot gutcheck"\n', False):
+            with self.subTest(inventory=inventory):
+                self.replay("marker_cleanup", inventory=inventory, prior_enabled="enabled-runtime")
+
+    def test_failed_restore_rename_preserves_preimage_across_retry(self):
+        for inventory in ('AOS_SERVICES="cotbridge lincot gutcheck"\n', False):
+            with self.subTest(inventory=inventory):
+                self.replay("marker_restore", inventory=inventory, prior_enabled="enabled-runtime")
 
     def test_failed_start_retires_runtime_gutcheck_enablement(self):
         self.replay("activation", prior_enabled="enabled-runtime")
