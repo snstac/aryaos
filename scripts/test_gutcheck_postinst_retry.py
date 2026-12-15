@@ -313,6 +313,80 @@ new_aos_services='AOS_SERVICES="cotbridge gutcheck"'
                                  (original + '\n' if original is not None else ''))
                 self.assertFalse((snapshot / 'complete').exists())
 
+    def test_manual_rollback_restores_assignment_after_unterminated_comment(self):
+        source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            snapshot = root / "snapshot"
+            snapshot.mkdir()
+            (snapshot / "prior-systemd").write_text("enabled\nactive\n")
+            (snapshot / "prior-lincot").write_text("test\n")
+            (snapshot / "complete").touch()
+            saved = b'AOS_SERVICES="cotbridge lincot"'
+            (snapshot / "prior-aos-services").write_bytes(saved + b"\n")
+            site = root / "site"
+            site.write_bytes(b'OTHER=keep\nAOS_SERVICES="cotbridge gutcheck"\n# no final newline')
+            for old, new in (("/var/lib/aryaos/gutcheck-migration", str(snapshot)),
+                             ("/etc/aryaos/aryaos-config.txt", str(site)),
+                             ("/etc/default/lincot", str(root / "legacy")),
+                             ("/etc/default/gutcheck", str(root / "candidate"))):
+                source = source.replace(old, new)
+            manager = 'id() { printf "0\\n"; }\nsystemctl() { :; }\ninstall() { :; }\n'
+            result = subprocess.run(['sh', '-c', manager + source], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([row for row in site.read_bytes().splitlines()
+                              if row.startswith(b'AOS_SERVICES=')], [saved])
+            self.assertFalse((snapshot / "complete").exists())
+
+    def test_failed_rollback_preserves_candidate_boot_policy(self):
+        source = (POSTINST.parents[2] / "shared_files/aryaos/aryaos-gutcheck-rollback").read_text()
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                snapshot = root / "snapshot"
+                snapshot.mkdir()
+                (snapshot / "prior-systemd").write_text("disabled\nactive\n")
+                (snapshot / "prior-lincot").write_text("test\n")
+                (snapshot / "complete").touch()
+                unit = root / "usr/lib/systemd/system/gutcheck.service"
+                unit.parent.mkdir(parents=True)
+                unit.write_text("[Unit]\nDescription=Fixture\n[Service]\nExecStart=/bin/true\n"
+                                "[Install]\nWantedBy=multi-user.target\n")
+                link = root / "etc/systemd/system/multi-user.target.wants/gutcheck.service"
+                if enabled:
+                    initial = subprocess.run(["systemctl", f"--root={tmp}", "enable", "gutcheck.service"],
+                                             capture_output=True, text=True)
+                    self.assertEqual(initial.returncode, 0, initial.stderr)
+                (root / "publisher").write_text("gutcheck\n")
+                script = source
+                for old, new in (("/var/lib/aryaos/gutcheck-migration", str(snapshot)),
+                                 ("/etc/aryaos/aryaos-config.txt", str(root / "site")),
+                                 ("/etc/default/lincot", str(root / "legacy")),
+                                 ("/etc/default/gutcheck", str(root / "candidate"))):
+                    script = script.replace(old, new)
+                manager = '''id() { printf '0\\n'; }
+install() { :; }
+systemctl() {
+  case "$*" in
+    'is-enabled gutcheck.service'|'is-enabled --quiet gutcheck.service')
+      command systemctl --root="$FIXTURE" is-enabled gutcheck.service 2>/dev/null ;;
+    'enable gutcheck.service'|'disable gutcheck.service'|'disable --runtime gutcheck.service')
+      command systemctl --root="$FIXTURE" "$@" ;;
+    'stop gutcheck.service') printf 'none\\n' > "$FIXTURE/publisher" ;;
+    'start lincot.service') return 88 ;;
+    'is-active --quiet lincot.service') return 1 ;;
+    'start gutcheck.service') printf 'gutcheck\\n' > "$FIXTURE/publisher" ;;
+    'is-active --quiet gutcheck.service') [ "$(cat "$FIXTURE/publisher")" = gutcheck ] ;;
+  esac
+}
+'''
+                result = subprocess.run(['sh', '-c', manager + script],
+                                        env=dict(os.environ, FIXTURE=tmp), capture_output=True, text=True)
+                self.assertEqual(result.returncode, 88, result.stderr)
+                self.assertEqual((root / "publisher").read_text().strip(), "gutcheck")
+                self.assertEqual(link.is_symlink(), enabled)
+                self.assertTrue((snapshot / "complete").exists())
+
     def test_atomic_inventory_replace_failure_keeps_original_bytes(self):
         source = POSTINST.read_text()
         start = source.index("import os\nfrom pathlib import Path", source.index('if ! python3 - "$aryaos_config"'))
