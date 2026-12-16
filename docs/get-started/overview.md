@@ -47,7 +47,7 @@ flowchart LR
     subgraph AryaOS box
         ADSB[adsbcot]
         DRONE[dronecot]
-        LIN[lincot / gpscot]
+        LIN[lincot]
         HUB{{COTBridge hub<br/>127.0.0.1:28087}}
         ADSB --> HUB
         DRONE --> HUB
@@ -90,7 +90,8 @@ Pick a [device role](../config/device-roles.md) in the web console. AryaOS enabl
 |-------|----------------------|
 | **OS** | Debian-based, hardened, arm64 image for Raspberry Pi 3/4/5 |
 | **Sensors** | ADS-B, UAT, Remote ID, DJI DroneID, and GNSS |
-| **Gateways** | ADSBCOT, DroneCOT, LINCOT, GPSCOT, and COTBridge |
+| **Gateways** | ADSBCOT, DroneCOT, LINCOT, and COTBridge |
+| **Docker** | Installed but off by default. To start it now and at boot, run `sudo systemctl enable --now docker.service`. |
 | **Admin** | Cockpit and the AryaOS Site page |
 | **Networking** | Ethernet, Wi-Fi, Tailscale, and firewalld |
 | **Ops** | One-click updates, redacted support bundles, and SBOMs |

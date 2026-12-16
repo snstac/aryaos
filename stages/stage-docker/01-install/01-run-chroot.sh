@@ -17,3 +17,6 @@
 
 id pi && usermod -aG docker pi
 usermod -aG docker node-red
+
+# Leave the units installed and unmasked so the operator can opt in.
+systemctl disable docker.service docker.socket containerd.service

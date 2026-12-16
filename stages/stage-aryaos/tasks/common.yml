@@ -135,6 +135,8 @@
     - aryaos-time-refresh.path
     - aryaos-time-refresh.timer
     - aryaos-web-tls-init.service
+    - aryaos-web-tls-apply.service
+    - aryaos-web-tls-init.timer
   notify: Reload systemd
 
 - name: Install AryaOS chrony policy
@@ -277,6 +279,7 @@
     - aryaos-time-ready.target
     - aryaos-time-refresh.timer
     - aryaos-web-tls-init.service
+    - aryaos-web-tls-init.timer
 
 - name: Disable storm-prone event-driven time refresh
   ansible.builtin.systemd:

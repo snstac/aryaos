@@ -9,7 +9,6 @@ sensor_apt_packages:
   - python3-asyncinotify
   - aircot
   - cotbridge
-  - gpscot
   - adsbcot
   # Install the decoder and admin plugin on every appliance; capability
   # selection controls whether they run. A UAS-only box must still be able to
@@ -24,6 +23,5 @@ sensor_apt_packages:
   - cockpit-lincot
   - cockpit-dronecot
   - cockpit-cotbridge
-  - cockpit-gpscot
   # cockpit-aryaos — the "AryaOS Site" page: site-wide COT_URL + TAK TLS certs.
   - cockpit-aryaos

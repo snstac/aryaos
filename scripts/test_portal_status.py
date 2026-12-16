@@ -25,6 +25,54 @@ with mock.patch.object(sys, "path", [str(Path(__file__).parents[1] / "shared_fil
 
 
 class CapabilitiesResponseTestCase(unittest.TestCase):
+    def test_relay_radios_do_not_report_sensor_decoders_down(self):
+        with mock.patch.object(PORTAL, "read_capabilities", return_value=[]), mock.patch.object(
+            PORTAL, "SYSTEMCTL", sys.executable
+        ), mock.patch.object(PORTAL, "run", return_value=("inactive", 3, "")):
+            devices = []
+            PORTAL._gather_sdr_services(devices)
+        self.assertFalse(any(dev["state"] == "down" for dev in devices))
+
+    def test_adsbee_air_without_uat_does_not_report_dump978_down(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "aryaos-config.txt"
+            config.write_text(
+                'ARYAOS_CAPABILITIES="adsb rid"\n'
+                'ARYAOS_ADSB_1090_SOURCE="adsbee"\n', encoding="utf-8"
+            )
+            with mock.patch.object(PORTAL, "SITE_CONFIG", config), mock.patch.object(
+                PORTAL, "SYSTEMCTL", sys.executable
+            ), mock.patch.object(PORTAL, "run", return_value=("inactive", 3, "")) as run:
+                devices = []
+                PORTAL._gather_sdr_services(devices)
+        self.assertEqual([(dev["label"], dev["state"]) for dev in devices],
+                         [("readsb", "down")])
+        run.assert_called_once_with([sys.executable, "is-active", "readsb"], timeout=2)
+
+    def test_adsbee_air_with_explicit_uat_still_reports_dump978_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "aryaos-config.txt"
+            config.write_text(
+                'ARYAOS_CAPABILITIES="adsb uat rid"\n'
+                'ARYAOS_ADSB_1090_SOURCE="adsbee"\n', encoding="utf-8"
+            )
+            with mock.patch.object(PORTAL, "SITE_CONFIG", config), mock.patch.object(
+                PORTAL, "SYSTEMCTL", sys.executable
+            ), mock.patch.object(PORTAL, "run", return_value=("inactive", 3, "")):
+                devices = []
+                PORTAL._gather_sdr_services(devices)
+        self.assertEqual([(dev["label"], dev["state"]) for dev in devices],
+                         [("dump978-fa", "down"), ("readsb", "down")])
+
+    def test_in_role_radio_failure_is_still_reported(self):
+        with mock.patch.object(PORTAL, "read_capabilities", return_value=["adsb", "uat"]), mock.patch.object(
+            PORTAL, "SYSTEMCTL", sys.executable
+        ), mock.patch.object(PORTAL, "run", return_value=("inactive", 3, "")):
+            devices = []
+            PORTAL._gather_sdr_services(devices)
+        self.assertEqual({dev["label"] for dev in devices if dev["state"] == "down"},
+                         {"readsb", "dump978-fa"})
+
     def test_target_only_exposes_public_multicast(self):
         mesh = "udp+wo://239.2.3.1:6969"
         self.assertEqual(self.cgi_response(None, mesh).get("cot_target"), {

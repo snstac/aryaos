@@ -15,7 +15,7 @@ flowchart LR
   subgraph feeders[Local feeders]
     a[adsbcot]
     c[dronecot]
-    d[lincot / gpscot / ...]
+    d[lincot / air feeders]
   end
   feeders -->|udp+wo://127.0.0.1:28087| hub[(COTBridge hub)]
   hub -->|lane: site-output| out[Primary site destination<br/>Mesh SA or TAK Server]

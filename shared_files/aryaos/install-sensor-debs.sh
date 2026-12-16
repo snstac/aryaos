@@ -46,7 +46,6 @@ PYTAK_TOOLS = {
     "cotbridge",
     "djicot",
     "dronecot",
-    "gpscot",
     "inrcot",
     "lincot",
     "pulsecot",

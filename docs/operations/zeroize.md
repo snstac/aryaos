@@ -38,11 +38,9 @@ These operations are best effort.
 The free-space overwrite is the slow step - the command prints *"overwriting
 free space (this can take a while)..."* while it runs. This message does not verify erasure.
 
-!!! note "First login after zeroize"
-    Use the published AryaOS bootstrap password and immediately choose a new
-    password when prompted. Zeroize targets the local credentials and SSH key files listed above.
-
 ## How to run it
+
+Before you start, make sure that you have local access. Zeroize can remove remote access even if it keeps saved networks.
 
 === "In Cockpit (recommended)"
 
@@ -83,6 +81,24 @@ free space (this can take a while)..."* while it runs. This message does not ver
     | `--keep-network` | Skips removal of saved connections and the hotspot password. Saved passwords can remain. |
     | `--service` | Direct shell use skips the interactive warning and confirmation prompt. Cockpit confirms separately. The same retention warning applies to any service-mode run. |
     | `--no-reboot` | Runs Zeroize without its final restart request. |
+
+## Check the device after Zeroize
+
+An accepted request, a restart, or a successful sign-in does not verify that Zeroize removed data.
+Do not start Zeroize again if you cannot tell whether the first request ran.
+
+If the device starts again and you must return it to service:
+
+1. At a local console, check for a sign-in prompt.
+2. If the device prompts for a new password, set a new password.
+   For bootstrap sign-in, see [First boot & first login](../get-started/first-boot.md).
+3. Before you use remote access again, verify the device identity and its keys or certificate through a trusted method.
+   Zeroize can change the hostname, SSH host keys, and web certificate.
+4. If startup or access fails, see [Troubleshooting](../troubleshooting.md).
+
+Do not bypass a browser certificate warning or an SSH host key warning to regain access.
+
+Do not restore a backup onto a device that you intend to decommission. A restore can put credentials back on the device.
 
 ## Zeroize vs. factory reset
 

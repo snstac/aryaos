@@ -56,7 +56,7 @@ for svc in lincot aircot; do
 	add_environment_file "${svc}" "/etc/default/${svc}"
 	install_after_cotbridge "${svc}"
 done
-for svc in adsbcot gpscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install_after_cotbridge "${svc}"
 done
 

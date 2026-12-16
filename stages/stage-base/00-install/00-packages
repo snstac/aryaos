@@ -19,8 +19,6 @@ libboost-program-options-dev
 libboost-regex-dev
 libboost-system-dev
 libpq-dev
-librtlsdr-dev
-libsoapysdr-dev
 libssl-dev
 lighttpd
 make
@@ -34,9 +32,7 @@ python3-setuptools
 python3-yaml
 rtl-sdr
 soapysdr-module-rtlsdr
-soapysdr-module-lms7
-soapysdr-module-remote
-limesuite
+soapysdr0.8-module-rtlsdr
 socat
 sudo
 ssl-cert

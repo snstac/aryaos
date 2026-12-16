@@ -10,7 +10,7 @@ AryaOS selects dongles by a serial string written to each dongle's EEPROM:
 
 | Serial | Band | Consumer |
 |--------|------|----------|
-| `stx:1090:0` | ADS-B 1090 MHz | `readsb` or `dump1090-fa` |
+| `stx:1090:0` | ADS-B 1090 MHz | `readsb` |
 | `stx:978:0` | UAT 978 MHz | `dump978-fa` |
 
 The UAT serial is the value of [`ARYAOS_UAT_978_DEVICE`](./site-config.md#ads-b-radios) in the site config (default `stx:978:0`).
@@ -40,33 +40,13 @@ You can list dongles and write new serials from the web console or the CLI.
     Under the hood the helper enumerates with `rtl_test` and writes with `rtl_eeprom`. See [CLI helpers](../reference/cli-helpers.md).
 
 !!! danger "Replug the dongle after writing a serial"
-    Writing a serial **stops the SDR services** that were using the device (`readsb`, `dump1090-fa`, `dump978-fa`), writes the EEPROM, then restarts the ones that were running. **The new serial is not visible until you physically replug the dongle (or reboot)**, then rescan. This is a hardware limitation of RTL-SDR EEPROM writes.
+    Writing a serial **stops the SDR services** that were using the device (`readsb`, `dump978-fa`), writes the EEPROM, then restarts the ones that were running. **The new serial is not visible until you physically replug the dongle (or reboot)**, then rescan. This is a hardware limitation of RTL-SDR EEPROM writes.
 
 ## Choosing the 1090 MHz decoder
 
-AryaOS runs exactly **one** 1090 MHz decoder at a time:
-
-- **readsb** (image default) - rebuilt with RTL-SDR, SoapySDR (Airspy and other Soapy devices), and native HackRF support.
-- **dump1090-fa** (FlightAware) - RTL-SDR.
-
-Both decoders write the same unified JSON feed at `/run/adsb/aircraft.json` (directory set by `ARYAOS_ADSB_JSON_DIR`), and `adsbcot` always reads that path. **You never change `adsbcot`'s feed when switching decoders.**
-
-Selecting the decoder is a two-part operation today:
-
-1. **Record the choice.** Set the **ADS-B decoder** drop-down on the [AryaOS Site page](../admin/aryaos-site.md#tak-destination) (writes `ARYAOS_ADSB_DECODER` = `readsb` or `dump1090_fa`).
-2. **Switch the services.** Setting the key alone does not start or stop systemd units. **Re-apply the [device role](./device-roles.md)** - the role logic enables the selected decoder and disables the other.
-
-=== "Via role re-apply (recommended)"
-    After changing the decoder drop-down, open the [Device role](../admin/aryaos-site.md#device-role) card and press **Apply role** again. The role enables the chosen decoder and disables the unused one.
-
-=== "Manual service switch"
-    ```bash
-    # Example: switch to dump1090-fa
-    sudo systemctl disable --now readsb
-    sudo systemctl enable --now dump1090-fa
-    sudo systemctl restart adsbcot   # no FEED_URL change needed
-    ```
-    Reverse the steps to return to readsb.
+Stock Air uses `readsb` for 1090 MHz. Choose an RTL-SDR or an [ADSBee](adsbee.md) as the source.
+For a separate 978 MHz receiver, use an RTL-SDR with `dump978-fa`.
+Airspy, HackRF, LimeSDR, and bladeRF are not stock Air receiver options.
 
 ## Multi-SDR setups
 
@@ -86,7 +66,6 @@ service state. Use it to confirm that AryaOS detects a dongle.
 Fine-tuning such as gain and frequency correction (PPM) is **not** exposed in the Radios card today. That card manages serials only. These live in the decoder's own config file:
 
 - **readsb** - `/etc/default/readsb` (`RECEIVER_OPTIONS`, `DECODER_OPTIONS`)
-- **dump1090-fa** - `/etc/default/dump1090-fa`
 - **dump978-fa** - `/etc/default/dump978-fa`
 
 Edit them with Cockpit's file editor or over SSH. Then run `sudo systemctl restart <decoder>`.
@@ -121,11 +100,8 @@ sudo aryaos-sdr task 1 off          # idle the SDR
 ```
 
 !!! info "SoapySDR receivers"
-    `aryaos-sdr` enumerates and tasks **any SoapySDR device** - RTL-SDR, **Airspy**,
-    HackRF, LimeSDR - via `SoapySDRUtil`, not only RTL dongles. `list` reports each
-    device's **driver** and **serial**. Tasking builds the right decoder invocation
-    (native `rtlsdr`, or `--device-type soapysdr driver=<drv>` for the rest).
-    UAT needs an RTL-SDR supported by `dump978-fa`.
+    `aryaos-sdr list` shows the driver and serial of each detected RTL-SDR.
+    When you assign `uat`, `dump978-fa` uses the RTL-SDR SoapySDR module.
 - The job is **persisted** (`/etc/aryaos/sdr-tasks`) and re-applied at boot,
   mapping the dongle by serial so it survives enumeration changes.
 - A **role apply** (`aryaos-role set ...`) is authoritative and **clears** per-dongle
@@ -136,7 +112,7 @@ To hand the dongle to a remote operator instead of decoding locally, see
 
 ## See also
 
-- [Device roles](./device-roles.md) - how a role apply switches decoders
+- [Device roles](./device-roles.md) - how a role apply controls decoder services
 - [Aircraft (ADS-B)](../deploy/air-adsb.md) - deploying the aircraft pipeline
 - [Network SDR sharing](network-sdr.md) - serve a dongle over the net
 - [CLI helpers](../reference/cli-helpers.md) - `aryaos-sdr`

@@ -34,7 +34,7 @@ def _extract_migration_snippet():
     block out of the real shipped postinst (not a hand-copied duplicate)."""
     text = POSTINST.read_text(encoding="utf-8")
     start = text.index('configured_role="$(sed -n')
-    end = text.index("\n      esac\n", start) + len("\n      esac\n")
+    end = text.index("      # Older discovery releases", start)
     return text[start:end]
 
 
@@ -182,6 +182,22 @@ class ConfigureCapabilitiesTestCase(unittest.TestCase):
         self.assertIn('ARYAOS_CAPABILITIES="adsb rid"', self.config.read_text())
         self.assertIn("enable --now dronecot-dronescout\n", units)
         self.assertIn("disable --now dronecot-dji\n", units)
+
+
+    def test_legacy_1090_decoder_switches_to_readsb_before_reapply(self):
+        for old in ('dump1090_fa', '"dump1090_fa"', "'dump1090_fa'"):
+            with self.subTest(old=old):
+                self.log.unlink(missing_ok=True)
+                self.config.write_text('ARYAOS_CAPABILITIES="adsb rid"\n'
+                                       f'ARYAOS_ADSB_DECODER={old}\nSENSOR_BEACON=0\n')
+                _, units = self.run_configure()
+                self.assertIn('ARYAOS_ADSB_DECODER=readsb\n', self.config.read_text())
+                self.assertIn('ARYAOS_CAPABILITIES="adsb rid"\n', self.config.read_text())
+                self.assertIn('SENSOR_BEACON=0\n', self.config.read_text())
+                self.assertLess(units.index('disable --now dump1090-fa.service\n'),
+                                units.index('enable --now readsb\n'))
+                self.log.unlink()
+                self.assertNotIn('dump1090-fa', self.run_configure()[1])
 
 
 class LegacyMigrationCapsTestCase(unittest.TestCase):

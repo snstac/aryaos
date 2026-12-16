@@ -15,11 +15,17 @@
 #
 
 
-# Set SDR Serial for dump1090 & dump978
-DUMP1090_RECEIVER_SERIAL="stx:1090:0"
-sed --follow-symlinks -i -E -e "s/RECEIVER_SERIAL.*/RECEIVER_SERIAL=$DUMP1090_RECEIVER_SERIAL/" /etc/default/dump1090-fa
 DUMP978_RECEIVER_SERIAL="stx:978:0"
 sed --follow-symlinks -i -E -e "s/driver=rtlsdr /driver=rtlsdr,serial=$DUMP978_RECEIVER_SERIAL /" /etc/default/dump978-fa
+
+# Check the vendor CLI and load the RTL factory without opening a receiver.
+DUMP978_RC=0
+DUMP978_HELP="$(/usr/bin/dump978-fa --help 2>&1)" || DUMP978_RC=$?
+# FlightAware exits 64 (EXIT_NO_RESTART) after printing help.
+[[ "${DUMP978_RC}" == 64 || "${DUMP978_RC}" == 0 ]] || { echo "dump978-fa --help failed (${DUMP978_RC}): ${DUMP978_HELP}" >&2; exit 1; }
+grep -qE '(^|[[:space:]])--sdr([=[:space:]]|$)' <<< "${DUMP978_HELP}" || { echo "dump978-fa missing --sdr" >&2; exit 1; }
+SOAPY_INFO="$(SoapySDRUtil --info)"
+grep -qE '^Available factories[.]+[[:space:]]+rtlsdr[[:space:]]*$' <<< "${SOAPY_INFO}" || { echo "Expected only the RTL-SDR Soapy factory" >&2; exit 1; }
 
 # readsb: Debian trixie apt package lacks RTL/Soapy; rebuild with portable arm64 flags + SDR backends.
 # readsb from the snstac apt repo (3.16.x, built with RTL-SDR/SoapySDR/HackRF —
@@ -45,11 +51,9 @@ grep -q '^ADSB_JSON=' /etc/default/readsb 2>/dev/null && \
 # tar1090
 bash /usr/src/tar1090-install.sh
 
-# adsbcot FEED_URL — same path for readsb and dump1090-fa (/run/adsb/aircraft.json).
+# adsbcot reads the readsb aircraft JSON at /run/adsb/aircraft.json.
 sed --follow-symlinks -i -E -e "s/FEED_URL.*/FEED_URL=file:\/\/\/run\/adsb\/aircraft.json/" /etc/default/adsbcot
 
-# 1090 MHz decoder enablement (mutually exclusive). Default readsb; export ARYAOS_ADSB_DECODER_DEFAULT=dump1090_fa to match vars.yml.
-ARYAOS_ADSB_DECODER_DEFAULT="${ARYAOS_ADSB_DECODER_DEFAULT:-readsb}"
 ARYAOS_PROFILE="${ARYAOS_PROFILE:-rpi}"
 
 # Remove # from the line containing FEED_URL in /etc/default/adsbcot
@@ -64,12 +68,8 @@ sed --follow-symlinks -i -E -e "s/^# (FEED_URL.*)/\1/" /etc/default/adsbcot
 
 systemctl daemon-reload || true
 if [[ "${ARYAOS_PROFILE}" == "uas" ]]; then
-	systemctl disable --now adsbcot.service readsb.service dump1090-fa.service dump978-fa.service 2>/dev/null || true
-elif [[ "${ARYAOS_ADSB_DECODER_DEFAULT}" == "dump1090_fa" ]]; then
-	systemctl disable --now readsb.service 2>/dev/null || true
-	systemctl enable dump1090-fa.service 2>/dev/null || true
+	systemctl disable --now adsbcot.service readsb.service dump978-fa.service 2>/dev/null || true
 else
-	systemctl disable --now dump1090-fa.service 2>/dev/null || true
 	systemctl enable readsb.service 2>/dev/null || true
 fi
 
