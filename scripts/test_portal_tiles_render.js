@@ -102,3 +102,13 @@ test('an up member with absent and unavailable members reads ACTIVE, not a fract
   assert.doesNotMatch(tile.value.textContent, /\d+\/\d+/);
   assert.equal(stateOf(tile), 'ok');
 });
+
+test('an unrelated up feeder does not count toward a down UAS feeder', async () => {
+  const tile = await renderUas([
+    {id: 'aiscot', state: 'up'},
+    {id: 'dronecot', state: 'down'},
+  ]);
+  assert.equal(tile.value.textContent, 'DOWN');
+  assert.doesNotMatch(tile.value.textContent, /\d+\/\d+/);
+  assert.equal(stateOf(tile), 'bad');
+});
