@@ -1141,19 +1141,28 @@ def read_capabilities():
     return caps if all(cap in KNOWN_CAPABILITIES for cap in caps) else []
 
 
-def public_cot_target():
-    """Show only the well-known multicast URI on the public portal."""
+def public_cot_target_status():
+    """Expose only the Mesh target or a destination-free configuration state."""
     cfg = configparser.RawConfigParser()
     lane = "lane:site-output"
     try:
         cfg.read(COTBRIDGE_INI, encoding="utf-8")
         if not cfg.getboolean(lane, "enabled", fallback=False):
-            return None
+            return "unset", None
         url = cfg.get(lane, "egress_cot_url", fallback="")
+        if not url.strip():
+            return "unknown", None
+        label = target_label(url, mesh_only=True)
     except (OSError, ValueError, configparser.Error):
-        return None
-    label = target_label(url, mesh_only=True)
-    return {"url": url, "label": label} if label else None
+        return "unknown", None
+    if label:
+        return "public", {"url": url, "label": label}
+    return "not_shown", None
+
+
+def public_cot_target():
+    """Retain the public Mesh-only target interface for existing callers."""
+    return public_cot_target_status()[1]
 
 
 def main():
@@ -1234,7 +1243,8 @@ def main():
     sys.stdout.write("X-Content-Type-Options: nosniff\r\n")
     sys.stdout.write("Referrer-Policy: no-referrer\r\n")
     sys.stdout.write("\r\n")
-    target = public_cot_target()
+    state, target = public_cot_target_status()
+    data["cot_target_state"] = state
     if target:
         data["cot_target"] = target
     json.dump(data, sys.stdout, separators=(",", ":"))
