@@ -202,6 +202,16 @@ class MainLoopTests(unittest.TestCase):
         # The later 2025-07-01 report was never read.
         self.assertIn("2025-07-01", proc.stdout.read())
 
+    def test_unlisted_report_class_is_rejected_despite_valid_fix_fields(self):
+        # GST carries all fix fields; the helper must still wait for a TPV report.
+        unlisted = tpv(**{"class": "GST", "time": "2025-07-01T00:00:00Z"})
+        proc = FakeProc([unlisted, tpv()], returncode=None)
+        result = self.run_main(proc, ["--dry-run"])
+        result.set.assert_called_once_with(FIX, True)
+        result.run.assert_not_called()
+        self.assertEqual(result.out, f"would set system clock to {FIX.isoformat()} (delta 3600.000s)\n")
+        self.assertEqual(result.err, "")
+
     def test_malformed_mode_is_treated_as_no_fix(self):
         for mode in ("fix", "", [3], {"value": 3}, "2.5"):
             with self.subTest(mode=mode):
