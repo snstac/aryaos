@@ -8,7 +8,7 @@
 #                              restart the consumers that were running.
 #
 # Backend for the "Radios" card in Cockpit -> AryaOS Site (cockpit-aryaos).
-# AryaOS serial conventions: stx:1090:0 (readsb/dump1090), stx:978:0 (UAT,
+# AryaOS serial conventions: stx:1090:0 (readsb), stx:978:0 (UAT,
 # ARYAOS_UAT_978_DEVICE). A replug or reboot is required before the new
 # serial is visible to consumers.
 #
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 # Units that claim SDR devices; stopped/restarted around EEPROM writes / shares.
-SDR_UNITS="readsb dump1090-fa dump978-fa ais-catcher aryaos-ais-sdr"
+SDR_UNITS="readsb dump978-fa ais-catcher aryaos-ais-sdr"
 SERIAL_RE='^[A-Za-z0-9:._-]{1,32}$'
 
 usage() {
@@ -170,6 +170,10 @@ share_sdr() {
 		echo "aryaos-sdr: INDEX must be a number" >&2
 		exit 2
 	fi
+	if [[ "${mode}" == soapy && ! -x /usr/bin/SoapySDRServer ]]; then
+		echo "aryaos-sdr: SoapyRemote is not installed on stock Air." >&2
+		return 1
+	fi
 	local unit
 	for unit in ${SDR_UNITS}; do
 		systemctl is-active --quiet "${unit}" 2>/dev/null && systemctl stop "${unit}"
@@ -284,7 +288,7 @@ _set_ais_device() {  # driver serial
 
 _start_job() {  # driver serial index job
 	local driver="$1" serial="$2" index="$3" job="$4"
-	systemctl stop readsb dump1090-fa dump978-fa aryaos-ais-sdr "ais-catcher-rtl@${index}.service" "aryaos-rtltcp@${index}.service" "aryaos-direwolf@${index}.service" aprscot >/dev/null 2>&1 || true
+	systemctl stop readsb dump978-fa aryaos-ais-sdr "ais-catcher-rtl@${index}.service" "aryaos-rtltcp@${index}.service" "aryaos-direwolf@${index}.service" aprscot >/dev/null 2>&1 || true
 	case "${job}" in
 		adsb) _set_readsb_device "${driver}" "${serial}"; systemctl start readsb ;;
 		uat)

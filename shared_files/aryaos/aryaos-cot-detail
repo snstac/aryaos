@@ -17,7 +17,6 @@ import xml.etree.ElementTree as ET
 
 SERVICES = (
     "cotbridge",
-    "gpscot",
     "lincot",
     "gutcheck",
     "adsbcot",
@@ -495,7 +494,6 @@ DECODERS = {
     "dronecot-wifi": "wifi-rid",
     "dronecot-ble": "ble-rid",
     "lincot": "sys",
-    "gpscot": "gps",
     "sikw00fcot": "sik",
 }
 

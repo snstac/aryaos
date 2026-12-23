@@ -253,7 +253,10 @@
     setGpsStatusPill(g);
     showGpsErr(g.error || "");
 
-    set("aos-gps-fix", g.fix_type != null ? g.fix_type : "—");
+    var mode = Number(g.mode);
+    var hasFix = g.ok === true && (mode === 2 || mode === 3);
+    set("aos-gps-fix", mode === 3 ? "3D fix" : mode === 2 ? "2D fix" :
+      mode === 1 ? "No position fix" : "Unknown");
     var la = fmtNum(g.lat, 6);
     var lo = fmtNum(g.lon, 6);
     var posEl = document.getElementById("aos-gps-pos");
@@ -287,7 +290,7 @@
     }
     set("aos-gps-sats", satTxt);
 
-    set("aos-gps-time", g.time || "—");
+    set("aos-gps-time", hasFix ? (g.time || "—") : "—");
 
     var tr = fmtNum(g.track_deg, 1);
     var sp = fmtNum(g.speed_mps, 2);
@@ -537,10 +540,6 @@
       err.textContent = "";
     }
     if (!n || n.ok === false) {
-      if (err) {
-        err.textContent = n && n.error ? n.error : "Neighbor cache unavailable.";
-        err.classList.remove("uk-hidden");
-      }
       empty.textContent = "No AryaOS neighbor data available.";
       empty.classList.remove("uk-hidden");
       table.classList.add("uk-hidden");

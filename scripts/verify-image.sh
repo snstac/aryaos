@@ -149,9 +149,9 @@ else
 fi
 
 if bash "$(dirname "${BASH_SOURCE[0]}")/verify-air-image.sh" "$MNT"; then
-	ok "stock Air package and file inventory"
+	ok "stock Air package and file inventory; Docker installed and disabled"
 else
-	fail "stock Air package or file inventory failed"
+	fail "stock Air inventory or Docker defaults failed"
 fi
 
 require_pkg aryaos-overlay
@@ -316,13 +316,6 @@ require_grep 'id="safe-mode-banner"' /usr/share/cockpit/aryaos/index.html "cockp
 require_grep 'id="card-ipv4ll"' /usr/share/cockpit/aryaos/index.html "cockpit-aryaos IPv4LL MANET fallback card"
 require_grep 'aryaos-ipv4ll' /usr/share/cockpit/aryaos/aryaos.js "cockpit-aryaos IPv4LL helper integration"
 
-# GPSCOT network GPS (package from stage-pytak)
-require_pkg gpscot
-require_path /usr/bin/gpscot
-require_path /lib/systemd/system/gpscot.service
-require_path /etc/default/gpscot
-require_path /usr/share/cockpit/gpscot/manifest.json
-
 # cotbridge cockpit page (ships inside the cotbridge deb >= 0.1.12)
 require_path /usr/share/cockpit/cotbridge/manifest.json
 require_path /etc/cotbridge.ini
@@ -354,8 +347,7 @@ require_pkg cockpit-dronecot
 require_pkg_version cockpit-dronecot 1.3.0
 require_pkg cockpit-cotbridge
 require_pkg_version cockpit-cotbridge 1.2.2
-require_pkg cockpit-gpscot
-require_pkg_version cockpit-aryaos 2.3.1-1
+require_pkg_version cockpit-aryaos 2.3.2-1
 for _drone_page in dji dronescout wifi ble; do
 	require_path "/usr/share/cockpit/dronecot/${_drone_page}.html"
 	require_grep '"path": "'"${_drone_page}"'\.html"' /usr/share/cockpit/dronecot/manifest.json \
@@ -364,8 +356,6 @@ done
 require_pkg dump978-fa
 require_pkg readsb
 require_pkg python3-gps
-require_pkg gpscot
-require_pkg_version gpscot 2.0.1
 require_pkg_version pytak 7.6.0
 require_pkg_version dronecot 2.3.10
 require_unit adsbcot.service
@@ -490,7 +480,18 @@ require_path /etc/systemd/system/multi-user.target.wants/fail2ban.service
 require_grep 'zone=trusted' /etc/NetworkManager/system-connections/aryaos-antsdr.nmconnection "AntSDR link in trusted firewall zone"
 require_path /usr/local/sbin/aryaos-web-tls-init
 require_path /etc/systemd/system/aryaos-web-tls-init.service
+require_path /etc/systemd/system/aryaos-web-tls-apply.service
+require_path /etc/systemd/system/aryaos-web-tls-init.timer
+require_path /etc/systemd/system/timers.target.wants/aryaos-web-tls-init.timer
 require_path /etc/systemd/system/multi-user.target.wants/aryaos-web-tls-init.service
+if [[ -f "${MNT}/etc/lighttpd/ssl/snakeoil-combined.pem" ]]; then
+	seed_hash="$(sha256sum "${MNT}/etc/lighttpd/ssl/snakeoil-combined.pem" | cut -d' ' -f1)"
+	if [[ "$(cat "${MNT}/etc/aryaos/.web-tls-regenerated" 2>/dev/null)" == "factory-seed-v1:${seed_hash}" ]]; then
+		ok "factory TLS seed provenance matches the image certificate"
+	else
+		fail "factory TLS seed provenance is absent or does not match"
+	fi
+fi
 require_grep 'web-tls-regenerated' /usr/local/sbin/aryaos-web-tls-init \
 	"deferred helper mints the per-device web TLS cert"
 require_grep 'aryaos-time-ready.target' /etc/systemd/system/aryaos-web-tls-init.service \
@@ -537,27 +538,25 @@ require_path /usr/local/sbin/aryaos-set-nodered-password
 require_path /usr/local/sbin/aryaos-sdr
 require_path /usr/local/sbin/aryaos-role
 require_pkg rtl-sdr
-# LimeSDR (dragonegg: AryaOS + LimeSDR Mini + GPS) — SoapySDR lms7 driver + tools
-# + SoapyRemote for network SIGINT access (scripts/readsb-use-lime.sh drives ADS-B off it).
-require_pkg soapysdr-module-lms7
-require_pkg limesuite
-require_pkg soapysdr-module-remote
+require_path /usr/bin/rtl_test
+require_path /usr/bin/rtl_eeprom
+require_pkg librtlsdr0
+require_pkg libhackrf0
+require_pkg soapysdr-module-rtlsdr
+require_pkg soapysdr0.8-module-rtlsdr
+require_pkg skyaware978
+require_path /usr/share/skyaware978/html/index.html
+require_path /etc/lighttpd/conf-enabled/89-skyaware978.conf
 
-# Network SDR sharing (aryaos-sdr share): rtl_tcp per-dongle + SoapyRemote, both
-# on-demand and NOT firewalled by default (raw unauthenticated SDR = opt-in).
+# RTL network sharing is on demand and the firewall stays closed by default.
 require_grep 'share INDEX' /usr/local/sbin/aryaos-sdr "aryaos-sdr share subcommand"
 require_unit aryaos-rtltcp@.service
-require_unit aryaos-soapyremote.service
 require_path /etc/firewalld/services/aryaos-rtltcp.xml
-require_path /etc/firewalld/services/aryaos-soapyremote.xml
 # SDR re-tasking (aryaos-sdr task): move a dongle between adsb/uat/ais; RTL-mode
 # AIS via a dedicated unit; persisted jobs re-applied at boot.
 require_grep 'task INDEX' /usr/local/sbin/aryaos-sdr "aryaos-sdr task subcommand"
 require_unit aryaos-sdr-tasks.service
-# Universal SDR (DragonEgg): aryaos-sdr enumerates/tasks any SoapySDR device
-# (Airspy/HackRF/Lime), not just RTL. Generic AIS unit for non-RTL SDRs.
-require_grep 'SoapySDRUtil' /usr/local/sbin/aryaos-sdr "aryaos-sdr universal SoapySDR enumeration"
-require_grep 'device-type soapy' /usr/local/sbin/aryaos-sdr "aryaos-sdr tasks non-RTL SDRs via SoapySDR"
+require_grep 'SoapySDRUtil' /usr/local/sbin/aryaos-sdr "aryaos-sdr SoapySDR enumeration"
 require_pkg soapysdr-tools
 for z in public aryaos-hotspot; do
 	if grep -qsE '<service name="aryaos-(rtltcp|soapyremote|spyserver)"' "${MNT}/etc/firewalld/zones/${z}.xml"; then
@@ -585,13 +584,19 @@ require_grep 'aryaos-serial-assign' /usr/local/sbin/aryaos-serial-hotplug "hotpl
 
 # Lifecycle helpers (Cockpit -> AryaOS Site: backup/restore, factory reset, zeroize)
 require_path /usr/local/sbin/aryaos-config-backup
-require_grep 'make-ssl-cert generate-default-snakeoil --force-overwrite' /usr/local/sbin/aryaos-config-backup "backup restore repairs missing per-device web TLS"
+require_grep '/usr/local/sbin/aryaos-web-tls-init' /usr/local/sbin/aryaos-config-backup "backup restore repairs missing per-device web TLS"
 require_grep 'snakeoil-combined.pem' /usr/local/sbin/aryaos-config-backup "backup restore reinstalls the lighttpd certificate"
 require_path /usr/local/sbin/aryaos-factory-reset
 require_grep '\.capabilities-autodetected' /usr/local/sbin/aryaos-factory-reset "factory reset re-arms hardware discovery"
 require_grep 'aryaos-role caps none' /usr/local/sbin/aryaos-factory-reset "factory reset releases sensor devices before discovery"
 require_grep 'aryaos-safe-mode reset-for-factory' /usr/local/sbin/aryaos-factory-reset "factory reset clears false crash-loop state"
-require_grep 'dpkg --force-confmiss --force-confnew --configure -a' /usr/local/sbin/aryaos-factory-reset "factory reset recovers interrupted gateway configuration noninteractively"
+require_grep 'GATEWAY_BUNDLE=' /usr/local/sbin/aryaos-factory-reset "factory reset selects bundled gateway defaults"
+require_grep 'cmp -s' /usr/local/sbin/aryaos-factory-reset "factory reset byte-checks bundled gateway defaults"
+require_grep 'Dpkg::Options::=--force-confmiss' /usr/local/sbin/aryaos-factory-reset "factory reset online fallback restores missing gateway conffiles"
+require_grep 'gateway_reinstall\[@\]' /usr/local/sbin/aryaos-factory-reset "factory reset online fallback pins installed gateway versions"
+require_grep 'actual_md5=' /usr/local/sbin/aryaos-factory-reset "factory reset byte-checks reinstalled gateway defaults"
+require_grep 'dpkg --configure -a' /usr/local/sbin/aryaos-factory-reset "factory reset recovers interrupted gateway configuration noninteractively"
+forbid_grep 'Dpkg::Options::=--force-confnew' /usr/local/sbin/aryaos-factory-reset "factory reset does not overwrite unrelated conffiles"
 require_path /usr/local/sbin/aryaos-zeroize
 require_grep 'wipe /etc/aryaos/aryaos-config.txt /etc/cotbridge.ini' /usr/local/sbin/aryaos-zeroize "zeroize removes the persisted TAK target"
 require_grep '/usr/share/aryaos/defaults/cotbridge.ini /etc/cotbridge.ini' /usr/local/sbin/aryaos-zeroize "zeroize restores the default COTBridge target"
@@ -601,6 +606,23 @@ require_grep 'rm -f /etc/sudoers.d/aryaos-lab' /usr/local/sbin/aryaos-zeroize "z
 require_path /etc/systemd/system/aryaos-factory-reset.service
 require_path /etc/systemd/system/aryaos-zeroize.service
 require_path /usr/share/aryaos/defaults/cotbridge.ini
+# Every managed gateway default must be bundled from the installed package.
+# Package conffile metadata is independent of mutable /etc/default bytes.
+for pkg in adsbcot dronecot lincot cotbridge; do
+    bundle="${MNT}/usr/share/aryaos/defaults/gateway/${pkg}"
+    version="$(dpkg-query --admindir="${MNT}/var/lib/dpkg" -W -f='${Version}' "${pkg}" 2>/dev/null || true)"
+    bundled_version="$(awk -v name="${pkg}" '$1 == name {print $2}' \
+        "${MNT}/usr/share/aryaos/defaults/gateway/versions" 2>/dev/null || true)"
+    packaged_md5="$(dpkg-query --admindir="${MNT}/var/lib/dpkg" -W -f='${Conffiles}' "${pkg}" 2>/dev/null \
+        | awk -v path="/etc/default/${pkg}" '$1 == path {print $2}' || true)"
+    bundled_md5="$(md5sum "${bundle}" 2>/dev/null | awk '{print $1}' || true)"
+    if [[ -n "${version}" && "${version}" == "${bundled_version}" \
+        && -n "${packaged_md5}" && "${packaged_md5}" == "${bundled_md5}" ]]; then
+        ok "${pkg} bundled default equals installed package conffile"
+    else
+        fail "${pkg} bundled default missing or differs from installed package conffile"
+    fi
+done
 
 # Radios: WiFi hotspot control + EMCON/radio-silence (Cockpit -> AryaOS Site)
 require_path /usr/local/sbin/aryaos-radio
@@ -622,7 +644,7 @@ require_pkg uhubctl
 # Every sensor unit aryaos-safe-mode stops must also carry the gate, or systemd
 # restarts it while safe mode holds USB power off. The gate also covers
 # the individual Remote ID instances.
-for svc in readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in readsb dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	require_grep 'ConditionPathExists=!/etc/aryaos/safe-mode' "/etc/systemd/system/${svc}.service.d/safe-mode.conf" "${svc} withheld in safe mode"
 done
 # Exiting safe mode must restore the CAPABILITY SET, not a legacy role. A

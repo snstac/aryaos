@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 DISPATCHER = ROOT / 'shared_files/aryaos/99-aryaos-dispatcher'
-STOCK_SERVICES = 'cotbridge gpscot lincot adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble'
+STOCK_SERVICES = 'cotbridge lincot adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble'
 OLD_STOCK_SERVICES = ('cotbridge gpscot lincot gutcheck adsbcot aiscot aprscot '
                       'gdlcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble sikw00fcot')
 

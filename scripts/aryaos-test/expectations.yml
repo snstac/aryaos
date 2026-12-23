@@ -19,10 +19,12 @@ tak_gateway_ids:
   - cotbridge
   - lincot
   - adsbcot
+  - dronecot
+tak_gateway_uas_member_ids:
   - dronecot-dji
-  - dronecot-dronescout
   - dronecot-wifi
   - dronecot-ble
+  - dronecot-dronescout
 
 adsb_json: /run/adsb/aircraft.json
 cot_url: udp+wo://127.0.0.1:28087

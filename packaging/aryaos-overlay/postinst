@@ -122,6 +122,12 @@ case "$1" in
       case "$configured_role|$configured_caps" in
         "air|adsb") aryaos_caps_migration="adsb rid" ;;
       esac
+      # Retire the old selector before reapplying capabilities. Do not purge
+      # vendor packages or change receiver settings on an existing system.
+      if grep -Eq "^ARYAOS_ADSB_DECODER=(dump1090_fa|\"dump1090_fa\"|'dump1090_fa')[[:space:]]*$" "$aryaos_config"; then
+        systemctl disable --now dump1090-fa.service 2>/dev/null || true
+        sed -i "s/^ARYAOS_ADSB_DECODER=\(dump1090_fa\|\"dump1090_fa\"\|'dump1090_fa'\)[[:space:]]*$/ARYAOS_ADSB_DECODER=readsb/" "$aryaos_config"
+      fi
       # Older discovery releases configured a protocol-verified ADSBee as a
       # Pico Beast serial input but had no persistent source marker. Preserve
       # that evidence so Cockpit and HIL distinguish it from a generic SDR.
@@ -223,12 +229,10 @@ case "$1" in
       systemctl disable --now aryaos-gps-time-sync.service 2>/dev/null || true
       systemctl disable --now aryaos-time-refresh.path 2>/dev/null || true
       systemctl reset-failed aryaos-time-refresh.path aryaos-time-refresh.service 2>/dev/null || true
-      systemctl enable aryaos-firstboot.service aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-tak-dp-importd.service aryaos-multicast-links.service aryaos-radio-silence.service aryaos-serial-assign.service NetworkManager-dispatcher.service 2>/dev/null || true
+      systemctl enable aryaos-firstboot.service aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-web-tls-init.timer aryaos-tak-dp-importd.service aryaos-multicast-links.service aryaos-radio-silence.service aryaos-serial-assign.service NetworkManager-dispatcher.service 2>/dev/null || true
       if [ "$legacy_dji_enabled" = 1 ]; then
         systemctl enable dronecot-dji.service 2>/dev/null || true
       fi
-      # Network GPS is core plumbing, independent of the selected sensor role.
-      systemctl enable --now gpscot.service 2>/dev/null || true
       # Time service: chrony (GPS-disciplined + serves the local network) replaces
       # the client-only systemd-timesyncd.
       systemctl disable --now systemd-timesyncd.service 2>/dev/null || true
@@ -264,7 +268,7 @@ case "$1" in
       # aryaos-serial-assign already resumed gpsd with the detected device.
       # Restarting the socket/service pair again races the tty open path.
       systemctl try-restart cockpit.socket 2>/dev/null || true
-      systemctl start aryaos-ipv4ll-apply.service aryaos-time-refresh.timer aryaos-web-tls-init.service 2>/dev/null || true
+      systemctl start aryaos-ipv4ll-apply.service aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-web-tls-init.timer 2>/dev/null || true
     fi
 
     if [ -x /usr/local/sbin/patch-cockpit-aryaos-dp ]; then

@@ -22,10 +22,11 @@ status=$root/var/lib/dpkg/status
 [[ -s $status && ! -L $status ]] || { echo 'Missing package inventory' >&2; exit 2; }
 grep '^Package: ' "$status" >/dev/null || { echo 'Invalid package inventory' >&2; exit 2; }
 check_absent 'package metadata' grep -iE "^Package: .*($pattern)" "$status"
+check_absent 'GPSCOT package metadata' grep -iE '^Package: (cockpit-)?gpscot([-.:][a-z0-9+.-]+)?$' "$status"
 
 # Includes dangling unit links, deb payload members already unpacked into the
 # root, Python binding directories, and plugin and config filenames.
-if ! paths=$(find "$root" -xdev \( -iname '*acars*' -o -iname '*sapient*' \) -print); then
+if ! paths=$(find "$root" -xdev \( -iname '*acars*' -o -iname '*sapient*' -o -iname '*gpscot*' \) -print -quit); then
     echo 'Could not inventory stock image paths' >&2
     exit 2
 fi

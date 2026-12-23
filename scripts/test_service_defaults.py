@@ -39,7 +39,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
     def test_gateway_restart_inventory_is_complete_and_migrated_safely(self):
         config = (ROOT / "shared_files/aryaos/aryaos-config.txt").read_text()
         expected = (
-            "cotbridge gpscot lincot adsbcot "
+            "cotbridge lincot adsbcot "
             "dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble"
         )
 
@@ -96,7 +96,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "cockpit-cotbridge": "1.2.2",
             "cockpit-dronecot": "1.3.0",
             "cockpit-lincot": "1.1.3",
-            "cockpit-aryaos": "2.3.1-1",
+            "cockpit-aryaos": "2.3.2-1",
         }
 
         for package, version in minimums.items():
@@ -452,6 +452,8 @@ class ServiceDefaultsTestCase(unittest.TestCase):
             "aryaos-time-refresh.path",
             "aryaos-time-refresh.timer",
             "aryaos-web-tls-init.service",
+            "aryaos-web-tls-apply.service",
+            "aryaos-web-tls-init.timer",
         ):
             self.assertIn(artifact, builder)
         self.assertIn("ARYAOS_TIME_PEER_MODE=off", config)
@@ -604,7 +606,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
     def test_overlay_keeps_network_gps_core_active(self):
         postinst = (ROOT / "packaging/aryaos-overlay/postinst").read_text()
 
-        self.assertIn("systemctl enable --now gpscot.service", postinst)
+        self.assertNotIn("systemctl enable --now gpscot.service", postinst)
         self.assertIn("systemctl restart aryaos-serial-assign.service", postinst)
 
     def test_image_requires_in_process_reconnect_for_custom_clients(self):
@@ -615,7 +617,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
 
         for package, version in (
             ("pytak", "7.6.0"),
-            ("gpscot", "2.0.1"),
         ):
             self.assertIn(
                 f"require_pkg_version {package} {version}", image_check
@@ -842,7 +843,7 @@ class ServiceDefaultsTestCase(unittest.TestCase):
         self.assertIn('"UnitFileState"', health)
         self.assertIn('not in ("disabled", "unavailable")', health)
         for service in (
-            "cotbridge", "gpscot", "lincot", "adsbcot", "dronecot-dji",
+            "cotbridge", "lincot", "adsbcot", "dronecot-dji",
             "dronecot-dronescout", "dronecot-wifi", "dronecot-ble",
         ):
             self.assertIn(f'"{service}"', health)
@@ -852,7 +853,6 @@ class ServiceDefaultsTestCase(unittest.TestCase):
 
         for service in (
             "adsbcot",
-            "gpscot",
             "dronecot-dronescout",
             "lincot",
         ):

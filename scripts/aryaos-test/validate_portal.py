@@ -23,10 +23,9 @@ EXPECTED_GATEWAY_IDS = (
     "cotbridge",
     "lincot",
     "adsbcot",
-    "aiscot",
     "dronecot",
-    "sikw00fcot",
 )
+EXPECTED_UAS_MEMBER_IDS = {"dronecot-dji", "dronecot-wifi", "dronecot-ble", "dronecot-dronescout"}
 
 
 def validate(data: dict[str, Any]) -> tuple[list[str], list[str]]:
@@ -61,25 +60,42 @@ def validate(data: dict[str, Any]) -> tuple[list[str], list[str]]:
         ok_lines.append(f"radios devices={len(radios.get('devices') or [])}")
 
     tac = data.get("tak_gateways")
-    if not isinstance(tac, dict) or "items" not in tac:
+    if not isinstance(tac, dict) or not isinstance(tac.get("items"), list):
         errors.append("tak_gateways.items missing")
     else:
-        ids = {item.get("id") for item in tac.get("items") or [] if isinstance(item, dict)}
+        items = tac["items"]
+        ids = set()
+        for item in items:
+            if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                errors.append("tak_gateways invalid item id")
+                continue
+            gid = item["id"]
+            if gid not in EXPECTED_GATEWAY_IDS:
+                errors.append(f"tak_gateways unexpected id: {gid}")
+            elif gid in ids:
+                errors.append(f"tak_gateways duplicate id: {gid}")
+            ids.add(gid)
+            units = item.get("units")
+            if isinstance(units, list):
+                for unit in units:
+                    if isinstance(unit, dict) and unit.get("id") in ("aiscot", "sikw00fcot"):
+                        errors.append(f"tak_gateways retired member id: {unit['id']}")
         for gid in EXPECTED_GATEWAY_IDS:
             if gid not in ids:
                 errors.append(f"tak_gateways missing id: {gid}")
             else:
                 ok_lines.append(f"tak_gateways id={gid}")
         uas = next(
-            (item for item in tac.get("items") or [] if isinstance(item, dict) and item.get("id") == "dronecot"),
+            (item for item in items if isinstance(item, dict) and item.get("id") == "dronecot"),
             None,
         )
         if not uas or not isinstance(uas.get("units"), list):
             errors.append("tak_gateways UAS member units missing")
-        elif not {"dronecot-dji", "dronecot-dronescout"}.issubset(
-            {unit.get("id") for unit in uas["units"]}
-        ):
-            errors.append("tak_gateways UAS missing explicit DJI/DroneScout instances")
+        elif len(uas["units"]) != len(EXPECTED_UAS_MEMBER_IDS) or {
+            unit["id"] for unit in uas["units"]
+            if isinstance(unit, dict) and isinstance(unit.get("id"), str)
+        } != EXPECTED_UAS_MEMBER_IDS:
+            errors.append("tak_gateways UAS member ids must be DJI, Wi-Fi, BLE and DroneScout")
         else:
             ok_lines.append("tak_gateways UAS aggregates Remote ID instances")
 

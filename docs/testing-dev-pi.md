@@ -112,8 +112,14 @@ python3 scripts/aryaos-burnin.py \
 
 The lifecycle runner creates both backup forms and verifies a restore sentinel.
 It encrypts off-device full backups and can test enrollment through stdin. It
-scans support bundles for credentials and restores the prior TAK state. It can
-factory-reset one designated lab device while retaining its network:
+scans support bundles for credentials and restores the prior TAK state. The
+restore digest covers `/etc/aryaos`, COTBridge, and `/etc/default/*cot*`.
+It excludes only `/etc/aryaos/.capabilities-autodetect-tries`: first boot can
+advance this runtime retry counter after the restore reboot. Backups still
+carry it so a restore preserves the remaining detection retry budget. The
+runner does not delete or reset it, and every other scoped file remains in
+the digest. It can factory-reset one designated lab device while retaining
+its network:
 
 ```bash
 # Paste the one-time URL when prompted by `read -s`; it is not echoed.

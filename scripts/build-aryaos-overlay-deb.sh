@@ -108,7 +108,7 @@ install_file 0755 "${SHARED}/aryaos/wifi-nuke.py" "/usr/local/sbin/wifi-nuke.py"
 install_file 0755 "${SHARED}/aryaos/get_position.sh" "/usr/local/bin/get_position.sh"
 
 install_file 0644 "${SHARED}/aryaos/aryaos-firstboot.service" "/etc/systemd/system/aryaos-firstboot.service"
-for unit in aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.service aryaos-time-refresh.path aryaos-time-refresh.timer aryaos-web-tls-init.service; do
+for unit in aryaos-ipv4ll-apply.service aryaos-time-floor.service aryaos-time-bootstrap.service aryaos-time-ready.target aryaos-time-refresh.service aryaos-time-refresh.path aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-web-tls-apply.service aryaos-web-tls-init.timer; do
 	install_file 0644 "${SHARED}/aryaos/systemd/${unit}" "/etc/systemd/system/${unit}"
 done
 install_file 0644 "${SHARED}/aryaos/systemd/aryaos-tak-dp-importd.service" "/etc/systemd/system/aryaos-tak-dp-importd.service"
@@ -124,10 +124,10 @@ install_file 0644 "${SHARED}/aryaos/systemd/aryaos-zeroize.service" "/etc/system
 for unit in aryaos-crash-guard.service aryaos-safe-mode.service aryaos-boot-stable.service aryaos-boot-stable.timer; do
 	install_file 0644 "${SHARED}/aryaos/systemd/${unit}" "/etc/systemd/system/${unit}"
 done
-for svc in readsb dump1090-fa dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
+for svc in readsb dump978-fa adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout; do
 	install_file 0644 "${SHARED}/aryaos/systemd/safe-mode.conf" "/etc/systemd/system/${svc}.service.d/safe-mode.conf"
 done
-for svc in adsbcot gpscot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout lincot aircot; do
+for svc in adsbcot dronecot-dji dronecot-wifi dronecot-ble dronecot-dronescout lincot aircot; do
 	install_file 0644 "${SHARED}/cotbridge/systemd/after-cotbridge.conf" "/etc/systemd/system/${svc}.service.d/after-cotbridge.conf"
 done
 install_file 0644 "${SHARED}/cotbridge/systemd/cotbridge.service.d/aryaos-config.conf" "/etc/systemd/system/cotbridge.service.d/aryaos-config.conf"
@@ -187,6 +187,7 @@ install_file 0644 "${SHARED}/aryaos/fail2ban/aryaos.local" "/etc/fail2ban/jail.d
 install_file 0644 "${SHARED}/aryaos/apt/20auto-upgrades" "/etc/apt/apt.conf.d/20auto-upgrades"
 install_file 0644 "${SHARED}/aryaos/apt/52unattended-upgrades-aryaos" "/etc/apt/apt.conf.d/52unattended-upgrades-aryaos"
 for svc_xml in "${SHARED}/aryaos/firewalld/services/"*.xml; do
+	[[ "${svc_xml##*/}" != aryaos-soapyremote.xml ]] || continue
 	install_file 0644 "${svc_xml}" "/etc/firewalld/services/$(basename "${svc_xml}")"
 done
 for zone_xml in "${SHARED}/aryaos/firewalld/zones/"*.xml; do

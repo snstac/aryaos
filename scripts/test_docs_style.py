@@ -303,6 +303,16 @@ def operator_strings(path: Path) -> list[str]:
 
 
 class DocsStyleTestCase(unittest.TestCase):
+    def test_readme_describes_only_the_air_image(self):
+        retired_terms = re.compile(
+            r"ais|vessel|maritime|aprs|dire wolf|sik|mavlink|gdl|foreflight|"
+            r"inreach|acars|sapient|gutcheck|limesdr|sigint|radio traffic|multi-sensor",
+            re.IGNORECASE,
+        )
+        lines = (ROOT / "README.md").read_text(encoding="utf-8").splitlines()
+        hits = [f"README.md:{i}: {line}" for i, line in enumerate(lines, 1) if retired_terms.search(line)]
+        self.assertEqual([], hits)
+
     def test_active_text_uses_simple_english(self):
         failures: list[str] = []
         for path in active_docs():

@@ -1,0 +1,7 @@
+[Unit]
+Description=AryaOS: apply a pending web certificate after listener start
+After=aryaos-web-tls-init.service lighttpd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/aryaos-web-tls-init --apply

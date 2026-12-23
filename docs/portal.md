@@ -30,6 +30,17 @@ flowchart LR
 **Client:** Both views poll **`GET /cgi-bin/aryaos-portal-status`** every **8s** (`cache: no-store`).
 
 The HTTPS root serves `index-v2.html` by default. The detailed dashboard remains available at `index.html`.
+
+### Factory HTTPS identity
+
+On first boot, AryaOS makes a local self-signed certificate. Its subject alternative names contain the short hostname, `<hostname>.local`, and current non-loopback interface IP addresses.
+A five-minute timer checks for DHCP address changes. It renews the certificate with the same local private key only when the addresses change.
+The certificate bytes change on renewal. A client that trusts the old leaf must trust the new leaf.
+A subject alternative name fixes name matching. It does not remove the self-signed trust warning.
+AryaOS does not replace an unmarked operator certificate or key. The image marks its factory seed and checks its bytes before replacement.
+Factory reset rotates only a verified AryaOS identity. It leaves an unmarked operator identity in place.
+Backup restore rebuilds an empty served PEM from a valid local certificate and key. It reports failure if either is invalid.
+
 Both views show gateway indicators for the configured capabilities. An in-role gateway still shows its state when it is down or unavailable.
 If capabilities are missing, empty, or unknown, both views show all gateway indicators.
 

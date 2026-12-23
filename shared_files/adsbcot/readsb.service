@@ -27,9 +27,10 @@ RuntimeDirectoryMode=0755
 RuntimeDirectory=adsb
 # Quiesce the ADSBee's onboard radios (Wi-Fi AP, Wi-Fi station, Ethernet,
 # public aggregator feeds) before the decoder starts. No-op when the box
-# decodes from an SDR or when ARYAOS_ADSBEE_RADIO=on. The leading dash
-# makes readsb start even if the lockdown fails: fail open for reception.
-ExecStartPre=-/usr/local/sbin/aryaos-adsbee-lockdown
+# decodes from an SDR or when ARYAOS_ADSBEE_RADIO=on. The leading +
+# runs this pre-start hook as root despite User=readsb; the dash keeps
+# readsb starting even if lockdown fails (fail open for reception).
+ExecStartPre=+-/usr/local/sbin/aryaos-adsbee-lockdown
 ExecStart=/usr/local/sbin/run_readsb.sh
 Type=simple
 Type=simple
