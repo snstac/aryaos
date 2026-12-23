@@ -212,8 +212,13 @@ jobs:
       - name: Set filesystem-safe image name
         env:
           ARYAOS_REF_NAME: ${{ github.ref_name }}
+          ARYAOS_CHECKOUT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          # Reject unsupported stamp inputs before building or pushing a tag.
+          IMAGE_COMMIT="$(git rev-parse HEAD)"
+          [[ ${IMAGE_COMMIT} =~ ^[0-9a-f]{40}$ && ${IMAGE_COMMIT} == "${ARYAOS_CHECKOUT_SHA}" ]] || exit 1
+          [[ ${ARYAOS_REF_NAME} =~ ^[a-zA-Z0-9._/+\-]+$ ]] || exit 1
           # Git branch names may contain '/', but pi-gen uses IMG_NAME as part
           # of both a work-directory name and an exported image filename.
           # Keep the original ref in ARYAOS_BUILD_REF and sanitize only the
@@ -379,16 +384,6 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
-      - name: Create and push release tag
-        if: success() && steps.build_aryaos.outputs.image-path != ''
-        run: |
-          set -euo pipefail
-          TAG="${{ steps.reltag.outputs.tag }}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "Automated image build ${{ github.sha }}"
-          git push origin "refs/tags/${TAG}"
-
       - name: Generate image-info.json (hashes + sizes)
         # AryaOS Imager's OS list needs the hash of the UNCOMPRESSED image so it
         # can verify a card after writing, but the GitHub asset digest only
@@ -407,10 +402,16 @@ jobs:
           IMG_SHA="$(xz -dc "${IMG_XZ}" | sha256sum | awk '{print $1}')"
           IS_DEV=false
           [ "${ARYAOS_LAB_ACCESS}" = "1" ] && IS_DEV=true
+          # Bind the manifest to the same checkout and ref stamped in the image.
+          IMAGE_COMMIT="$(git rev-parse HEAD)"
+          [[ ${IMAGE_COMMIT} =~ ^[0-9a-f]{40}$ && ${IMAGE_COMMIT} == "${ARYAOS_BUILD_SHA}" ]] || exit 1
+          [[ ${ARYAOS_BUILD_REF} =~ ^[a-zA-Z0-9._/+\-]+$ ]] || exit 1
           cat > deploy/imager/image-info.json <<EOF
           {
             "schema": 1,
             "tag": "${{ steps.reltag.outputs.tag }}",
+            "image_commit": "${IMAGE_COMMIT}",
+            "image_ref": "${ARYAOS_BUILD_REF}",
             "is_dev": ${IS_DEV},
             "image_name": "$(basename "${IMG_XZ}")",
             "xz_sha256": "${XZ_SHA}",
@@ -429,6 +430,16 @@ jobs:
           # and deployed units can upgrade the overlay itself via apt/Cockpit.
           bash ./scripts/build-aryaos-overlay-deb.sh
           ls -l deploy/debs/
+
+      - name: Create and push release tag
+        if: success() && steps.build_aryaos.outputs.image-path != ''
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.reltag.outputs.tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Automated image build ${{ github.sha }}"
+          git push origin "refs/tags/${TAG}"
 
       - name: Publish GitHub Release
         if: success() && steps.build_aryaos.outputs.image-path != ''

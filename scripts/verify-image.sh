@@ -480,6 +480,7 @@ require_path /etc/systemd/system/multi-user.target.wants/fail2ban.service
 require_grep 'zone=trusted' /etc/NetworkManager/system-connections/aryaos-antsdr.nmconnection "AntSDR link in trusted firewall zone"
 require_path /usr/local/sbin/aryaos-web-tls-init
 require_path /etc/systemd/system/aryaos-web-tls-init.service
+require_path /etc/systemd/system/aryaos-web-tls-apply.service
 require_path /etc/systemd/system/aryaos-web-tls-init.timer
 require_path /etc/systemd/system/timers.target.wants/aryaos-web-tls-init.timer
 require_path /etc/systemd/system/multi-user.target.wants/aryaos-web-tls-init.service
