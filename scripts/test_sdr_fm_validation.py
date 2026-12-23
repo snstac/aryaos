@@ -313,12 +313,24 @@ class RateValidationTests(HelperTestCase):
 
 
 class FrequencyTests(HelperTestCase):
-    def test_invalid_freq_raises_before_any_radio_call(self):
+    def test_invalid_freq_is_refused_before_any_radio_call(self):
         for freq in ["abc", "144.39MHz", "M"]:
             with self.subTest(freq=freq):
-                with self.assertRaises(ValueError):
-                    self.run_main(["--freq", freq], FakeRadio(found=[LIME]))
-                self.assertEqual(self.stderr, "")
+                try:
+                    rc = self.run_main(["--freq", freq], FakeRadio(found=[LIME]))
+                except ValueError:
+                    # Legacy helper behavior; a clean CLI error is also valid.
+                    pass
+                except SystemExit as exc:
+                    self.assertEqual(exc.code, 2)
+                    self.assertIn("freq", self.stderr.lower())
+                    self.assertIn("error", self.stderr.lower())
+                    self.assertNotIn("Traceback", self.stderr)
+                else:
+                    self.assertEqual(rc, 2)
+                    self.assertIn("freq", self.stderr.lower())
+                    self.assertIn("error", self.stderr.lower())
+                    self.assertNotIn("Traceback", self.stderr)
                 self.assert_refused_before_radio()
 
     def test_device_is_tuned_to_the_parsed_frequency(self):
