@@ -20,6 +20,15 @@ UNATTENDED = ROOT / "shared_files/aryaos/apt/52unattended-upgrades-aryaos"
 UPDATE_SERVICE = ROOT / "shared_files/aryaos/systemd/aryaos-update.service"
 UPDATES_DOC = ROOT / "docs/operations/updates.md"
 
+# The only origins the shipped policy lets unattended-upgrades apply, as written
+# in 52unattended-upgrades-aryaos. docs/operations/updates.md says daily updates
+# come only from these, so any other active entry is a policy change.
+EXPECTED_ORIGINS = (
+    "origin=Debian,codename=${distro_codename}-security,label=Debian-Security",
+    "origin=Raspbian,codename=${distro_codename},label=Raspbian",
+    "origin=Raspberry Pi Foundation,codename=${distro_codename},label=Raspberry Pi Foundation",
+)
+
 
 def strip_apt_comments(text):
     """Drop // line comments and /* */ block comments, keeping quoted strings intact."""
@@ -59,6 +68,14 @@ def origins_pattern(text):
     return [entry for block in blocks for entry in re.findall(r'"([^"]*)"', block)]
 
 
+def allowed_origins(text):
+    """Entries in Unattended-Upgrade::Allowed-Origins, the older way to add an origin."""
+    blocks = re.findall(
+        r"Unattended-Upgrade::Allowed-Origins\s*\{(.*?)\}\s*;", strip_apt_comments(text), re.S
+    )
+    return [entry for block in blocks for entry in re.findall(r'"([^"]*)"', block)]
+
+
 def origin_fields(entry):
     return dict(part.split("=", 1) for part in entry.split(",") if "=" in part)
 
@@ -76,9 +93,26 @@ class ShippedPolicyTestCase(unittest.TestCase):
         self.assertEqual(apt_values(self.auto, "APT::Periodic::Update-Package-Lists")[-1:], ["1"])
         self.assertEqual(apt_values(self.auto, "APT::Periodic::Unattended-Upgrade")[-1:], ["1"])
 
-    def test_vendor_origins_are_allowed(self):
+    def assertOnlyVendorOrigins(self, text):
+        self.assertEqual(sorted(origins_pattern(text)), sorted(EXPECTED_ORIGINS))
+        self.assertEqual(allowed_origins(text), [])
+
+    def test_vendor_origins_are_exactly_the_shipped_set(self):
+        self.assertOnlyVendorOrigins(self.unattended)
         labels = {origin_fields(e).get("label") for e in origins_pattern(self.unattended)}
-        self.assertLessEqual({"Debian-Security", "Raspbian", "Raspberry Pi Foundation"}, labels)
+        self.assertEqual(labels, {"Debian-Security", "Raspbian", "Raspberry Pi Foundation"})
+
+    def test_an_extra_active_origin_is_rejected(self):
+        extra = '        "origin=Other,codename=${distro_codename},label=Other";\n};'
+        fixture = self.unattended.replace("\n};", "\n" + extra, 1)
+        self.assertIn("origin=Other,codename=${distro_codename},label=Other", origins_pattern(fixture))
+        with self.assertRaises(AssertionError):
+            self.assertOnlyVendorOrigins(fixture)
+
+    def test_an_extra_allowed_origins_entry_is_rejected(self):
+        fixture = self.unattended + '\nUnattended-Upgrade::Allowed-Origins {\n        "Other:stable";\n};\n'
+        with self.assertRaises(AssertionError):
+            self.assertOnlyVendorOrigins(fixture)
 
     def test_no_active_snstac_origin(self):
         if "snstac" in strip_apt_comments(self.unattended).lower():
