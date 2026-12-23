@@ -186,7 +186,8 @@ Expectations live in **`expectations.yml`**. Update that file when image default
 - SSH unreachable
 - Any capability named by `ARYAOS_EXPECT_CAPABILITIES` is not enabled
 - Core units: `readsb`, `adsbcot`, `lighttpd`, `gpsd`
-- Check `cotbridge`, `lincot`, `adsbcot`, and the supported `dronecot-*` instances.
+- Check `cotbridge`, `gutcheck`, `adsbcot`, and the supported `dronecot-*` instances.
+- Run the read-only `12-gutcheck` test. Check one service owner, local COTBridge ingress, and discovery off. This test does not prove a marker reached TAK. Capture CoT on an isolated local destination in a separate approved test. Do not send a test marker to a production destination.
 - Config: `COT_URL=udp+wo://127.0.0.1:28087`, adsbcot `FEED_URL`, cotbridge ingress (when present)
 - readsb `--help` includes RTL-SDR, SoapySDR, HackRF
 - `/run/adsb/aircraft.json` exists and is valid JSON

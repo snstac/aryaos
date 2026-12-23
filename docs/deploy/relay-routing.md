@@ -91,7 +91,7 @@ For a pure relay you typically change the **ingress** to a network source rather
     ```
 
 !!! note "A relay still beacons itself"
-    The `relay` role disables sensors. `cotbridge`, `lincot`, and `gpsd` keep running. The relay routes CoT and can report its position when GNSS has a fix. See [Own position / GPS](./own-position-gps.md).
+    The `relay` role disables sensors. `cotbridge`, `gutcheck`, and `gpsd` keep running. The relay routes CoT and can report its position when GNSS has a fix or a static position is set. See [Own position / GPS](./own-position-gps.md).
 
 ## When to use a relay
 

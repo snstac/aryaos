@@ -9,7 +9,7 @@ services_required:
 
 services_optional:
   - cotbridge
-  - lincot
+  - gutcheck
   - dronecot-dji
   - dronecot-dronescout
   - dronecot-wifi
@@ -17,7 +17,7 @@ services_optional:
 
 tak_gateway_ids:
   - cotbridge
-  - lincot
+  - gutcheck
   - adsbcot
   - dronecot
 tak_gateway_uas_member_ids:

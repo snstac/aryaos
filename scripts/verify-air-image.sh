@@ -12,9 +12,9 @@ fi
 
 # Package records, including unpacked packages; do not confuse a package
 # description or a compatibility string in the overlay with shipped software.
-components='aiscot|ais-catcher|aiscatcher|aprscot|direwolf|sikw00fcot|gdlcot|gdl90|gutcheck|spyserver|gpscot'
+components='aiscot|ais-catcher|aiscatcher|aprscot|direwolf|sikw00fcot|gdlcot|gdl90|spyserver|gpscot'
 rc=0
-grep -qiE "^Package: (cockpit-)?(${components})([-.:][a-z0-9+.-]+)?$" "$status" || rc=$?
+grep -qiE "^Package: (cockpit-)?(${components}|lincot)([-.:][a-z0-9+.-]+)?$" "$status" || rc=$?
 case $rc in
     0) echo 'Unexpected package in stock Air image' >&2; exit 1 ;;
     1) ;;
@@ -60,7 +60,7 @@ if [[ ! -d $cockpit || -L $cockpit || ! -f $cockpit/aryaos.js ]]; then
     exit 2
 fi
 rc=0
-grep -riEq 'gpscot|dump1090[-_]fa|adsb-decoder|ARYAOS_ADSB_DECODER' "$cockpit" || rc=$?
+grep -riEq 'lincot|gpscot|dump1090[-_]fa|adsb-decoder|ARYAOS_ADSB_DECODER' "$cockpit" || rc=$?
 case $rc in
     0) echo 'Unexpected Cockpit Air asset content' >&2; exit 1 ;;
     1) ;;

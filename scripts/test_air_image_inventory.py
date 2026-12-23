@@ -16,7 +16,7 @@ class AirImageInventory(unittest.TestCase):
         self.status.parent.mkdir(parents=True)
         self.status.write_text('\n'.join(
             f'Package: {pkg}\nStatus: install ok installed\nArchitecture: arm64\nVersion: 1\n'
-            for pkg in ('lincot', 'docker-ce', 'docker-ce-cli', 'containerd.io',
+            for pkg in ('gutcheck', 'docker-ce', 'docker-ce-cli', 'containerd.io',
                         'docker-buildx-plugin', 'docker-compose-plugin')))
         self.units = self.root / 'usr/lib/systemd/system'
         self.units.mkdir(parents=True)
@@ -25,7 +25,7 @@ class AirImageInventory(unittest.TestCase):
             (self.units / unit).write_text(f'[Install]\nWantedBy={target}\n')
         self.cockpit = self.root / 'usr/share/cockpit/aryaos'
         self.cockpit.mkdir(parents=True)
-        (self.cockpit / 'aryaos.js').write_text('const CORE_SERVICES = ["cotbridge", "lincot", "gpsd"];\n')
+        (self.cockpit / 'aryaos.js').write_text('const CORE_SERVICES = ["cotbridge", "gutcheck", "gpsd"];\n')
 
     def check(self):
         return subprocess.run(['bash', str(GATE), str(self.root)],
@@ -68,6 +68,11 @@ class AirImageInventory(unittest.TestCase):
     def test_retired_package_is_rejected(self):
         with self.status.open('a') as stream:
             stream.write('\nPackage: direwolf\nStatus: install ok installed\n')
+        self.assertEqual(self.check().returncode, 1)
+
+    def test_lincot_package_is_rejected_but_gutcheck_is_accepted(self):
+        with self.status.open('a') as stream:
+            stream.write('\nPackage: lincot\nStatus: install ok installed\n')
         self.assertEqual(self.check().returncode, 1)
 
     def test_orphaned_unit_symlink_is_rejected(self):

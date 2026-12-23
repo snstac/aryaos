@@ -163,7 +163,8 @@ require_path /etc/aryaos/aryaos-config.txt
 require_path /etc/sudoers.d/aryaos
 require_grep '^Defaults maxseq=128$' /etc/sudoers.d/aryaos "sudo I/O audit history bounded for /var/log tmpfs"
 require_path /usr/local/sbin/aryaos-firstboot.sh
-require_path /usr/local/sbin/aryaos-lincot-remarks
+require_path /usr/local/sbin/aryaos-gutcheck-migrate
+require_path /usr/local/sbin/aryaos-gutcheck-rollback
 require_path /usr/local/sbin/aryaos-cot-detail
 require_grep 'capabilities' /usr/local/sbin/aryaos-cot-detail "beacon advertises capabilities"
 require_grep 'decoding' /usr/local/sbin/aryaos-cot-detail "beacon reports decoder activity"
@@ -337,17 +338,16 @@ forbid_path /etc/systemd/system/dhbridge.service.d
 
 # Sensor / CoT stack
 require_pkg_version adsbcot 9.2.2
-require_pkg_version lincot 1.3.9
+require_pkg_version gutcheck 0.5.0
 require_pkg cockpit-gps
 require_pkg cockpit-adsbcot
 require_pkg_version cockpit-adsbcot 1.2.3
-require_pkg cockpit-lincot
-require_pkg_version cockpit-lincot 1.1.3
+
 require_pkg cockpit-dronecot
 require_pkg_version cockpit-dronecot 1.3.0
 require_pkg cockpit-cotbridge
 require_pkg_version cockpit-cotbridge 1.2.2
-require_pkg_version cockpit-aryaos 2.3.2-1
+require_pkg_version cockpit-aryaos 2.4.0-1
 for _drone_page in dji dronescout wifi ble; do
 	require_path "/usr/share/cockpit/dronecot/${_drone_page}.html"
 	require_grep '"path": "'"${_drone_page}"'\.html"' /usr/share/cockpit/dronecot/manifest.json \
@@ -411,12 +411,23 @@ require_grep 'ExecCondition=/usr/local/libexec/aryaos/dronecot-serial-ready' /et
 require_grep 'discover' /usr/local/sbin/aryaos-role "aryaos-role can discover hardware capabilities"
 require_grep 'capability-scan' /usr/local/sbin/aryaos-firstboot.sh "firstboot auto-detects capabilities"
 require_unit dump978-fa.service
-require_unit lincot.service
+require_unit gutcheck.service
+require_path /etc/default/gutcheck
+require_grep '^POSITION_ENABLED=1$' /etc/default/gutcheck "GutCheck position publisher enabled"
+require_grep '^POSITION_COT_URL=udp\+wo://127\.0\.0\.1:28087$' /etc/default/gutcheck "GutCheck output uses local ingress"
+require_grep '^DISCOVERY_ENABLED=0$' /etc/default/gutcheck "GutCheck discovery off by default"
+if [[ "$(readlink "${MNT}/etc/systemd/system/lincot.service" 2>/dev/null || true)" = /dev/null ]]; then
+	ok "retired LINCOT masked"
+else
+	fail "retired LINCOT not masked"
+fi
+forbid_path /etc/systemd/system/multi-user.target.wants/lincot.service
 require_unit cotbridge.service
 require_unit readsb.service
-require_path /etc/systemd/system/lincot.service.d/aryaos-config.conf
-require_grep '^EnvironmentFile=-/etc/aryaos/aryaos-config.txt$' /etc/systemd/system/lincot.service.d/aryaos-config.conf "lincot drop-in inherits AryaOS site config"
-require_grep '^EnvironmentFile=/etc/default/lincot$' /etc/systemd/system/lincot.service.d/aryaos-config.conf "lincot service defaults keep precedence"
+require_path /etc/systemd/system/gutcheck.service.d/aryaos-position.conf
+require_grep '^EnvironmentFile=-/etc/aryaos/aryaos-config.txt$' /etc/systemd/system/gutcheck.service.d/aryaos-position.conf "GutCheck inherits site config"
+require_grep '^EnvironmentFile=/etc/default/gutcheck$' /etc/systemd/system/gutcheck.service.d/aryaos-position.conf "GutCheck defaults keep precedence"
+require_grep '^Conflicts=lincot.service$' /etc/systemd/system/gutcheck.service.d/aryaos-position.conf "GutCheck excludes retired publisher"
 
 # Node-RED (stage-node-red)
 require_path /home/node-red/.node-red/flows.json
@@ -608,7 +619,7 @@ require_path /etc/systemd/system/aryaos-zeroize.service
 require_path /usr/share/aryaos/defaults/cotbridge.ini
 # Every managed gateway default must be bundled from the installed package.
 # Package conffile metadata is independent of mutable /etc/default bytes.
-for pkg in adsbcot dronecot lincot cotbridge; do
+for pkg in adsbcot dronecot gutcheck cotbridge; do
     bundle="${MNT}/usr/share/aryaos/defaults/gateway/${pkg}"
     version="$(dpkg-query --admindir="${MNT}/var/lib/dpkg" -W -f='${Version}' "${pkg}" 2>/dev/null || true)"
     bundled_version="$(awk -v name="${pkg}" '$1 == name {print $2}' \

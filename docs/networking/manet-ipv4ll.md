@@ -38,7 +38,7 @@ setting later.
 ## Find the device without a DHCP server
 
 The other device also needs a local `169.254.x.x` address. When both devices have one, use
-`aryaos-xxxx.local` through mDNS or inspect the AryaOS/LINCOT SA beacon on
+`aryaos-xxxx.local` through mDNS or inspect the AryaOS/GutCheck position marker on
 `239.2.3.1:6969`. The web portal, Cockpit, SSH, and Mesh SA retain the
 normal wired-LAN firewall policy.
 

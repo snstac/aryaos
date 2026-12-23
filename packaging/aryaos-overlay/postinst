@@ -7,10 +7,13 @@ case "$1" in
     getent group gpsd >/dev/null 2>&1 || groupadd --system gpsd || true
     getent group tak-certs >/dev/null 2>&1 || groupadd --system tak-certs || true
     usermod -aG gpsd www-data 2>/dev/null || true
-    usermod -aG gpsd lincot 2>/dev/null || true
+    usermod -aG gpsd gutcheck 2>/dev/null || true
     usermod -aG ssl-cert www-data 2>/dev/null || true
     usermod -aG video www-data 2>/dev/null || true
-    usermod -aG video lincot 2>/dev/null || true
+    usermod -aG video gutcheck 2>/dev/null || true
+    if [ ! -f /etc/default/gutcheck ] && [ -f /usr/share/aryaos/defaults/gutcheck.default ]; then
+      install -m 0640 -o root -g gutcheck /usr/share/aryaos/defaults/gutcheck.default /etc/default/gutcheck
+    fi
 
     gpsd_defaults=/usr/share/aryaos/defaults/gpsd.default
     gpsd_config=/etc/default/gpsd
@@ -109,8 +112,16 @@ case "$1" in
       # add services to a list the operator explicitly left empty.
       if [ -n "$new_aos_services" ]; then
         if ! grep -q '^AOS_SERVICES=' "$aryaos_config"; then
-          printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
-        elif [ "$configured_aos_services" = "$old_aos_services" ]; then
+          # An older box without an inventory keeps its old publisher until
+          # the handoff succeeds. Fresh images have no LINCOT conffile.
+          if [ ! -f /etc/default/lincot ] \
+            || { [ -e /var/lib/aryaos/gutcheck-migration/complete ] \
+              && [ ! -e "${aryaos_config}.gutcheck-pending" ]; }; then
+            printf '\n%s\n' "$new_aos_services" >> "$aryaos_config"
+          fi
+        elif [ "$configured_aos_services" = "$old_aos_services" ] \
+          && [ -e /var/lib/aryaos/gutcheck-migration/complete ] \
+          && [ ! -e "${aryaos_config}.gutcheck-pending" ]; then
           sed -i "s|^AOS_SERVICES=.*|$new_aos_services|" "$aryaos_config"
         fi
       fi
@@ -163,7 +174,7 @@ case "$1" in
     # column, visually prepending the next prompt to the banner.
     sed -i 's/\r$//; s/$/\r/' /etc/issue.net
 
-    for user in adsbcot dronecot lincot cotbridge; do
+    for user in adsbcot dronecot gutcheck cotbridge; do
       if getent passwd "$user" >/dev/null 2>&1; then
         usermod -aG tak-certs "$user" 2>/dev/null || true
       fi
@@ -261,7 +272,7 @@ case "$1" in
       systemctl restart aryaos-serial-assign.service 2>/dev/null || true
       # These are role-dependent, so refresh only instances that were already
       # running; package installation must not enable a new radio role.
-      systemctl try-restart lincot.service adsbcot.service \
+      systemctl try-restart adsbcot.service \
         dronecot-dji.service \
         dronecot-dronescout.service dronecot-wifi.service \
         dronecot-ble.service 2>/dev/null || true
@@ -269,6 +280,290 @@ case "$1" in
       # Restarting the socket/service pair again races the tty open path.
       systemctl try-restart cockpit.socket 2>/dev/null || true
       systemctl start aryaos-ipv4ll-apply.service aryaos-time-refresh.timer aryaos-web-tls-init.service aryaos-web-tls-init.timer 2>/dev/null || true
+      # Prepare one identity and destination before replacing the old publisher.
+      # A failed migration leaves the old unit intact; failed activation reverts.
+      # The snapshot records the ORIGINAL state, not completion. An interrupted
+      # configure must resume the service handoff without re-migrating settings.
+      if [ -x /usr/local/sbin/aryaos-gutcheck-migrate ] \
+        && { [ ! -e /var/lib/aryaos/gutcheck-migration/complete ] \
+          || [ -e "${aryaos_config}.gutcheck-pending" ]; }; then
+        snapshot=/var/lib/aryaos/gutcheck-migration/prior-systemd
+        # A failed rollback keeps the original bytes here. Resolve them
+        # before taking another snapshot or trusting a stale completion mark.
+        pending_inventory="${aryaos_config}.gutcheck-pending"
+        restore_pending_inventory() {
+          restore_tmp="$(mktemp "${aryaos_config}.gutcheck-restore.XXXXXX")" || return 1
+          if ! cp -p "$pending_inventory" "$restore_tmp" \
+            || ! mv -f "$restore_tmp" "$aryaos_config"; then
+            rm -f "$restore_tmp" || true
+            return 1
+          fi
+        }
+        if [ -e "$pending_inventory" ]; then
+          if ! rm -f /var/lib/aryaos/gutcheck-migration/complete \
+            || ! restore_pending_inventory \
+            || ! rm -f /var/lib/aryaos/gutcheck-migration/prior-aos-services \
+            || ! rm -f "$pending_inventory"; then
+            printf '%s\n' "aryaos-overlay: pending inventory recovery failed; restore $pending_inventory to $aryaos_config before retry." >&2
+            exit 1
+          fi
+        fi
+        # Refuse a torn or foreign checkpoint before migration or service changes.
+        validate_prior_systemd() {
+          [ -f "$snapshot" ] && [ "$(wc -l < "$snapshot")" -eq 2 ] \
+            && awk 'END { exit (NR != 2) }' "$snapshot" || return 1
+          old_enabled="$(sed -n '1p' "$snapshot")"
+          old_active="$(sed -n '2p' "$snapshot")"
+          case "$old_enabled" in
+            enabled|enabled-runtime|disabled|static|indirect|masked|masked-runtime|not-found) : ;;
+            *) return 1 ;;
+          esac
+          case "$old_active" in active|inactive|failed) : ;; *) return 1 ;; esac
+        }
+        if [ -e "$snapshot" ] && ! validate_prior_systemd; then
+          printf '%s\n' 'aryaos-overlay: Invalid saved LINCOT service state; cutover stopped.' >&2
+          exit 1
+        fi
+        if [ ! -e "$snapshot" ]; then
+          if ! /usr/local/sbin/aryaos-gutcheck-migrate; then
+            printf '%s\n' 'aryaos-overlay: GutCheck migration failed; LINCOT kept.' >&2
+            exit 1
+          fi
+          old_enabled="$(systemctl is-enabled lincot.service 2>/dev/null || true)"
+          old_active="$(systemctl is-active lincot.service 2>/dev/null || true)"
+          case "${old_enabled:-not-found}" in
+            enabled|enabled-runtime|disabled|static|indirect|masked|masked-runtime|not-found) : ;;
+            *) printf '%s\n' 'aryaos-overlay: Invalid sampled LINCOT enablement; retry when stable.' >&2; exit 1 ;;
+          esac
+          case "${old_active:-inactive}" in
+            active|inactive|failed) : ;;
+            *) printf '%s\n' 'aryaos-overlay: Invalid sampled LINCOT activity; retry when stable.' >&2; exit 1 ;;
+          esac
+          # Publish only complete, private bytes; a killed writer leaves no checkpoint.
+          snapshot_tmp="$(mktemp "${snapshot}.XXXXXX")" || exit 1
+          if ! printf '%s\n%s\n' "${old_enabled:-not-found}" "${old_active:-inactive}" > "$snapshot_tmp" \
+            || ! chmod 0600 "$snapshot_tmp" \
+            || ! mv -f "$snapshot_tmp" "$snapshot"; then
+            rm -f "$snapshot_tmp" || true
+            printf '%s\n' 'aryaos-overlay: LINCOT checkpoint write failed; cutover stopped.' >&2
+            exit 1
+          fi
+        fi
+        if ! validate_prior_systemd; then
+          printf '%s\n' 'aryaos-overlay: Invalid saved LINCOT service state; cutover stopped.' >&2
+          exit 1
+        fi
+        # The checkpoint can survive an interruption before policy setup.
+        # Apply the saved activity policy on every incomplete configure.
+        if [ -f /etc/default/lincot ] && [ "$old_active" != active ]; then
+          if ! sed -i 's/^POSITION_ENABLED=.*/POSITION_ENABLED=0/' /etc/default/gutcheck; then
+            printf '%s\n' 'aryaos-overlay: GutCheck position policy failed; LINCOT kept.' >&2
+            exit 1
+          fi
+        fi
+        restore_previous_publisher() {
+          systemctl stop gutcheck.service 2>/dev/null || return 1
+          systemctl disable gutcheck.service 2>/dev/null || return 1
+          systemctl disable --runtime gutcheck.service 2>/dev/null || return 1
+          if [ "$old_enabled" = not-found ]; then
+            return 0
+          fi
+          systemctl unmask lincot.service 2>/dev/null || return 1
+          case "$old_enabled" in
+            enabled) systemctl enable lincot.service 2>/dev/null || return 1 ;;
+            enabled-runtime) systemctl enable --runtime lincot.service 2>/dev/null || return 1 ;;
+            disabled|static|indirect) systemctl disable lincot.service 2>/dev/null || return 1 ;;
+            masked) systemctl mask lincot.service 2>/dev/null || return 1 ;;
+            masked-runtime) systemctl mask --runtime lincot.service 2>/dev/null || return 1 ;;
+          esac
+          if [ "$old_active" = active ]; then
+            systemctl start lincot.service 2>/dev/null || return 1
+            systemctl is-active --quiet lincot.service 2>/dev/null || return 1
+          fi
+        }
+        prior_inventory=''
+        inventory_committed=0
+        inventory_write_failed() {
+          # Always roll back services, even if marker cleanup or the
+          # inventory rename fails. Keep the discoverable preimage on error.
+          cleanup_failed=0
+          restore_failed=0
+          if ! rm -f /var/lib/aryaos/gutcheck-migration/complete; then
+            cleanup_failed=1
+            printf '%s\n' 'aryaos-overlay: completion marker cleanup failed.' >&2
+          fi
+          if [ -n "$prior_inventory" ]; then
+            if [ "$inventory_committed" = 1 ]; then
+              if ! restore_pending_inventory; then
+                restore_failed=1
+                printf '%s\n' "aryaos-overlay: inventory restoration failed; original at $prior_inventory." >&2
+              fi
+            fi
+            if [ "$cleanup_failed" = 0 ] && [ "$restore_failed" = 0 ]; then
+              rm -f "$prior_inventory" || true
+            fi
+          fi
+          if ! restore_previous_publisher; then
+            printf '%s\n' 'aryaos-overlay: inventory write failed; LINCOT restoration also failed.' >&2
+          else
+            printf '%s\n' 'aryaos-overlay: inventory write failed; LINCOT restored.' >&2
+          fi
+          exit 1
+        }
+        systemctl daemon-reload || true
+        case "$old_enabled" in
+          disabled|masked|masked-runtime)
+            systemctl disable gutcheck.service 2>/dev/null || true ;;
+          *)
+            # A failed enable can leave the candidate running without a boot link.
+            # Never retire LINCOT or commit the marker in that state.
+            if ! systemctl enable gutcheck.service 2>/dev/null \
+              || [ "$(systemctl is-enabled gutcheck.service 2>/dev/null || true)" != enabled ]; then
+              if ! restore_previous_publisher; then
+                printf '%s\n' 'aryaos-overlay: GutCheck enable failed; LINCOT restoration also failed.' >&2
+              else
+                printf '%s\n' 'aryaos-overlay: GutCheck enable failed; LINCOT restored.' >&2
+              fi
+              exit 1
+            fi ;;
+        esac
+        if [ -d /run/systemd/system ]; then
+          readiness_since="$(date +%s.%N)"
+          if ! systemctl start gutcheck.service 2>/dev/null \
+            || ! systemctl is-active --quiet gutcheck.service 2>/dev/null; then
+            if ! restore_previous_publisher; then
+              printf '%s\n' 'aryaos-overlay: GutCheck activation failed; LINCOT restoration also failed.' >&2
+            else
+              printf '%s\n' 'aryaos-overlay: GutCheck activation failed; LINCOT restored.' >&2
+            fi
+            exit 1
+          fi
+          # Type=simple only proves process state. Require a fresh local
+          # ordinary-position queue observation before retiring LINCOT.
+          if grep -Eq '^POSITION_ENABLED=(1|true|yes|on)$' /etc/default/gutcheck; then
+            ready=0
+            for attempt in $(seq 1 75); do
+              if python3 -c 'import json,sys
+try:
+ s=json.load(open(sys.argv[1], encoding="utf-8"))
+ assert s["wall_t"] >= float(sys.argv[2])
+ assert s["health"]["state"] == "ok"
+ assert s["counters"]["local_queued"] > 0
+except (OSError, ValueError, TypeError, KeyError, AssertionError):
+ sys.exit(1)' /run/gutcheck/status.json "$readiness_since"; then
+                ready=1
+                break
+              fi
+              systemctl is-active --quiet gutcheck.service 2>/dev/null || break
+              sleep 1
+            done
+            if [ "$ready" != 1 ]; then
+              if ! restore_previous_publisher; then
+                printf '%s\n' 'aryaos-overlay: GutCheck position not ready; LINCOT restoration also failed.' >&2
+              else
+                printf '%s\n' 'aryaos-overlay: GutCheck position not ready; LINCOT restored.' >&2
+              fi
+              exit 1
+            fi
+          fi
+          if [ "$old_enabled" != not-found ] \
+            && ! systemctl disable --now lincot.service 2>/dev/null; then
+            if ! restore_previous_publisher; then
+              printf '%s\n' 'aryaos-overlay: LINCOT stop/disable failed; restoration also failed.' >&2
+            else
+              printf '%s\n' 'aryaos-overlay: LINCOT stop/disable failed; LINCOT restored.' >&2
+            fi
+            exit 1
+          fi
+        elif [ "$old_enabled" != not-found ] \
+          && ! systemctl disable lincot.service 2>/dev/null; then
+          printf '%s\n' 'aryaos-overlay: LINCOT disable failed in image; cutover incomplete.' >&2
+          exit 1
+        fi
+        if ! systemctl mask lincot.service 2>/dev/null; then
+          if ! restore_previous_publisher; then
+            printf '%s\n' 'aryaos-overlay: LINCOT mask failed; restoration also failed.' >&2
+          else
+            printf '%s\n' 'aryaos-overlay: LINCOT mask failed; LINCOT restored.' >&2
+          fi
+          exit 1
+        fi
+        if [ -f "$aryaos_config" ]; then
+          # Retain byte-exact site state in the same directory until the
+          # completion marker is written; a failed marker restores it by rename.
+          inventory_stage="$(mktemp "${aryaos_config}.gutcheck-prior.XXXXXX")" || inventory_write_failed
+          if ! cp -p "$aryaos_config" "$inventory_stage" \
+            || ! mv -f "$inventory_stage" "$pending_inventory"; then
+            rm -f "$inventory_stage" || true
+            inventory_write_failed
+          fi
+          prior_inventory="$pending_inventory"
+          if [ ! -e /var/lib/aryaos/gutcheck-migration/prior-aos-services ]; then
+            inventory_snapshot=/var/lib/aryaos/gutcheck-migration/prior-aos-services
+            inventory_tmp="$(mktemp "${inventory_snapshot}.XXXXXX")" || inventory_write_failed
+            if grep '^AOS_SERVICES=' "$aryaos_config" > "$inventory_tmp"; then
+              :
+            else
+              if [ "$?" -ne 1 ]; then
+                rm -f "$inventory_tmp"
+                inventory_write_failed
+              fi
+            fi
+            if ! chmod 0600 "$inventory_tmp" || ! mv -f "$inventory_tmp" "$inventory_snapshot"; then
+              rm -f "$inventory_tmp"
+              inventory_write_failed
+            fi
+          fi
+          # Keep the original bytes in the snapshot; the effective inventory
+          # must name the new publisher once, even if an older default listed
+          # both publishers.
+          if ! python3 - "$aryaos_config" "$new_aos_services" <<'PY'
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+lines = []
+for line in source.splitlines(keepends=True):
+    if line.startswith("AOS_SERVICES="):
+        value = line[len("AOS_SERVICES="):].rstrip("\n")
+        quote = value[0] if value and value[0] in ("'", '"') else ""
+        if quote:
+            value = value[1:-1]
+        tokens = []
+        for token in value.split():
+            if token == "lincot":
+                token = "gutcheck"
+            if token != "gutcheck" or token not in tokens:
+                tokens.append(token)
+        line = "AOS_SERVICES=" + quote + " ".join(tokens) + quote + ("\n" if line.endswith("\n") else "")
+    lines.append(line)
+if not any(line.startswith("AOS_SERVICES=") for line in lines) and sys.argv[2]:
+    lines.append("\n" + sys.argv[2] + "\n")
+fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".aryaos-services-")
+try:
+    previous = path.stat()
+    os.fchmod(fd, previous.st_mode & 0o7777)
+    os.fchown(fd, previous.st_uid, previous.st_gid)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write("".join(lines))
+    os.replace(tmp, path)
+finally:
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+PY
+          then
+            inventory_write_failed
+          fi
+          inventory_committed=1
+        fi
+        touch /var/lib/aryaos/gutcheck-migration/complete || inventory_write_failed
+        if [ -n "$prior_inventory" ]; then
+          rm -f "$prior_inventory" || inventory_write_failed
+        fi
+      fi
     fi
 
     if [ -x /usr/local/sbin/patch-cockpit-aryaos-dp ]; then

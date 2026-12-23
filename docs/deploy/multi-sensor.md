@@ -9,5 +9,5 @@ See [Device roles](../config/device-roles.md) for the exact selections.
 3. Confirm that the local receivers decode traffic.
 4. Confirm that the tracks reach the chosen TAK destination.
 
-LINCOT can send the device position from GPS. The local feeds use COTBridge to reach TAK.
+GutCheck can send the device position from GPS. The local feeds use COTBridge to reach TAK.
 See [ADS-B and UAT](air-adsb.md), [Drone detection](counter-uas.md), and [GPS](own-position-gps.md).

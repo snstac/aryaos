@@ -72,7 +72,7 @@ class RealDpkgConffileTests(unittest.TestCase):
         (bundle_root / "var/lib/dpkg/updates").mkdir(parents=True)
         (bundle_root / "var/lib/dpkg/status").touch()
         # Construct four inert .debs with real conffile metadata and dpkg state.
-        for name in ("adsbcot", "dronecot", "lincot", "cotbridge"):
+        for name in ("adsbcot", "dronecot", "gutcheck", "cotbridge"):
             root = self.base / ("pkg-" + name)
             (root / "DEBIAN").mkdir(parents=True)
             (root / "etc/default").mkdir(parents=True)
@@ -97,8 +97,8 @@ class RealDpkgConffileTests(unittest.TestCase):
         result = subprocess.run(["bash", str(script)], env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertEqual(sorted(p.name for p in bundle.iterdir()),
-                         ["adsbcot", "cotbridge", "dronecot", "lincot", "versions"])
-        for name in ("adsbcot", "dronecot", "lincot", "cotbridge"):
+                         ["adsbcot", "cotbridge", "dronecot", "gutcheck", "versions"])
+        for name in ("adsbcot", "dronecot", "gutcheck", "cotbridge"):
             self.assertEqual((bundle / name).read_bytes(), ("packaged-" + name + "\n").encode())
             self.assertEqual((bundle_root / "etc/default" / name).read_bytes(), b"locally modified\n")
         self.assertFalse((bundle / "aiscot").exists())
@@ -106,14 +106,14 @@ class RealDpkgConffileTests(unittest.TestCase):
 
     def run_fixture_reset_section(self, *, online=False, missing_bundle=False):
         # Execute ONLY the package-default section against this inert root.
-        for name in ("adsbcot", "dronecot", "lincot"):
+        for name in ("adsbcot", "dronecot", "gutcheck"):
             (self.root / "etc/default" / name).write_bytes(b"changed\n")
         bundle = self.root / "usr/share/aryaos/defaults/gateway"
         bundle.mkdir(parents=True)
-        for name in ("adsbcot", "dronecot", "lincot", "cotbridge"):
+        for name in ("adsbcot", "dronecot", "gutcheck", "cotbridge"):
             (bundle / name).write_bytes(("packaged-" + name + "\n").encode())
         (bundle / "versions").write_text("".join(
-            name + " 1.0-1\n" for name in ("adsbcot", "dronecot", "lincot", "cotbridge")))
+            name + " 1.0-1\n" for name in ("adsbcot", "dronecot", "gutcheck", "cotbridge")))
         if missing_bundle:
             (bundle / "cotbridge").unlink()
         fixture_bin = self.base / "bin"
@@ -146,7 +146,7 @@ class RealDpkgConffileTests(unittest.TestCase):
     def test_offline_reset_section_restores_only_managed_defaults(self):
         result, bundle = self.run_fixture_reset_section()
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        for name in ("adsbcot", "dronecot", "lincot", "cotbridge"):
+        for name in ("adsbcot", "dronecot", "gutcheck", "cotbridge"):
             self.assertEqual((self.root / "etc/default" / name).read_bytes(),
                              (bundle / name).read_bytes())
         self.assertEqual(self.unrelated.read_bytes(), b"OPERATOR_SAFE=changed\n")

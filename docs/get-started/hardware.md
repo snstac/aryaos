@@ -102,7 +102,7 @@ The right antenna does more for range than anything else in the kit.
 ## GPS / GNSS
 
 A USB GNSS receiver gives the gateway its own position. `gpsd` reads the receiver.
-[LINCOT](../reference/software-suite.md) sends the position to the selected TAK destination.
+[GutCheck](../reference/software-suite.md) sends the position through COTBridge to the selected TAK destination.
 
 - Any `gpsd`-compatible USB GNSS receiver works (the popular u-blox 7/8-class pucks are common choices).
 - GPS is optional for fixed-site installs but recommended for mobile and dismounted use.

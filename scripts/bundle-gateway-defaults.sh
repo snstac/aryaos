@@ -7,7 +7,7 @@ bundle="${ARYAOS_GATEWAY_BUNDLE_DIR:-/usr/share/aryaos/defaults/gateway}"
 tmp="$(mktemp -d)"
 trap 'rm -rf "${tmp}"' EXIT
 mkdir -p "${tmp}/bundle"
-for pkg in adsbcot dronecot lincot cotbridge; do
+for pkg in adsbcot dronecot gutcheck cotbridge; do
     version="$(dpkg-query -W -f='${Version}' "${pkg}")"
     [[ -n "${version}" ]] || { echo "missing gateway package: ${pkg}" >&2; exit 1; }
     mkdir "${tmp}/${pkg}"
@@ -43,7 +43,7 @@ for pkg in adsbcot dronecot lincot cotbridge; do
     printf '%s %s\n' "${pkg}" "${version}" >> "${tmp}/bundle/versions"
 done
 install -d -m 0755 "${bundle}"
-for pkg in adsbcot dronecot lincot cotbridge; do
+for pkg in adsbcot dronecot gutcheck cotbridge; do
     install -m 0644 "${tmp}/bundle/${pkg}" "${bundle}/${pkg}"
 done
 install -m 0644 "${tmp}/bundle/versions" "${bundle}/versions"

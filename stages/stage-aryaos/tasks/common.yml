@@ -103,7 +103,8 @@
     mode: "0755"
   loop:
     - aryaos-cot-detail
-    - aryaos-lincot-remarks
+    - aryaos-gutcheck-migrate
+    - aryaos-gutcheck-rollback
 
 - name: Upload resilient time and deferred TLS helpers
   ansible.builtin.copy:

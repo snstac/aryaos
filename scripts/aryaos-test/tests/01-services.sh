@@ -146,7 +146,7 @@ else
 	done
 fi
 
-for svc in cotbridge lincot adsbcot \
+for svc in cotbridge gutcheck adsbcot \
 	dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble; do
 	if ! unit_loaded "${svc}"; then
 		fail "TAK gateway unit ${svc} missing (portal expects it)"
@@ -158,7 +158,7 @@ for svc in cotbridge lincot adsbcot \
 		skip "TAK gateway ${svc} inactive (adsb capability disabled)"
 	elif test_profile uas && [[ "${svc}" == "adsbcot" ]]; then
 		skip "TAK gateway ${svc} inactive on UAS profile"
-	elif [[ "${svc}" == "cotbridge" || "${svc}" == "lincot" ]]; then
+	elif [[ "${svc}" == "cotbridge" || "${svc}" == "gutcheck" ]]; then
 		fail "TAK core ${svc} loaded but not active"
 	elif [[ "${svc}" == "dronecot-dronescout" ]] && capability_enabled rid; then
 		fail "TAK gateway ${svc} inactive for rid capability"

@@ -67,7 +67,7 @@ mkdir -p "${ROOT}/configs" "${ROOT}/journals"
 trap 'rm -rf "${WORK}"' EXIT
 
 # Service list: site config AOS_SERVICES wins, plus infrastructure units.
-AOS_SERVICES="cotbridge adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble lincot"
+AOS_SERVICES="cotbridge adsbcot dronecot-dji dronecot-dronescout dronecot-wifi dronecot-ble gutcheck"
 if [[ -f "${SITE_CONFIG}" ]]; then
 	cfg_services="$(sed -n 's/^AOS_SERVICES=["'\'']\?\([^"'\'']*\)["'\'']\?$/\1/p' "${SITE_CONFIG}" | tail -1)"
 	[[ -n "${cfg_services}" ]] && AOS_SERVICES="${cfg_services}"
@@ -91,7 +91,7 @@ if command -v vcgencmd >/dev/null 2>&1; then
 fi
 
 # --- packages ---
-run "${ROOT}/packages.txt" bash -c "dpkg-query -W -f '\${Package} \${Version} \${db:Status-Abbrev}\n' | grep -E 'pytak|takproto|aircot|adsbcot|aiscot|dronecot|djicot|lincot|cotbridge|gpscot|sikw00fcot|cockpit|readsb|dump1090|dump978|ais-catcher|aryaos|gpsd|node-red|nodered|comitup|firewalld|fail2ban' || true"
+run "${ROOT}/packages.txt" bash -c "dpkg-query -W -f '\${Package} \${Version} \${db:Status-Abbrev}\n' | grep -E 'pytak|takproto|aircot|adsbcot|aiscot|dronecot|djicot|gutcheck|cotbridge|gpscot|sikw00fcot|cockpit|readsb|dump1090|dump978|ais-catcher|aryaos|gpsd|node-red|nodered|comitup|firewalld|fail2ban' || true"
 
 # --- services & journals ---
 SVC="${ROOT}/services.txt"

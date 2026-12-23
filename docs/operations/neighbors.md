@@ -1,16 +1,16 @@
 # Nearby nodes
 
-AryaOS uses **GutCheck Discovery** to find nearby AryaOS systems without a
-central server or a preconfigured address. Discovery works on ordinary LANs,
-isolated local networks and the onboarding hotspot.
+AryaOS can use **GutCheck Discovery** to find nearby AryaOS systems without a
+central server or a preconfigured address. Discovery is off by default. Enable
+it only on a trusted link.
 
 ## Discovery transports
 
 GutCheck combines three complementary transports:
 
-- **CoT Mesh SA** on `239.2.3.1:6969` carries the rich operational record:
-  callsign, position, service state, capabilities, timing, and host remarks.
-  LINCOT sends the single host beacon with GutCheck-compatible health data.
+- **CoT** carries GutCheck's single position marker through the site output.
+  Rich service state and capabilities are off until you choose a designated
+  TAK destination. Do not send rich detail to multicast.
 - **DNS-SD/mDNS** advertises `_aryaos._tcp.local.` and the HTTPS landing/admin
   URLs. It makes the appliance browsable by hostname on a local link.
 - **SSDP** on `239.255.255.250:1900` supplies an additional Layer-2 discovery
@@ -66,8 +66,9 @@ ip -4 -brief address
 ```
 
 If a cable has carrier but no IPv4 address, check that **Ethernet without DHCP** is on. If CoT is
-missing but identity discovery works, verify UDP 6969 and the site multicast
-configuration. If SSDP is missing, verify UDP 1900 is allowed by firewalld.
+missing but identity discovery works, check the selected COTBridge site output.
+If SSDP is missing, check that you enabled discovery on a trusted link and
+that UDP 1900 is allowed by firewalld.
 
 ## Related
 
