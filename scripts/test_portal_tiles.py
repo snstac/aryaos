@@ -125,7 +125,7 @@ class PortalTakOutputChipTestCase(unittest.TestCase):
         self.assertIn('id="aos-v2-tak-url"', body)
 
     def test_fill_tak_output_maps_configured_target_to_ok(self):
-        fn = re.search(r"function fillTakOutput\(target, unknown\) \{.*?\n  \}\n", self.js, re.S)
+        fn = re.search(r"function fillTakOutput\(target, unknown, targetState\) \{.*?\n  \}\n", self.js, re.S)
         self.assertIsNotNone(fn, "fillTakOutput() not found in portal-v2.js")
         body = fn.group(0)
         self.assertIn('state = "ok"', body)
@@ -133,7 +133,7 @@ class PortalTakOutputChipTestCase(unittest.TestCase):
         self.assertIn("target.url", body)
 
     def test_fill_tak_output_maps_unconfigured_target_to_amber_warn(self):
-        fn = re.search(r"function fillTakOutput\(target, unknown\) \{.*?\n  \}\n", self.js, re.S)
+        fn = re.search(r"function fillTakOutput\(target, unknown, targetState\) \{.*?\n  \}\n", self.js, re.S)
         self.assertIsNotNone(fn)
         body = fn.group(0)
         self.assertIn('state = "warn"', body)
@@ -144,14 +144,14 @@ class PortalTakOutputChipTestCase(unittest.TestCase):
         target configured" and must not be shown as the same amber/warn
         degraded state — it's unknown, so pending, like every other tile
         on a fetch error."""
-        fn = re.search(r"function fillTakOutput\(target, unknown\) \{.*?\n  \}\n", self.js, re.S)
+        fn = re.search(r"function fillTakOutput\(target, unknown, targetState\) \{.*?\n  \}\n", self.js, re.S)
         self.assertIsNotNone(fn)
         body = fn.group(0)
         self.assertIn("if (unknown)", body)
         self.assertIn('state = "pending"', body)
 
     def test_load_status_wires_cot_target_into_fill_tak_output(self):
-        self.assertIn("fillTakOutput(d.cot_target, false)", self.js)
+        self.assertIn("fillTakOutput(d.cot_target, false, d.cot_target_state)", self.js)
         self.assertIn("fillTakOutput(null, true)", self.js)
 
     def test_tak_url_style_wraps_long_urls_without_overflow(self):

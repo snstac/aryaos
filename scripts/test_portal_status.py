@@ -8,6 +8,7 @@ import importlib.util
 import io
 import json
 import socket
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -78,8 +79,47 @@ class CapabilitiesResponseTestCase(unittest.TestCase):
         self.assertEqual(self.cgi_response(None, mesh).get("cot_target"), {
             "url": mesh, "label": "ATAK Mesh SA (1-way)",
         })
-        self.assertNotIn("cot_target", self.cgi_response(None, "tls://not-a-real-pass@tak.example:8089"))
-        self.assertNotIn("cot_target", self.cgi_response(None, mesh, enabled=False))
+        tls = self.cgi_response(None, "tls://not-a-real-pass@tak.example:8089")
+        self.assertNotIn("cot_target", tls)
+        self.assertEqual(tls["cot_target_state"], "not_shown")
+        self.assertNotIn("not-a-real-pass", json.dumps(tls))
+        disabled = self.cgi_response(None, mesh, enabled=False)
+        self.assertNotIn("cot_target", disabled)
+        self.assertEqual(disabled["cot_target_state"], "unset")
+        self.assertEqual(self.cgi_response(None)["cot_target_state"], "unset")
+        self.assertEqual(self.cgi_response(None, mesh)["cot_target_state"], "public")
+
+    def test_output_chip_distinguishes_private_unset_public_and_legacy_status(self):
+        """Run the real CGI payload through the shipped portal JS, with no network."""
+        import shutil
+        if not shutil.which("node"):
+            self.skipTest("node unavailable")
+        cases = [
+            ("tls://not-a-real-pass@tak.example:8089", True, "TARGET NOT SHOWN", "aos-tile--off"),
+            ("udp+wo://239.2.3.1:6969", False, "NOT CONFIGURED", "aos-tile--warn"),
+            (None, True, "NOT CONFIGURED", "aos-tile--warn"),
+            ("udp+wo://239.2.3.1:6969", True, "ATAK Mesh SA (1-way)", "aos-tile--ok"),
+        ]
+        for target, enabled, label, klass in cases:
+            with self.subTest(target=target, enabled=enabled):
+                data = self.cgi_response(None, target, enabled=enabled)
+                result = self.render_output(data)
+                self.assertEqual(result["label"], label)
+                self.assertIn(klass, result["classes"])
+                self.assertNotIn("not-a-real-pass", json.dumps(result))
+                if klass != "aos-tile--ok":
+                    self.assertEqual(result["url"], "")
+        legacy = self.render_output({})
+        self.assertEqual(legacy["label"], "NO PUBLIC TARGET")
+        self.assertNotIn("NOT CONFIGURED", legacy["aria"])
+        failed = self.render_output(None)
+        self.assertIn("aos-tile--pending", failed["classes"])
+
+    def render_output(self, data):
+        probe = SCRIPT.parents[3] / "scripts/portal_output_probe.cjs"
+        result = subprocess.run(["node", str(probe)], input=json.dumps(data), text=True,
+                                capture_output=True, check=True)
+        return json.loads(result.stdout)
 
     def cgi_response(self, config, target=None, enabled=True):
         with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:

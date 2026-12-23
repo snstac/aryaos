@@ -171,15 +171,11 @@
     setTile("aos-v2-tile-system", power.state, label);
   }
 
-  /* ── Fill TAK OUTPUT tile (configured CoT destination) ────────────────
-     Same data source as the old standalone TAK target box
-     (d.cot_target = {label, url}, set only when a well-known target is
-     configured — see shared_files/aryaos/cgi-bin/aryaos-portal-status
-     public_cot_target()). Unlike the other tiles this isn't a service
-     up/down state: "configured" reads ok (teal), "not configured" reads
-     warn (amber) — a degraded state, not a fault — and a failed status
-     fetch reads pending, same as every other tile on error. */
-  function fillTakOutput(target, unknown) {
+  /* ── Fill TAK OUTPUT tile (public CoT destination only) ────────────────
+     The CGI exposes the well-known Mesh URI, but never private destinations.
+     Its separate state distinguishes an unset lane from a target not shown.
+     Older status producers without that state remain unknown, not unset. */
+  function fillTakOutput(target, unknown, targetState) {
     var el = document.getElementById("aos-v2-tile-tak");
     if (!el) return;
     var labelEl = document.getElementById("aos-v2-tak-label");
@@ -196,11 +192,21 @@
       label = target.label;
       url = target.url || "";
       ariaLabel = "TAK OUTPUT: " + label + (url ? " " + url : "");
-    } else {
+    } else if (targetState === "unset") {
       state = "warn";
       label = "NOT CONFIGURED";
       url = "";
       ariaLabel = "TAK OUTPUT: not configured";
+    } else if (targetState === "not_shown") {
+      state = "off";
+      label = "TARGET NOT SHOWN";
+      url = "";
+      ariaLabel = "TAK OUTPUT: target not shown";
+    } else {
+      state = "pending";
+      label = "NO PUBLIC TARGET";
+      url = "";
+      ariaLabel = "TAK OUTPUT: no public target information";
     }
     el.classList.add("aos-tile--" + state);
     if (labelEl) labelEl.textContent = label;
@@ -262,7 +268,7 @@
         showErr("");
         setOnline(true);
         fillHost(d);
-        fillTakOutput(d.cot_target, false);
+        fillTakOutput(d.cot_target, false, d.cot_target_state);
         var gateways = window.aryaosPortalGateways(d, capabilityTiles);
         fillAircraft(gateways);
         fillUas(gateways);

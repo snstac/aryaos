@@ -131,15 +131,13 @@
           <span class="aos-tile-value">…</span>
         </a>
 
-        <!-- TAK OUTPUT — configured CoT destination (same data source as the
-             former standalone "TAK target" box). Amber/degraded when no
-             target is configured; never hidden, so the state is always
-             visible like every other tile. -->
+        <!-- TAK OUTPUT — only the public Mesh target is named. The status
+             distinguishes a disabled lane from a private target not shown. -->
         <a id="aos-v2-tile-tak"
            class="aos-tile aos-tile--pending"
            href="/admin/"
            aria-label="TAK OUTPUT: …"
-           title="TAK output destination — opens Cockpit TAK &amp; CoT settings">
+           title="TAK output status — opens Cockpit administration">
           <div class="aos-tile-indicator" aria-hidden="true"></div>
           <span class="aos-tile-glyph" aria-hidden="true">📤</span>
           <span class="aos-tile-name">TAK OUTPUT</span>
