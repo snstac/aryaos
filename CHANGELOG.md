@@ -8,10 +8,12 @@
   now the first element on the page. The standalone "TAK target: ..." box
   is replaced by a TAK OUTPUT chip in the same Sensors & Gateways grid as
   AIRCRAFT/UAS/SENSORS (icon, label, destination name + URL as status
-  text), reading the same `cot_target` field from
-  `aryaos-portal-status`. Unlike the old box (hidden when no target is
-  configured), the chip is always visible and shows an amber/degraded
-  "NOT CONFIGURED" state instead of disappearing.
+  text), reading only public Mesh target information from `cot_target`.
+  The `cot_target_state` discriminator distinguishes an unset lane
+  (amber "NOT CONFIGURED") from an enabled, nonpublic destination
+  (neutral "TARGET NOT SHOWN") without exposing its URL. A legacy status
+  response without this field reads "NO PUBLIC TARGET", not an assumed
+  disabled lane.
 - **adsbcot now actually reads the AryaOS site config (`SENSOR_BEACON=0` by
   default), closing a Null Island beacon gap.** adsbcot's own sensor
   heartbeat falls back to `SENSOR_LAT`/`SENSOR_LON` (default `0.0`/`0.0`,

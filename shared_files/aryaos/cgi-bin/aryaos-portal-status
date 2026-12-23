@@ -1150,6 +1150,8 @@ def public_cot_target_status():
         if not cfg.getboolean(lane, "enabled", fallback=False):
             return "unset", None
         url = cfg.get(lane, "egress_cot_url", fallback="")
+        if not url.strip():
+            return "unknown", None
         label = target_label(url, mesh_only=True)
     except (OSError, ValueError, configparser.Error):
         return "unknown", None

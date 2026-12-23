@@ -88,6 +88,11 @@ class CapabilitiesResponseTestCase(unittest.TestCase):
         self.assertEqual(disabled["cot_target_state"], "unset")
         self.assertEqual(self.cgi_response(None)["cot_target_state"], "unset")
         self.assertEqual(self.cgi_response(None, mesh)["cot_target_state"], "public")
+        with tempfile.TemporaryDirectory() as directory:
+            bridge = Path(directory) / "cotbridge.ini"
+            bridge.write_text("[lane:site-output]\nenabled=true\n")
+            with mock.patch.object(PORTAL, "COTBRIDGE_INI", bridge):
+                self.assertEqual(PORTAL.public_cot_target_status(), ("unknown", None))
 
     def test_output_chip_distinguishes_private_unset_public_and_legacy_status(self):
         """Run the real CGI payload through the shipped portal JS, with no network."""
