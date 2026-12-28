@@ -31,6 +31,9 @@ For Raspberry Pi Imager or balenaEtcher, see [Write the image to the microSD car
 1. With the power off, insert the microSD card in the Raspberry Pi.
 2. Connect the antenna to the receiver.
 3. Connect the receiver to the Raspberry Pi.
+
+    For an AryaAir unit, follow the [antenna and port connection sequence](hardware.md#aryaair-antenna-and-port-connections) before you apply power.
+
 4. Apply power.
 5. Wait for the `AryaOS-xxxx` Wi-Fi network to appear.
 

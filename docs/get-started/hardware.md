@@ -99,6 +99,21 @@ The right antenna does more for range than anything else in the kit.
 !!! example "Range in the field"
     In a San Diego backpack test with no internet, a tuned ADS-B setup reached **55 miles** of aircraft coverage. See [Introduction](overview.md) for the full CONOP.
 
+## AryaAir antenna and port connections
+
+Use this exterior cap diagram to identify the AryaAir connections. Confirm the 1090 MHz ADS-B port label on your unit.
+
+![Upright outside view of the AryaAir cap with labeled 1090 MHz ADS-B, Ethernet / PoE, GPS, and Remote ID connections](../media/aryaair-antenna-connections.svg){ width="920" }
+
+1. Examine the seals and connector threads for damage.
+2. Connect all RF antennas before you apply power.
+3. Hand-tighten the SMA and TNC connectors. Do not cross-thread them.
+4. Connect the Ethernet / PoE cable after the antennas are seated.
+5. Apply power and verify the device status.
+
+!!! caution "Check the PoE rating"
+    Verify the unit's PoE input rating and the power source before you apply power.
+
 ## GPS / GNSS
 
 A USB GNSS receiver gives the gateway its own position. `gpsd` reads the receiver.
