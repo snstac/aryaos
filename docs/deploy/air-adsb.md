@@ -46,6 +46,32 @@ The **UAT** status indicates decoder service state, not receipt in TAK.
     aryaos-role list   # JSON: operating class, exact preset match, and preset units
     ```
 
+## Run more than one feed
+
+One AryaOS node can run more than one sensor feed at the same time.
+`aryaos-role caps` takes the complete set of capabilities that you want.
+It starts the services for each capability in the set and stops the services for the others.
+
+```bash
+sudo aryaos-role caps adsb dji
+```
+
+This example runs the 1090/978 MHz aircraft feed (`adsb`) and DJI DroneID (`dji`) together.
+It is the `air` preset without Remote ID.
+Each capability needs its own receiver.
+The aircraft decoders use the 1090 MHz and 978 MHz SDRs or an ADSBee.
+DJI DroneID uses its own receiver, such as an AntSDR, not one of those SDRs.
+
+A capability can be configured, working, or delivered. These are three separate checks:
+
+- **Configured:** `aryaos-role caps` accepted the names and selected the services. This does not show that a receiver is attached.
+- **Working:** the matching receiver is attached and its decoder reads it, for example the SDR with serial `stx:1090:0`.
+- **Delivered:** tracks from that feed appear in your TAK client. Check this in the client, as in [Verify tracks](#verify-tracks).
+
+!!! warning "One receiver per decoder"
+    Two decoders cannot share one physical SDR or serial port.
+    Give each capability its own receiver, and keep each SDR serial unique.
+
 ## 1090 MHz decoder
 
 Stock Air uses `readsb` for 1090 MHz with an RTL-SDR or ADSBee receiver.
