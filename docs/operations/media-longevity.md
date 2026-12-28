@@ -12,7 +12,7 @@ image.
 
 | Technique | What it saves |
 | --- | --- |
-| **RAM-only zram swap** | No swapfile writes ever hit the SD/NVMe. Swap lives in RAM instead (`zstd`-compressed, sized `min(ram / 2, 4096)` MB), so a memory spike from multi-SDR + Node-RED + containers still cannot OOM-kill a service - and it costs zero media writes. |
+| **RAM-only zram swap** | The image avoids a disk swapfile. Swap uses compressed RAM (`zstd`, sized `min(ram / 2, 4096)` MB). Memory exhaustion is still possible. |
 | **journald volatile (logs in RAM)** | The systemd journal is stored in RAM, not on disk, so the constant log churn from a running sensor stack never touches the media. |
 | **tmpfs for `/tmp`, `/var/tmp`, `/var/log`** | These write-heavy directories are RAM-backed tmpfs mounts (`/tmp` and `/var/tmp` capped at 100 MB, `/var/log` at 50 MB). Scratch files and logs live and die in memory. |
 | **Bounded sudo I/O audit history** | Sudo still records compressed command I/O for troubleshooting, but `Defaults maxseq=128` makes the history wrap after 128 sessions. This prevents audit traffic from exhausting the 50 MB `/var/log` tmpfs. |
@@ -23,8 +23,7 @@ image.
     `dphys-swapfile` is disabled on older Raspberry Pi OS releases. On Trixie,
     AryaOS explicitly pins `rpi-swap` to its file-free `zram` mechanism instead
     of the upstream `zram+file` default. The `zram-generator.conf` overlay
-    creates `zram0` at priority 100. The box tolerates memory spikes without an
-    OOM-kill, and without a writeback file on the install media. See the source
+    creates `zram0` at priority 100. This avoids a disk swapfile but cannot prevent every OOM kill. See the source
     tuning in `stages/stage-adsbcot/00-sys-tweaks/00-run-chroot.sh`.
 
 ## The tradeoff: logs live in RAM
@@ -35,8 +34,8 @@ persistent log history.
 
 !!! tip "Capture logs before they are gone"
     If a problem occurs, generate a [support bundle](./support-bundles.md)
-    before you reboot. The bundle saves the current journal in a redacted
-    archive. A reboot clears the RAM journal.
+    before you reboot. The bundle saves the current journal, which is not passed
+    through the config-file redactor. Examine the bundle before sharing it.
 
 The sudo I/O history is also bounded by **session count, not elapsed time**.
 Busy diagnostic or automation runs can therefore replace old command sessions
@@ -57,15 +56,13 @@ or as part of routine field validation:
 ```bash
 df -h /var/log
 df -h /tmp /var/tmp
-sudo -n true
-sudo -n grep '^Defaults maxseq=128$' /etc/sudoers.d/aryaos
-sudo -n find /var/log/sudo-io -mindepth 3 -maxdepth 3 -type d | wc -l
+sudo grep '^Defaults maxseq=128$' /etc/sudoers.d/aryaos
+sudo find /var/log/sudo-io -mindepth 3 -maxdepth 3 -type d | wc -l
 ```
 
-A current image must accept passwordless sudo and report the `maxseq` line. It must keep
-no more than 128 completed I/O sessions, leave all three tmpfs mounts below 95%
-use. The HIL service and security modules
-check the configuration and capacity automatically:
+A release image requires administrator authentication for sudo. Lab images can use passwordless sudo.
+Check the `maxseq` line and keep all three tmpfs mounts below 95% use.
+The HIL service and security modules check configuration and capacity automatically:
 
 ```bash
 ARYAOS_DEV_DEVICE=aryaos-e406 ./scripts/aryaos-test/run.sh

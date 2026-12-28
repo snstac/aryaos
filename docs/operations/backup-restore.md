@@ -33,7 +33,7 @@ Use a Cockpit session with administrative access or a shell with `sudo` access.
 
     ```text
     Backup written (18422 bytes).
-    /var/lib/aryaos/backups/aryaos-config_aryaos-1a2b_20260718T140355Z.tar.gz
+    /var/lib/aryaos/backups/aryaos-config_aryaos-1a2b_20260718T140355Z-1234.tar.gz
     ```
 
 ## What's in a backup
@@ -53,7 +53,7 @@ The manifest identifies an AryaOS archive, but it does not authenticate its cont
 
 ## Where backups land
 
-The helper writes archives to `/var/lib/aryaos/backups/`. The archive name identifies the device and time.
+The helper writes archives to `/var/lib/aryaos/backups/`. The name includes the device, UTC time, and process ID.
 
 - The backup helper uses mode `0600` for new archives and `0700` for the directory.
 - When you create a backup, the helper removes older matching archives and keeps the five newest.
@@ -81,7 +81,7 @@ The helper writes archives to `/var/lib/aryaos/backups/`. The archive name ident
     2. Run this command with the path to your archive:
 
         ```bash
-        sudo aryaos-config-backup restore /var/lib/aryaos/backups/aryaos-config_aryaos-1a2b_20260718T140355Z.tar.gz
+        sudo aryaos-config-backup restore /var/lib/aryaos/backups/aryaos-config_aryaos-1a2b_20260718T140355Z-1234.tar.gz
         ```
 
     3. If the prompt shows the correct archive, type `y` to confirm.

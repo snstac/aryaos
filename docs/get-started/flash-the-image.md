@@ -9,7 +9,7 @@ Write the AryaOS image to a microSD card. Then start the Raspberry Pi from that 
 ## Before you begin
 
 - A supported Raspberry Pi and a microSD card of at least **16 GB** (32 GB recommended) - see [Hardware & requirements](hardware.md).
-- A workstation running Windows, macOS, or Linux.
+- A Windows or Linux workstation for AryaOS Imager v1.0.0. Use another supported writer on macOS.
 - The AryaOS image file (next section).
 
 ## Get the image
@@ -31,7 +31,7 @@ Downloaded by hand, the image is a compressed `.img.xz`. Every tool below reads 
 
 === "AryaOS Imager"
 
-    [AryaOS Imager](https://github.com/snstac/aryaos-imager/releases) is a single-purpose build of Raspberry Pi Imager that offers **only AryaOS**. It downloads the image for you. Thus, there is no file to find and no way to pick the wrong operating system.
+    [AryaOS Imager v1.0.0](https://github.com/snstac/aryaos-imager/releases) is a single-purpose build of Raspberry Pi Imager for Windows and Linux. It downloads the selected AryaOS image.
 
     | Platform | Download |
     |---|---|

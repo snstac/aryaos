@@ -28,17 +28,16 @@ expiry), never in posture.
 
 ## Network
 
-- **firewalld** is enabled with an explicit inbound allowlist in the default
-  zone (`/etc/firewalld/zones/public.xml`): SSH, HTTP/HTTPS (portal +
-  Cockpit proxy), mDNS, onboarding DHCP/DNS, Mesh SA multicast (`6969/udp`),
-  and comitup onboarding (`9080`). Custom service
+- **firewalld** is enabled with separate default and hotspot zones. The default
+  zone (`/etc/firewalld/zones/public.xml`) permits SSH, HTTP/HTTPS, mDNS,
+  DHCP/DNS, Mesh SA (`6969/udp`), and NTP. The `aryaos-hotspot` zone permits
+  onboarding (`9080/tcp`) and web admin, but not inbound SSH or Mesh SA. Custom service
   definitions live in `/etc/firewalld/services/aryaos-*.xml`.
 - Operators manage the firewall in **Cockpit > Networking > Firewall** (no
   shell needed).
 - The AntSDR point-to-point link (`eth1`, `aryaos-antsdr.nmconnection`) is in
   the **trusted** zone. This lets the sensor reach the `dronecot-dji` listener.
-- Docker-published ports (CloudTAK, UAS broker) are governed by Docker's own
-  firewalld integration, not the public zone.
+- Docker is installed but disabled on a stock Air image. Operator-enabled containers can publish ports through Docker's own firewall rules.
 - **cockpit-ws** binds loopback only. Lighttpd terminates TLS on `:443` and
   proxies `/admin`.
 - **sysctl** (`/etc/sysctl.d/90-aryaos-hardening.conf`): no ICMP redirects,
@@ -49,8 +48,8 @@ expiry), never in posture.
 
 - pi-gen deletes SSH host keys at image build. They regenerate per device on
   first boot.
-- The web (portal/Cockpit) TLS key is also **regenerated per device** at
-  first boot (`aryaos-firstboot.sh`, marker
+- The web (portal/Cockpit) TLS key is **generated per device** by
+  `aryaos-web-tls-init.service` after the clock is ready (marker
   `/etc/aryaos/.web-tls-regenerated`) - published images no longer share one
   snakeoil key across the fleet.
 - Site TAK TLS material lives in `/etc/aryaos/tls` (`root:tak-certs`, key
@@ -73,22 +72,21 @@ expiry), never in posture.
 
 ## Node-RED admin password
 
-Node-RED ships with a publicly known default admin password (`aryaos415`).
-The editor can run arbitrary code as the `node-red` user. **Change the password before
-fielding a unit**. Cockpit > AryaOS Site > *Node-RED admin password* does
+Node-RED is disabled on a new image. Release first boot attempts to replace the packaged password with a random one.
+The editor can run arbitrary code as the `node-red` user. **Set an operator-known password before enabling it**. Cockpit > AryaOS Site > *Node-RED admin password* does
 this in the browser. The backend is
 `/usr/local/sbin/aryaos-set-nodered-password` (reads the new password on
 stdin, bcrypt-hashes it with Node-RED's bundled bcryptjs, rewrites the
-`adminAuth` entry in `settings.js`, restarts Node-RED).
+`adminAuth` and `httpNodeAuth` entries in `settings.js`, restarts Node-RED).
 
 ## Support bundles
 
 Cockpit > AryaOS Site > *Support bundle* generates a downloadable diagnostics
 tarball via `/usr/local/sbin/aryaos-support-bundle`: system/package/service
 state, capped journals, network and firewall state, and sensor-gateway
-configs. Values of keys matching `PASSWORD/TOKEN/SECRET/PASSPHRASE/PSK` and
-`tak://` enrollment credentials are redacted. Nothing from `/etc/aryaos/tls`
-or other private key material is included. Bundles land in
+configs. The helper redacts matching values in copied config files, but does not
+apply that redactor to journals and command output. Review a bundle before sharing it.
+It does not copy `/etc/aryaos/tls` directly. Bundles land in
 `/var/lib/aryaos/support/` (`0600`, three newest kept).
 
 ## Decommissioning

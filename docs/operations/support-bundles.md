@@ -1,8 +1,7 @@
 # Support bundles
 
-When a fielded unit has a problem, generate a **support bundle**. The redacted tarball contains
-system state, service status, recent logs, network state, firewall state, and sensor configuration.
-AryaOS removes passwords, tokens, and enrollment credentials. Attach the bundle to a field report.
+When a fielded unit has a problem, generate a **support bundle**. It contains system state, logs, network state, and redacted copies of selected configuration files.
+Logs and command output do not pass through the config-file redactor. Examine the entire bundle before sharing it.
 
 ## Generate a bundle
 
@@ -42,29 +41,25 @@ failing command is noted rather than aborting the bundle.
 | **Journals** | The last 4000 lines of this boot's journal, plus per-unit logs (last 500 lines each) for the sensor gateways, `readsb`, and `gpsd`. |
 | **Network** | `ip addr` / `ip route`, `resolv.conf`, `nmcli device status`, firewalld state and all zones, and listening sockets (`ss -tulnp`). |
 | **Configs (redacted)** | Site config `aryaos-config.txt`, `cotbridge.ini`, and each gateway's `/etc/default/<svc>` - passed through the redactor. |
-| **Sensor snapshots** | A capped `aircraft.json` (ADS-B), the neighbor cache `neighbors.json`, and a short `gpsd` sample. |
+| **Sensor snapshots** | A capped `aircraft.json` (ADS-B), an optional legacy neighbor snapshot, and a short `gpsd` sample. |
 
 ## What's redacted - and what's never included
 
 This is the part to be sure of before you send a bundle to anyone.
 
 !!! info "Redaction policy"
-    - Any config value whose key matches
+    - In copied config files, values whose keys match
       **`PASSWORD` / `TOKEN` / `SECRET` / `PASSPHRASE` / `PSK`** is replaced with
       `[REDACTED]` before the file goes into the bundle.
     - `tak://` enrollment credentials - the `token=` and `username=` fields in
       TAK enrollment URLs - are redacted the same way.
-    - **No private key material is ever included.** Nothing from
-      `/etc/aryaos/tls` or `/etc/cotbridge/tls` (client certificates, keys, CA
-      material) is copied into the bundle at all.
+    - The helper does not directly copy `/etc/aryaos/tls` or `/etc/cotbridge/tls`.
 
-In short: the bundle carries the *shape* of your configuration - which services
-run, how they are wired, and what fails. It excludes credentials that can let
-someone impersonate the unit or its TAK connection.
+The helper does not redact journals, command output, or sensor snapshots.
+These can contain sensitive data. Treat the bundle as sensitive until you inspect it.
 
-!!! tip "Sanity-check with your eyes"
-    A bundle is a plain gzipped tar of text files. If you want to confirm what's
-    in one before sending it, extract it and read it:
+!!! tip "Inspect before sharing"
+    A bundle is a gzipped tar of text files. Extract it in a private directory and inspect all contents before sending it:
 
     ```bash
     tar -tzf aryaos-support_*.tar.gz          # list contents
@@ -84,18 +79,16 @@ Bundles are written to **`/var/lib/aryaos/support/`** as
   The **Download** button.
 
 !!! note "Download over an admin channel"
-    The Cockpit **Download** button pulls the file over your existing
-    authenticated Cockpit session. If you copy a bundle off the box by hand
-    (`scp`, etc.), do it over SSH or the [VPN](../networking/vpn-tailscale.md) -
-    The file is redacted, but it still describes your deployment.
+    The Cockpit **Download** button uses your authenticated session. If you copy a bundle by hand, use SSH or the [VPN](../networking/vpn-tailscale.md).
+    Do not assume the bundle contains no secrets.
 
 ## Attaching to a field report
 
 1. Generate the bundle at the moment the problem is happening (journals are
    capped, so fresh is better).
 2. Download it from the Cockpit card.
-3. Attach the `.tar.gz` to your ticket or field report, and note what the unit
-   was *supposed* to be doing and what it did instead.
+3. Inspect the `.tar.gz` for sensitive data before attaching it to your ticket.
+4. Note what the unit was *supposed* to do and what it did instead.
 
 ## Related
 

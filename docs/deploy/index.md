@@ -1,12 +1,12 @@
 # Choose a deployment
 
-One AryaOS image runs every mission. You pick a **device role** in the web console. AryaOS turns on exactly the sensor pipelines that role needs - no reflashing, no reconfiguring.
+The stock Air image supports aircraft, drone, and relay capabilities. Select a **device role** in the web console. Legacy role names can select capabilities excluded from this image.
 
 ## The mission-based model
 
-AryaOS is an all-in-one situational-awareness gateway. It decodes sensors at the edge and delivers
+The Air image is a situational-awareness gateway. It decodes supported sensors at the edge and delivers
 a Common Operating Picture (COP) to ATAK, WinTAK, and iTAK over Cursor on Target (CoT).
-Every AryaOS device runs the **same** software. You select its mission at runtime.
+The Air image includes the gateways described here. Other AryaOS image flavors can differ.
 
 The core services always run: the COTBridge hub, LINCOT host beacon, and
 `gpsd`. The selected **role** controls the sensor pipelines. You can switch roles in the field.
@@ -20,7 +20,7 @@ The core services always run: the COTBridge hub, LINCOT host beacon, and
 
 -   :material-airplane: **Aircraft (ADS-B / UAT)**
 
-    Track crewed aircraft on 1090 MHz and 978 MHz with an SDR and antenna.
+    Send 1090 MHz aircraft tracks to TAK. A separate 978 MHz UAT receiver decodes locally only.
 
     [Air - ADS-B & UAT](./air-adsb.md)
 
@@ -50,7 +50,7 @@ The core services always run: the COTBridge hub, LINCOT host beacon, and
 
 -   :material-server-network: **Forward to a TAK Server**
 
-    Push the picture upstream via a data package or `tak://` enrollment URL.
+    Push the picture upstream with a configured TAK Server lane.
 
     [Connect a TAK Server](./connect-tak-server.md)
 
@@ -83,7 +83,7 @@ Select standalone UAT with `aryaos-role caps uat`. See [Device roles](../config/
 ```mermaid
 flowchart LR
     subgraph Sensors["Sensor pipelines (role-selected)"]
-        A[adsbcot / dump978] 
+        A[adsbcot / 1090 MHz]
         D[dronecot]
     end
     C[LINCOT<br/>own position]

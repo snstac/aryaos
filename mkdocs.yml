@@ -33,7 +33,7 @@ extra_css:
 
 site_description: >-
   AryaOS 2 turns a Raspberry Pi into an offline-capable TAK edge gateway for
-  ADS-B and UAT aircraft, drone Remote ID, DJI DroneID, and GNSS.
+  ADS-B aircraft, local UAT decoding, drone Remote ID, DJI DroneID, and GNSS.
 site_author: Greg Albrecht <gba@snstac.com>
 copyright: Copyright Sensors &amp; Signals LLC https://www.snstac.com/
 

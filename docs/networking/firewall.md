@@ -5,33 +5,32 @@ AryaOS runs [firewalld](https://firewalld.org/) with an explicit inbound
 everything else inbound is rejected. This page enumerates what's allowed by
 default, how to manage it in Cockpit, and how to open something new.
 
-## The default-zone allowlist
+## The default and hotspot zones
 
-The default zone is **`AryaOS`** (`/etc/firewalld/zones/public.xml`). It permits
-exactly the services below and rejects all other inbound traffic. Loopback is
-implicitly accepted by firewalld.
+The default **`AryaOS`** zone is in `/etc/firewalld/zones/public.xml`.
+The onboarding **`aryaos-hotspot`** zone has its own allowlist.
+Loopback is accepted by firewalld. Check the active zone before changing a rule.
 
-| Service | Port(s) | Purpose |
-| --- | --- | --- |
-| `ssh` | 22/tcp | SSH administration (sshd hardened - see [Security](../security.md)). |
-| `http` | 80/tcp | Web portal (lighttpd) and Cockpit proxy. |
-| `https` | 443/tcp | TLS portal. Lighttpd terminates TLS and proxies `/admin` to Cockpit. |
-| `mdns` | 5353/udp | mDNS/ZeroConf so the box is findable as `aryaos-xxxx.local`. |
-| `dhcp` | 67/udp | DHCP leases on the onboarding hotspot. |
-| `dhcpv6-client` | 546/udp | DHCPv6 client. |
-| `dns` | 53/tcp+udp | DNS - answered only while the comitup onboarding hotspot is up (dnsmasq is not otherwise active). |
-| `aryaos-mesh-sa` | 6969/udp | TAK Mesh SA multicast on `239.2.3.1:6969`. |
-| `aryaos-comitup` | 9080/tcp | Comitup captive Wi-Fi onboarding portal (listens only in hotspot mode). |
+| Service | Port(s) | Zone | Purpose |
+| --- | --- | --- | --- |
+| `ssh` | 22/tcp | Default | SSH administration. |
+| `http`, `https` | 80, 443/tcp | Both | Portal and HTTPS `/admin/` proxy. |
+| `mdns` | 5353/udp | Both | Local name discovery. |
+| `dhcp`, `dns` | 67/udp, 53/tcp+udp | Both | Onboarding services answer only while active. |
+| `dhcpv6-client` | 546/udp | Both | DHCPv6 client. |
+| `aryaos-mesh-sa` | 6969/udp | Default | TAK Mesh SA inbound multicast. |
+| `aryaos-comitup` | 9080/tcp | Hotspot only | Comitup captive onboarding portal. |
+| `ntp` | 123/udp | Both | Time service rule. |
 
 !!! info "Custom `aryaos-*` service definitions"
     AryaOS-specific firewalld *services* are defined in
     `/etc/firewalld/services/aryaos-*.xml`
-    (`aryaos-mesh-sa`, `aryaos-comitup`). Bundling ports into named services keeps the zone
+    (`aryaos-mesh-sa`, `aryaos-comitup`). The hotspot zone uses the comitup service. Bundling ports into named services keeps the zone
     readable and lets you toggle a whole capability at once.
 
 !!! note "Some ports only answer sometimes"
     DHCP is available on the onboarding hotspot. The `9080` onboarding portal only
-    listens in hotspot mode. Opening the port in the zone does not mean a service
+    listens in hotspot mode. The default wired zone does not open 9080. Opening the port in the hotspot zone does not mean a service
     is always behind it.
 
 ## Onboarding radios are isolated from the wired network
@@ -69,13 +68,13 @@ it.
 Everything is editable from the browser - no shell needed.
 
 1. Open **Cockpit > Networking > Firewall**.
-2. The active zone (`AryaOS`) lists its allowed services. Toggle a service off
+2. Select the active interface zone (`AryaOS` or `aryaos-hotspot`). Toggle a service off
    to close its ports, or on to reopen them.
 3. Add a service (below) to open a new capability.
 
 !!! tip "Cockpit shows the same picture as `firewall-cmd`"
     Under the hood Cockpit drives firewalld. If you prefer the shell,
-    `sudo firewall-cmd --list-all` shows the active zone and its services, and
+    `sudo firewall-cmd --get-active-zones` identifies interface zones. Use `sudo firewall-cmd --zone=aryaos-hotspot --list-all` for the hotspot and
     `sudo firewall-cmd --get-services` lists every defined service you can add.
 
 ## Add a service
@@ -104,7 +103,7 @@ Say you want to expose a new dashboard on TCP `8200`.
     </service>
     ```
 
-    Then load and enable it in the default zone:
+    Then load and enable it in the default zone only if wired access is required:
 
     ```bash
     sudo firewall-cmd --reload

@@ -9,15 +9,15 @@ GPS, and field power. A pre-assembled [AirTAK go-kit](../purchase.md) is also av
 
 ## What each mission needs
 
-AryaOS runs the same image everywhere. A mission's needs come down to which radios and antennas you attach and which [device role](../config/device-roles.md) you select. Use this table to plan a build.
+The stock Air image supports aircraft and drone receivers. Select a [device role](../config/device-roles.md) for the receivers you attach. Use this table to plan a build.
 
 | Mission | Deploy guide | Radio | Antenna | GPS | Device role |
 |---|---|---|---|---|---|
-| Aircraft (ADS-B 1090 MHz) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | RTL-SDR or ADSBee | 1090 MHz ADS-B | Optional | `air` |
-| Aircraft (UAT 978 MHz, US) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | Second RTL-SDR | 978 MHz (or wideband ADS-B) | Optional | `air` |
-| Drones (Remote ID / DroneID) | [Counter-UAS (drones)](../deploy/counter-uas.md) | AntSDR (or Wi-Fi/BT sniffer) | 2.4/5.8 GHz per hardware | Optional | `cuas` |
+| Aircraft (ADS-B 1090 MHz) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | RTL-SDR or ADSBee | 1090 MHz ADS-B | Optional | `air-manned` |
+| Aircraft (UAT 978 MHz, US; local decode only) | [Aircraft (ADS-B)](../deploy/air-adsb.md) | Second RTL-SDR | 978 MHz (or wideband ADS-B) | Optional | `aryaos-role caps uat` |
+| Drones (Remote ID / DroneID) | [Counter-UAS (drones)](../deploy/counter-uas.md) | Supported Remote ID or DroneID receiver | Per receiver | Optional | `air-unmanned` |
 | Own position on the map | [Own position (GPS)](../deploy/own-position-gps.md) | - | - | USB GNSS puck | any |
-| Everything at once | [Multi-sensor COP](../deploy/multi-sensor.md) | Multiple SDRs | Per band above | USB GNSS puck | `multi` |
+| Aircraft and drones | [Multi-sensor](../deploy/multi-sensor.md) | Supported receivers | Per receiver | Optional | `air` |
 | CoT relay / routing only | [Relay & routing](../deploy/relay-routing.md) | - | - | Optional | `relay` |
 
 !!! info "One SDR per band"
@@ -71,7 +71,7 @@ AryaOS decodes signals with software-defined radio (SDR) dongles on USB.
 
 === "Drones (Remote ID / DroneID)"
 
-    Drone detection uses a wider-band radio such as the **AntSDR** to capture DJI DroneID and other Remote ID signals, feeding [DroneCOT](../reference/software-suite.md) and DJICOT. See [Counter-UAS (drones)](../deploy/counter-uas.md) for the supported capture hardware and setup.
+    A supported receiver feeds DJI DroneID or Remote ID to [DroneCOT](../reference/software-suite.md). See [Counter-UAS (drones)](../deploy/counter-uas.md) for setup.
 
 !!! warning "Give each dongle a unique serial"
     AryaOS tells the ADS-B and UAT decoders apart by USB serial (`stx:1090:0`, `stx:978:0`. So on). If you install two identical dongles with the same factory serial, decoders will fight over the same device. Re-serialize before deploying.

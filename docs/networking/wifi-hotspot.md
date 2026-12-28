@@ -32,12 +32,10 @@ stateDiagram-v2
   at first boot, matching the hostname `aryaos-xxxx`). Connect to that AP and
   The onboarding portal appears so you can hand the box a network.
 
-!!! info "Where the suffix comes from" `aryaos-firstboot.sh` derives a 4-hex `DEVICE_SUFFIX` during
-                                      first boot. It uses the suffix for the hostname and hotspot
-                                      SSID. Comitup
-                                      fills the `<nnn>` token in `ap_name` from its own persistent
-                                      instance number. Thus, the exact SSID is printed on the box's
-                                      label - trust the label.
+!!! info "Where the suffix comes from"
+    `aryaos-firstboot.sh` derives a 4-hex `DEVICE_SUFFIX` during first boot.
+    The AryaOS comitup launcher sets `ap_name` from this suffix on each start.
+    A configured `WIFI_SSID` or flavor override can change the final name.
 
 ## Configuration
 
@@ -45,7 +43,7 @@ Comitup is configured in `/etc/comitup.conf`. The keys AryaOS sets:
 
 | Key | Value | Meaning |
 | --- | --- | --- |
-| `ap_name` | `AryaOS-<nnn>` | Hotspot SSID and ZeroConf host name. `<nnn>` is a persistent per-device number. |
+| `ap_name` | `AryaOS-xxxx` (generated) | The launcher uses the device suffix unless an SSID or flavor override is set. |
 | `ap_password` | *(unset by default)* | If set, the hotspot uses WPA2 (`WPA-psk`) and requires this password. Must be **8-63 characters**. |
 | `primary_wifi_device` | `wlan0` | The Wi-Fi adapter used to spawn the access point. |
 | `external_callback` | `/usr/local/sbin/comitup-callback.sh` | Script run on every state change (`HOTSPOT` / `CONNECTING` / `CONNECTED`) so AryaOS can react (for example, toggle onboarding services). |
