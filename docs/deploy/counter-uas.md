@@ -7,7 +7,7 @@ Select the unmanned role and connect a supported Remote ID receiver or DJI Drone
 AryaOS builds a C-UAS picture from two complementary detection sources:
 
 - **Remote ID / Open Drone ID** - decoded by the explicit **`dronecot-wifi`**, **`dronecot-ble`**, or **`dronecot-dronescout`** instances.
-- **DJI DroneID** - DJI's proprietary telemetry, received over the air with an SDR (for example an **AntSDR**) and decoded by **DJICOT**.
+- **DJI DroneID** - An SDR (for example an **AntSDR**) receives DJI telemetry. The DroneCOT **`dronecot-dji`** instance decodes it.
 
 
 !!! info "Dedicated Remote ID receiver: DroneScout"
@@ -63,9 +63,9 @@ To use your own Wi-Fi or Ethernet, follow the [onboarding steps](./offline-backp
 
 ```mermaid
 flowchart LR
-    RID[Remote ID<br/>Wi-Fi / BT] --> DC[dronecot]
-    DJI[DJI DroneID<br/>AntSDR / SDR] --> DJICOT[DJICOT]
-    DC & DJICOT -->|CoT| H[COTBridge hub]
+    RID[Remote ID<br/>Wi-Fi / BT] --> DC[DroneCOT]
+    DJI[DJI DroneID<br/>AntSDR / SDR] --> DC
+    DC -->|CoT| H[COTBridge hub]
     H -->|Mesh SA 239.2.3.1:6969| E[ATAK / WinTAK / iTAK]
 ```
 
