@@ -131,3 +131,122 @@ class AirImageInventory(unittest.TestCase):
                     self.assertIn(f'{unit} must be installed and disabled', result.stderr)
                 finally:
                     link.unlink()
+
+
+# The Air exclusions the stock image must keep. Each one is checked against
+# the gate's behavior (exit code and refusal reason), never against the
+# gate's source text, so dropping a name from the gate fails its case.
+EXCLUDED_PACKAGES = (
+    'aiscot', 'ais-catcher', 'aiscatcher', 'aprscot', 'direwolf',
+    'sikw00fcot', 'gdlcot', 'gdl90', 'gutcheck', 'spyserver', 'gpscot',
+)
+EXCLUDED_PATHS = EXCLUDED_PACKAGES + (
+    'aryaos-ais-sdr', 'bt-pan', 'dump1090-fa', 'aryaos-soapyremote',
+)
+
+PACKAGE_REASON = 'Unexpected package in stock Air image\n'
+PATH_REASON = 'Unexpected path in stock Air image\n'
+
+# A harmless Air package. Excluded names appear only outside its Package
+# line, which the gate must not count as shipped software.
+AIR_RECORD = (
+    'Package: lincot\n'
+    'Status: install ok installed\n'
+    'Architecture: arm64\n'
+    'Version: 1\n'
+    'Conflicts: direwolf\n'
+    'Description: synthetic Air package\n'
+    ' Mentions aiscot and spyserver only in this description.\n'
+)
+
+# The rest of a stock root: Docker installed with its units disabled, and
+# the Cockpit Air assets, so each case differs from the passing control
+# only by its one excluded item.
+DOCKER_PACKAGES = ('docker-ce', 'docker-ce-cli', 'containerd.io',
+                   'docker-buildx-plugin', 'docker-compose-plugin')
+DOCKER_UNITS = ('docker.service', 'docker.socket', 'containerd.service')
+
+
+def record(package, state):
+    return 'Package: %s\nStatus: %s\n' % (package, state)
+
+
+class AirImageExclusionFixtures(unittest.TestCase):
+    """Pin each declared Air exclusion with synthetic image roots."""
+
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory(prefix='air-gate-')
+        self.addCleanup(scratch.cleanup)
+        self.scratch = Path(scratch.name)
+        self.roots = 0
+
+    def new_root(self, *records):
+        """Make a fresh synthetic stock image root under the scratch directory."""
+        self.roots += 1
+        root = self.scratch / ('root-%02d' % self.roots)
+        status = root / 'var/lib/dpkg/status'
+        status.parent.mkdir(parents=True)
+        stock = tuple('Package: %s\nStatus: install ok installed\n'
+                      'Architecture: arm64\nVersion: 1\n' % package
+                      for package in DOCKER_PACKAGES)
+        status.write_text('\n'.join((AIR_RECORD,) + stock + records))
+        units = root / 'usr/lib/systemd/system'
+        units.mkdir(parents=True)
+        for unit in DOCKER_UNITS:
+            target = 'sockets.target' if unit.endswith('.socket') else 'multi-user.target'
+            (units / unit).write_text('[Install]\nWantedBy=%s\n' % target)
+        cockpit = root / 'usr/share/cockpit/aryaos'
+        cockpit.mkdir(parents=True)
+        (cockpit / 'aryaos.js').write_text('const CORE_SERVICES = ["cotbridge", "lincot"];\n')
+        return root
+
+    def assertGate(self, root, returncode, stderr):
+        result = subprocess.run(['bash', str(GATE), str(root)],
+                                capture_output=True, text=True,
+                                timeout=30, check=False)
+        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                         (returncode, '', stderr))
+
+    def test_harmless_air_package_and_paths_pass(self):
+        root = self.new_root()
+        (root / 'usr/bin').mkdir(parents=True)
+        (root / 'usr/bin/lincot').write_text('synthetic\n')
+        units = root / 'etc/systemd/system/multi-user.target.wants'
+        units.mkdir(parents=True)
+        (units / 'lincot.service').symlink_to('missing-unit-target')
+        self.assertGate(root, 0, '')
+
+    def test_each_installed_excluded_package_is_rejected(self):
+        for name in EXCLUDED_PACKAGES:
+            for package in (name, 'cockpit-' + name):
+                with self.subTest(package=package):
+                    root = self.new_root(record(package, 'install ok installed'))
+                    self.assertGate(root, 1, PACKAGE_REASON)
+
+    def test_excluded_package_is_rejected_when_not_installed(self):
+        for name in EXCLUDED_PACKAGES:
+            for state in ('install ok unpacked', 'deinstall ok config-files'):
+                with self.subTest(package=name, state=state):
+                    root = self.new_root(record(name, state))
+                    self.assertGate(root, 1, PACKAGE_REASON)
+
+    def test_orphan_excluded_path_is_rejected_without_a_package_record(self):
+        for name in EXCLUDED_PATHS:
+            with self.subTest(path=name):
+                root = self.new_root()
+                orphan = root / 'usr/local/bin' / name
+                orphan.parent.mkdir(parents=True)
+                orphan.write_text('synthetic\n')
+                self.assertGate(root, 1, PATH_REASON)
+
+    def test_dangling_excluded_symlink_is_rejected_without_a_package_record(self):
+        for name in EXCLUDED_PATHS:
+            with self.subTest(path=name):
+                root = self.new_root()
+                units = root / 'etc/systemd/system/multi-user.target.wants'
+                units.mkdir(parents=True)
+                link = units / (name + '.service')
+                link.symlink_to('missing-unit-target')
+                self.assertTrue(link.is_symlink())
+                self.assertFalse(link.exists())
+                self.assertGate(root, 1, PATH_REASON)
