@@ -1,8 +1,8 @@
 # Updates
 
-Keep a fielded AryaOS unit patched with one click. Updates come from the signed Sensors & Signals
-package repository, run in the background so they survive a closed browser. Never restart your
-sensors without you saying so.
+Keep a fielded AryaOS unit patched with one click. Operating system security and vendor updates
+install on their own every day. Sensor-stack updates wait for you, then run in the background so
+they survive a closed browser. Never restart your sensors without you saying so.
 
 ## One-click updates in Cockpit
 
@@ -35,12 +35,33 @@ flowchart LR
 ## What's automatic and what is not
 
 AryaOS splits updates deliberately so an operation is never disrupted by a
-surprise sensor restart:
+surprise sensor restart. These are the shipped defaults:
 
 | Update stream | Applied | Why |
 | --- | --- | --- |
-| **Debian security fixes** | Automatically, daily (`unattended-upgrades`) | OS-level security must not wait for an operator. No automatic reboots. |
-| **AryaOS sensor stack** | Manually, when you click **Install all updates** | Restarting a sensor mid-operation is an operator decision, not a background job. |
+| **Debian security fixes** | Automatically, daily (`unattended-upgrades`) | OS-level security must not wait for an operator. |
+| **Raspbian and Raspberry Pi Foundation updates** | Automatically, daily (`unattended-upgrades`) | The configured vendor origins for the base OS. |
+| **AryaOS sensor stack** (snstac repository) | Manually, when you click **Install all updates** or run `sudo aryaos-update apply`, unless the site opts in (below) | Restarting a sensor mid-operation is an operator decision, not a background job. |
+
+`/etc/apt/apt.conf.d/20auto-upgrades` refreshes package lists and runs
+`unattended-upgrades` daily. `/etc/apt/apt.conf.d/52unattended-upgrades-aryaos`
+lists the origins it applies: Debian security, Raspbian and Raspberry Pi
+Foundation. Anything else that is upgradable, including the sensor stack, waits
+for a manual apply. The same file sets
+`Unattended-Upgrade::Automatic-Reboot "false"`, so no update reboots the unit
+on its own. When a reboot is required, the card tells you.
+
+!!! note "Opting a site in to unattended sensor-stack updates"
+    The snstac origin ships commented out in `52unattended-upgrades-aryaos`. A
+    site that wants the sensor stack applied unattended can uncomment the
+    `"origin=snstac";` line. That is a deliberate per-site choice: sensors can
+    then restart during the daily run with no operator present.
+
+The **Install all updates** button and `sudo aryaos-update apply` are the
+default ways to apply the sensor stack. As shipped, `aryaos-update.service` is a
+`Type=oneshot` unit with no `[Install]` section. It is not enabled to start at
+boot. It runs when the card or a command starts it. That describes the shipped
+default only and does not rule out a site adding its own trigger.
 
 !!! info "`readsb` is held on purpose"
     `readsb` (the ADS-B decoder) is pinned with `apt-mark hold` so an upgrade
@@ -50,10 +71,12 @@ surprise sensor restart:
 
 ## Where updates come from
 
-Everything installs from the **signed snstac apt repository**,
-[`https://snstac.github.io/packages`](https://snstac.github.io/packages). The
-repo is GPG-signed, so the box only installs packages it can verify came from
-Sensors & Signals. This is the same trust anchor described in
+Daily unattended updates come only from the Debian security, Raspbian and
+Raspberry Pi Foundation origins above. The AryaOS sensor stack comes from the **signed snstac
+apt repository**,
+[`https://snstac.github.io/packages`](https://snstac.github.io/packages). That
+repo is GPG-signed, so the box only installs sensor-stack packages it can verify
+came from Sensors & Signals. This is the same trust anchor described in
 [SBOM & supply chain](sbom.md).
 
 The upgrade preserves your locally edited config files (site config, lighttpd snippets) rather than
