@@ -1,16 +1,16 @@
 """Offline release-gate fixtures with synthetic peers and loopback SSH."""
+import getpass
 import hashlib
 import json
 import os
-import getpass
 import shlex
 import shutil
 import socket
-import time
-from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 GATE = ROOT / 'tools/pqc-gate.sh'
@@ -96,7 +96,7 @@ esac
                                '--artifact-sha256', self.digest, '--build-id', self.build_id,
                                '--artifact-file', str(self.artifact), '--image-info', str(self.info),
                                '--flash-record', str(self.flash),
-                               '--probe-mode', 'exact-image', *args], env=env, text=True, input=stdin, capture_output=True, timeout=15)
+                               '--probe-mode', 'exact-image', *args], env=env, text=True, input=stdin, check=False, capture_output=True, timeout=15)
 
     def test_pin_path_is_literal_and_only_explicit_key_used(self):
         self.pin.rename(self.dir / 'pin with spaces')
@@ -268,7 +268,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
         wrong_checkout = {**os.environ, 'ARYAOS_LAB_ACCESS': '0',
                           'ARYAOS_BUILD_SHA': '0' * 40, 'ARYAOS_BUILD_REF': 'main'}
         refused = subprocess.run(['bash', '-e', '-c', shell], cwd=checkout,
-                                 env=wrong_checkout, capture_output=True, text=True)
+                                 env=wrong_checkout, check=False, capture_output=True, text=True)
         self.assertNotEqual(refused.returncode, 0)
         self.flash.write_text(json.dumps({'artifact_sha256': self.digest,
             'build_id': self.build_id, 'image_commit': first_commit, 'image_ref': 'main'}))
@@ -302,7 +302,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
                         'commit', '-qm', 'fixture'], cwd=checkout, check=True)
         commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=checkout, text=True).strip()
         ref = 'rc/a+b'
-        self.assertEqual(subprocess.run(['git', 'check-ref-format', f'refs/heads/{ref}']).returncode, 0)
+        self.assertEqual(subprocess.run(['git', 'check-ref-format', f'refs/heads/{ref}'], check=False).returncode, 0)
         with (checkout / self.artifact.name).open('wb') as output:
             subprocess.run(['xz', '-c'], input=b'synthetic image', stdout=output, check=True)
         self.artifact = checkout / self.artifact.name
@@ -318,7 +318,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
         env = {**os.environ, 'ARYAOS_LAB_ACCESS': '0', 'ARYAOS_BUILD_SHA': commit,
                'ARYAOS_BUILD_REF': ref}
         produced = subprocess.run(['bash', '-e', '-c', shell], cwd=checkout, env=env,
-                                  text=True, capture_output=True)
+                                  text=True, check=False, capture_output=True)
         self.assertEqual(produced.returncode, 0, produced.stdout + produced.stderr)
         self.info = checkout / 'deploy/imager/image-info.json'
         info = json.loads(self.info.read_text())
@@ -365,7 +365,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
                        'ARYAOS_CHECKOUT_SHA': sha, 'ARYAOS_LAB_ACCESS': '0',
                        'IMG_NAME': 'fixture', 'GITHUB_ENV': str(output)}
                 result = subprocess.run(['bash', '-e', '-c', shell], cwd=checkout,
-                                        env=env, text=True, capture_output=True)
+                                        env=env, text=True, check=False, capture_output=True)
                 self.assertEqual(result.returncode == 0, accepted, result.stdout + result.stderr)
                 self.assertEqual(bool(output.read_text()), accepted)
 
