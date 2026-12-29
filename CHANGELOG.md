@@ -1,6 +1,43 @@
 # Changelog
 
 ## [Unreleased]
+
+### PQC readiness
+
+The release gate requires `mlkem768x25519-sha256` first in both the SSH
+daemon configuration and the live server offer. It checks the negotiated
+SSH exchange too. On port 443, lighttpd requires TLS 1.3 and prefers
+`X25519MLKEM768`. Browsers without hybrid support can use X25519, P-384
+or P-256 under TLS 1.3.
+
+Each device now generates a self-signed ECDSA P-384 certificate with SHA-384
+and 3,650 days of validity. The common name is the hostname. The SANs cover
+the hostname, its `.local` name and node IP addresses. AryaOS replaces a
+managed RSA key once. It keeps the new key when address changes trigger a
+new certificate. It leaves unmarked and operator identities alone.
+Verify the new fingerprint independently before updating any certificate pin.
+Self-signed certificates still require explicit trust.
+
+**Release evidence: pending exact-image HIL.** The Colorado CoE release notes
+must include the dated gate receipt for the shipped build, browser results
+and peer exceptions. The gate rejects RSA and EC keys below P-384 by default.
+
+### Known PQC exceptions
+
+- Lighttpd serves the HTTP landing page and redirects on `:80` in plaintext.
+- tar1090 on `:8504` and SkyAware on `:8978` use HTTP when enabled.
+- comitup-web uses HTTP on `:9080` during local onboarding.
+- readsb carries plaintext Beast or raw data on `:30001-30005` and `:30104`.
+- Classical-only TAK servers and external Java endpoints can negotiate
+  classical key exchange. The image does not control those peers.
+- ECDSA authenticates the website with a classical signature. Hybrid key
+  exchange does not make this signature post-quantum.
+
+The gate covers SSH and HTTPS, not the plaintext services or external peers.
+Restrict plaintext traffic to trusted networks.
+
+### Other changes
+
 - **adsbcot now actually reads the AryaOS site config (`SENSOR_BEACON=0` by
   default), closing a Null Island beacon gap.** adsbcot's own sensor
   heartbeat falls back to `SENSOR_LAT`/`SENSOR_LON` (default `0.0`/`0.0`,

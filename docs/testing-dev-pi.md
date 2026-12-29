@@ -36,6 +36,68 @@ ARYAOS_DEV_DEVICE_SYNC=1 ./scripts/test-dev-device.sh
 
 This runs `sync-to-dev-pi.sh` and `sync-portal-review.sh`, then the same test runner.
 
+## PQC release gate
+
+Run the gate from the repository root on a local or self-hosted Linux runner.
+Use Bash, Python 3, GNU coreutils, OpenSSH 10 and OpenSSL 3.5 with hybrid groups.
+The gate uses a pinned SSH connection and reads the effective configuration with `sudo -S /usr/sbin/sshd -T`.
+
+1. Flash the candidate archive on an isolated arm64 device.
+2. Keep the compressed archive and its original `image-info.json`.
+3. Record `artifact_sha256`, `build_id`, `image_commit` and `image_ref` in a separate JSON object during flashing.
+4. Compare the measured archive SHA-256 with the release digest.
+5. Use the release tag as the build ID and the full commit from the metadata.
+6. Verify the SSH host key independently before using the pin file.
+7. If sudo requires a password, supply it through protected standard input, never through arguments or logs.
+
+```sh
+./tools/pqc-gate.sh --host HOST --user USER --known-hosts PIN_FILE \
+  --identity SSH_KEY --image-commit FULL_SHA --image-ref BUILD_REF \
+  --artifact-sha256 ARCHIVE_SHA256 --build-id BUILD_ID \
+  --artifact-file ARCHIVE.img.xz --image-info image-info.json \
+  --flash-record flash-record.json --probe-mode exact-image
+```
+
+Only exit status zero with `RECEIPT PASS exact-image` qualifies.
+The gate compares the archive, metadata, flash record and live image stamp.
+It cannot attest to the flash operation itself. A pin mismatch stops the test.
+The `temporary-config` mode never qualifies.
+
+- Require `mlkem768x25519-sha256` first in the server offer, effective configuration and negotiated SSH session.
+- Require TLS 1.3 with `X25519MLKEM768` on port 443 for both default and hybrid-only group offers.
+- Require protocol version alerts for TLS 1.0, 1.1 and 1.2. A timeout does not count.
+- Require a P-384 or P-521 EC leaf. The legacy `--strict-cert` option no longer changes the result.
+
+Save the dated receipt and package versions with the release notes.
+Test the portal and Cockpit in supported browsers, including a classical TLS 1.3 client.
+After a DHCP change, wait for the next certificate timer run.
+Check the new IP SAN and unchanged public key.
+Check a second device for a different key.
+
+### Outbound TAK connections
+
+[PyTAK](https://github.com/snstac/pytak/blob/8152b9b3b5d6476ce30596f7809e73fb322d573c/src/pytak/client_functions.py#L1046-L1216)
+passes a Python `PROTOCOL_TLS_CLIENT` context to `asyncio.open_connection` for CoT over TLS.
+It sets ciphers but leaves group selection to system OpenSSL.
+Stock Air excludes GutCheck. Where installed, [GutCheck](https://github.com/snstac/gutcheck/blob/4be7bf8bcfc404660a75c2a35cd460108d3bdee9/src/gutcheck/commands.py#L80-L127)
+uses PyTAK for CoT transport. The lighttpd policy does not control outbound TLS.
+
+An x86-64 loopback test used PyTAK 7.6.1 and OpenSSL 3.5.10 with mutual TLS.
+The `openssl s_server -trace` ClientHello showed these supported groups in order:
+
+```text
+X25519MLKEM768:X25519:P-256:X448:P-384:P-521:ffdhe2048:ffdhe3072
+```
+
+The client sent key shares for X25519MLKEM768 and X25519.
+The hybrid test server selected X25519MLKEM768. An X25519-only server selected X25519.
+These results do not establish the group for a field peer.
+
+For each TAK peer, check the server TLS log during a PyTAK connection.
+Record the negotiated version and group.
+Record classical-only TAK servers and external Java endpoints as exceptions.
+If the server lacks evidence, record the result as unknown.
+
 ## Current lab fleet
 
 Use the capability profile only when it adds hardware-specific checks. The

@@ -3,6 +3,7 @@ import json
 import hashlib
 import os
 import shlex
+import ssl
 from pathlib import Path
 import subprocess
 import tempfile
@@ -97,6 +98,7 @@ class WebTlsTest(unittest.TestCase):
 
     def test_initial_identity_and_permissions(self):
         self.run_helper("192.0.2.7 2001:db8::7 169.254.2.3")
+        self.assert_factory_leaf()
         san = self.san()
         for value in ("DNS:aryaos-55ef", "DNS:aryaos-55ef.local",
                       "IP Address:192.0.2.7", "IP Address:2001:DB8:0:0:0:0:0:7",
@@ -106,6 +108,40 @@ class WebTlsTest(unittest.TestCase):
         self.assertEqual(self.pem.stat().st_mode & 0o777, 0o640)
         self.assertEqual(self.marker.read_text(),
                          "managed-san-v1:" + hashlib.sha256(self.cert.read_bytes()).hexdigest() + "\n")
+
+    def assert_factory_leaf(self):
+        leaf = ssl._ssl._test_decode_cert(str(self.cert))
+        self.assertEqual(leaf["subject"], ((("commonName", "aryaos-55ef"),),))
+        self.assertEqual(leaf["subject"], leaf["issuer"])
+        self.assertEqual(ssl.cert_time_to_seconds(leaf["notAfter"]) -
+                         ssl.cert_time_to_seconds(leaf["notBefore"]), 3650 * 86400)
+        text = subprocess.check_output(["openssl", "x509", "-in", str(self.pem),
+                                        "-noout", "-text"], text=True)
+        self.assertIn("ASN1 OID: secp384r1", text)
+        self.assertIn("Signature Algorithm: ecdsa-with-SHA384", text)
+        self.assertIn("CA:FALSE", text)
+        self.assertEqual(self.pem.read_bytes(), self.cert.read_bytes() + self.key.read_bytes())
+
+    def test_managed_rsa_migrates_once_even_with_unchanged_sans(self):
+        self.run_helper()
+        subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+                        "-x509", "-days", "3650", "-subj", "/CN=aryaos-55ef",
+                        "-addext", "subjectAltName=DNS:aryaos-55ef,DNS:aryaos-55ef.local,IP:192.0.2.7",
+                        "-keyout", str(self.key), "-out", str(self.cert)],
+                       check=True, capture_output=True)
+        rsa_key = self.key.read_bytes()
+        self.pem.write_bytes(self.cert.read_bytes() + rsa_key)
+        self.marker.write_text("managed-san-v1:" + hashlib.sha256(self.cert.read_bytes()).hexdigest() + "\n")
+        original_sans = self.san_entries()
+        self.run_helper()
+        self.assert_factory_leaf()
+        self.assertNotEqual(rsa_key, self.key.read_bytes())
+        self.assertEqual(original_sans, self.san_entries())
+        digest = hashlib.sha256(self.cert.read_bytes()).hexdigest()
+        self.assertEqual((self.marker.parent / ".web-tls-pending").read_text().strip(), digest)
+        current = self.pem.read_bytes()
+        self.run_helper()
+        self.assertEqual(current, self.pem.read_bytes())
 
     def test_tls_reconciliation_does_not_wait_on_ordered_lighttpd_restart(self):
         unit = (ROOT / "shared_files/aryaos/systemd/aryaos-web-tls-init.service").read_text()
@@ -278,6 +314,7 @@ class WebTlsTest(unittest.TestCase):
                 self.assertEqual(invoke("192.0.2.1", "--apply").returncode, 0)
                 served.write_bytes(pem.read_bytes())
                 old = cert.read_bytes()
+                original_key = key.read_bytes()
                 hook = root / "cut.py"
                 target = {"intent": intent, "cert": cert, "pem": pem, "marker": marker,
                           "pending": pending}.get(cut)
@@ -299,6 +336,7 @@ class WebTlsTest(unittest.TestCase):
                     apply = invoke(ip, "--apply")
                     self.assertEqual(apply.returncode, 0, (cut, apply.stderr))
                 self.assertNotEqual(cert.read_bytes(), old)
+                self.assertEqual(key.read_bytes(), original_key)
                 self.assertEqual(served.read_bytes(), pem.read_bytes())
                 self.assertFalse(intent.exists())
                 self.assertFalse(pending.exists())
@@ -446,6 +484,7 @@ class WebTlsTest(unittest.TestCase):
         self.pem.write_bytes(self.cert.read_bytes() + self.key.read_bytes())
         self.marker.write_text("factory-seed-v1:" + hashlib.sha256(self.pem.read_bytes()).hexdigest() + "\n")
         self.run_helper()
+        self.assert_factory_leaf()
         self.assertIn("DNS:aryaos-55ef.local", self.san())
         self.assertTrue(self.marker.read_text().startswith("managed-san-v1:"))
 

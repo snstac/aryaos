@@ -228,13 +228,16 @@ def main():
             waiting = pending.read_text().strip() if pending.is_file() else ""
             if (pending.exists() and waiting != digest) or (not pending.exists() and last_applied != digest):
                 publish(pending, digest)
-    # With no identity, first boot or zeroize may issue a new key.
+    # Only reuse a proven managed key. Migrate RSA even when the SANs match.
+    reuse_key = False
     if managed and existing:
+        public = run("openssl", "x509", "-in", str(cert), "-noout", "-text")
+        reuse_key = bool(re.search(r"^\s*ASN1 OID: secp(?:384|521)r1$", public, re.M))
         try:
             parsed = ssl._ssl._test_decode_cert(str(cert))
             present = {(kind, str(ipaddress.ip_address(value)) if kind == "IP Address" else value)
                        for kind, value in parsed.get("subjectAltName", ())}
-            if present == desired:
+            if reuse_key and present == desired:
                 return
         except (OSError, ValueError, ssl.SSLError):
             pass
@@ -252,16 +255,19 @@ def main():
             return Path(name)
 
         new_key = None
-        if not managed or not key.is_file():
+        if not reuse_key:
             new_key = temp(key.parent)
-            run("openssl", "genrsa", "-out", str(new_key), "2048")
+            run("openssl", "genpkey", "-algorithm", "EC", "-pkeyopt",
+                "ec_paramgen_curve:secp384r1", "-out", str(new_key))
         signing_key = new_key or key
         new_cert = temp(cert.parent)
         san = ",".join(["DNS:" + hostname, "DNS:" + hostname + ".local"]
                        + ["IP:" + value for value in ips])
-        run("openssl", "req", "-new", "-x509", "-sha256", "-days", "3650",
+        run("openssl", "req", "-new", "-x509", "-sha384", "-days", "3650",
             "-key", str(signing_key), "-out", str(new_cert),
-            "-subj", "/CN=" + hostname, "-addext", "subjectAltName=" + san)
+            "-subj", "/CN=" + hostname, "-addext", "subjectAltName=" + san,
+            "-addext", "basicConstraints=critical,CA:FALSE",
+            "-addext", "keyUsage=critical,digitalSignature", "-addext", "extendedKeyUsage=serverAuth")
         new_pem = temp(pem.parent)
         new_pem.write_bytes(new_cert.read_bytes() + signing_key.read_bytes())
         certificate_digest = hashlib.sha256(new_cert.read_bytes()).hexdigest()
