@@ -1,12 +1,13 @@
 """Exercise the real certificate generator in an isolated filesystem."""
-import json
 import hashlib
+import json
 import os
 import shlex
-from pathlib import Path
+import ssl
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 HELPER = ROOT / "shared_files/aryaos/aryaos-web-tls-init"
@@ -44,7 +45,7 @@ class WebTlsTest(unittest.TestCase):
         flag = {"dns": "-verify_hostname", "ip": "-verify_ip"}[kind]
         return subprocess.run(["openssl", "verify", "-no-CApath", "-no-CAstore",
                                "-CAfile", str(self.cert), flag, value, str(self.cert)],
-                              capture_output=True, text=True)
+                              check=False, capture_output=True, text=True)
 
     def assertIdentityMatches(self, kind, value):
         result = self.identity_check(kind, value)
@@ -97,6 +98,7 @@ class WebTlsTest(unittest.TestCase):
 
     def test_initial_identity_and_permissions(self):
         self.run_helper("192.0.2.7 2001:db8::7 169.254.2.3")
+        self.assert_factory_leaf()
         san = self.san()
         for value in ("DNS:aryaos-55ef", "DNS:aryaos-55ef.local",
                       "IP Address:192.0.2.7", "IP Address:2001:DB8:0:0:0:0:0:7",
@@ -106,6 +108,40 @@ class WebTlsTest(unittest.TestCase):
         self.assertEqual(self.pem.stat().st_mode & 0o777, 0o640)
         self.assertEqual(self.marker.read_text(),
                          "managed-san-v1:" + hashlib.sha256(self.cert.read_bytes()).hexdigest() + "\n")
+
+    def assert_factory_leaf(self):
+        leaf = ssl._ssl._test_decode_cert(str(self.cert))
+        self.assertEqual(leaf["subject"], ((("commonName", "aryaos-55ef"),),))
+        self.assertEqual(leaf["subject"], leaf["issuer"])
+        self.assertEqual(ssl.cert_time_to_seconds(leaf["notAfter"]) -
+                         ssl.cert_time_to_seconds(leaf["notBefore"]), 3650 * 86400)
+        text = subprocess.check_output(["openssl", "x509", "-in", str(self.pem),
+                                        "-noout", "-text"], text=True)
+        self.assertIn("ASN1 OID: secp384r1", text)
+        self.assertIn("Signature Algorithm: ecdsa-with-SHA384", text)
+        self.assertIn("CA:FALSE", text)
+        self.assertEqual(self.pem.read_bytes(), self.cert.read_bytes() + self.key.read_bytes())
+
+    def test_managed_rsa_migrates_once_even_with_unchanged_sans(self):
+        self.run_helper()
+        subprocess.run(["openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes",
+                        "-x509", "-days", "3650", "-subj", "/CN=aryaos-55ef",
+                        "-addext", "subjectAltName=DNS:aryaos-55ef,DNS:aryaos-55ef.local,IP:192.0.2.7",
+                        "-keyout", str(self.key), "-out", str(self.cert)],
+                       check=True, capture_output=True)
+        rsa_key = self.key.read_bytes()
+        self.pem.write_bytes(self.cert.read_bytes() + rsa_key)
+        self.marker.write_text("managed-san-v1:" + hashlib.sha256(self.cert.read_bytes()).hexdigest() + "\n")
+        original_sans = self.san_entries()
+        self.run_helper()
+        self.assert_factory_leaf()
+        self.assertNotEqual(rsa_key, self.key.read_bytes())
+        self.assertEqual(original_sans, self.san_entries())
+        digest = hashlib.sha256(self.cert.read_bytes()).hexdigest()
+        self.assertEqual((self.marker.parent / ".web-tls-pending").read_text().strip(), digest)
+        current = self.pem.read_bytes()
+        self.run_helper()
+        self.assertEqual(current, self.pem.read_bytes())
 
     def test_tls_reconciliation_does_not_wait_on_ordered_lighttpd_restart(self):
         unit = (ROOT / "shared_files/aryaos/systemd/aryaos-web-tls-init.service").read_text()
@@ -129,7 +165,7 @@ class WebTlsTest(unittest.TestCase):
         data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.7"}]}]
         result = subprocess.run(["python3", str(fixture), "--root", str(self.root),
                                  "--hostname", "aryaos-55ef", "--ip-json", json.dumps(data)],
-                                env=env, capture_output=True, text=True, timeout=20)
+                                env=env, check=False, capture_output=True, text=True, timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(log.exists(), "TLS init must not synchronously wait for the listener")
         self.assertIn("ExecStartPost=/usr/bin/systemctl --no-block start aryaos-web-tls-apply.service", unit)
@@ -165,7 +201,7 @@ class WebTlsTest(unittest.TestCase):
                                    "--hostname", "aryaos-55ef", "--ip-json",
                                    json.dumps([{"ifname": "eth0", "addr_info": [
                                        {"family": "inet", "local": "192.0.2.8"}]}]), *extra],
-                                  env=env, capture_output=True, text=True)
+                                  env=env, check=False, capture_output=True, text=True)
         self.assertEqual(invoke().returncode, 0)
         self.assertNotEqual(old, self.pem.read_bytes())
         renewed = self.cert.read_bytes()
@@ -196,7 +232,7 @@ class WebTlsTest(unittest.TestCase):
         command = ("set -e\npython3 " + shlex.quote(str(HELPER)) + " --root "
                    + shlex.quote(str(self.root)) + " --hostname aryaos-55ef --ip-json '[]' --reset\n"
                    + "printf 'continued\\n'")
-        result = subprocess.run(["bash", "-c", command], capture_output=True, text=True)
+        result = subprocess.run(["bash", "-c", command], check=False, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("continued", result.stdout)
         self.assertFalse(any(path.exists() for path in (self.pem, self.cert, self.key, self.marker)))
@@ -222,7 +258,7 @@ class WebTlsTest(unittest.TestCase):
             data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.8"}]}]
             return subprocess.run(["python3", str(HELPER), "--root", str(self.root),
                                    "--hostname", "aryaos-55ef", "--ip-json", json.dumps(data), *extra],
-                                  env=env, capture_output=True, text=True)
+                                  env=env, check=False, capture_output=True, text=True)
         self.assertEqual(invoke("--apply").returncode, 0)
         for broken in (None, b"", b"partial"):
             self.assertEqual(invoke().returncode, 0)
@@ -269,15 +305,16 @@ class WebTlsTest(unittest.TestCase):
                 manager.chmod(0o755)
                 env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"],
                            PEM=str(pem), SERVED=str(served))
-                def invoke(ip, *extra):
+                def invoke(ip, *extra, root=root, env=env):
                     data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": ip}]}]
                     return subprocess.run(["python3", str(HELPER), "--root", str(root),
                                            "--hostname", "q-fixture", "--ip-json", json.dumps(data), *extra],
-                                          env=env, capture_output=True, text=True)
+                                          env=env, check=False, capture_output=True, text=True)
                 self.assertEqual(invoke("192.0.2.1").returncode, 0)
                 self.assertEqual(invoke("192.0.2.1", "--apply").returncode, 0)
                 served.write_bytes(pem.read_bytes())
                 old = cert.read_bytes()
+                original_key = key.read_bytes()
                 hook = root / "cut.py"
                 target = {"intent": intent, "cert": cert, "pem": pem, "marker": marker,
                           "pending": pending}.get(cut)
@@ -291,7 +328,7 @@ class WebTlsTest(unittest.TestCase):
                 data = [{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.2"}]}]
                 killed = subprocess.run(["python3", str(hook), str(HELPER), "--root", str(root),
                                          "--hostname", "q-fixture", "--ip-json", json.dumps(data)],
-                                        env=env, capture_output=True)
+                                        env=env, check=False, capture_output=True)
                 self.assertEqual(killed.returncode, -9, (cut, killed.stderr))
                 for ip in ("192.0.2.2", "192.0.2.2", "192.0.2.3"):
                     tick = invoke(ip)
@@ -299,6 +336,7 @@ class WebTlsTest(unittest.TestCase):
                     apply = invoke(ip, "--apply")
                     self.assertEqual(apply.returncode, 0, (cut, apply.stderr))
                 self.assertNotEqual(cert.read_bytes(), old)
+                self.assertEqual(key.read_bytes(), original_key)
                 self.assertEqual(served.read_bytes(), pem.read_bytes())
                 self.assertFalse(intent.exists())
                 self.assertFalse(pending.exists())
@@ -313,14 +351,14 @@ class WebTlsTest(unittest.TestCase):
                         "os.kill(os.getpid(),signal.SIGKILL)\n"
                         "sys.addaudithook(audit)\nrunpy.run_path(script,run_name='__main__')\n")
         killed = subprocess.run(["python3", str(hook), str(HELPER), "--root", str(self.root),
-                                 "--hostname", "q-fixture", "--ip-json", data], capture_output=True)
+                                 "--hostname", "q-fixture", "--ip-json", data], check=False, capture_output=True)
         self.assertEqual(killed.returncode, -9, killed.stderr)
         self.assertFalse(self.key.exists())
         self.assertEqual(self.run_helper(hostname="q-fixture").returncode, 0)
         self.assertEqual(self.pem.read_bytes(), self.cert.read_bytes() + self.key.read_bytes())
         self.assertFalse((self.root / "etc/aryaos/.web-tls-publication").exists())
         reset = subprocess.run(["python3", str(HELPER), "--root", str(self.root), "--reset"],
-                               capture_output=True)
+                               check=False, capture_output=True)
         self.assertEqual(reset.returncode, 0, reset.stderr)
         self.assertFalse(any(path.exists() for path in (self.pem, self.cert, self.key, self.marker)))
 
@@ -335,17 +373,17 @@ class WebTlsTest(unittest.TestCase):
                         "sys.addaudithook(audit)\nrunpy.run_path(script,run_name='__main__')\n")
         data = json.dumps([{"ifname": "eth0", "addr_info": [{"family": "inet", "local": "192.0.2.8"}]}])
         killed = subprocess.run(["python3", str(hook), str(HELPER), "--root", str(self.root),
-                                 "--hostname", "aryaos-55ef", "--ip-json", data], capture_output=True)
+                                 "--hostname", "aryaos-55ef", "--ip-json", data], check=False, capture_output=True)
         self.assertEqual(killed.returncode, -9, killed.stderr)
         self.assertTrue(intent.exists())
         self.pem.write_bytes(b"operator-owned-identity")
         result = subprocess.run(["python3", str(HELPER), "--root", str(self.root),
-                                 "--hostname", "aryaos-55ef", "--ip-json", data], capture_output=True)
+                                 "--hostname", "aryaos-55ef", "--ip-json", data], check=False, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.pem.read_bytes(), b"operator-owned-identity")
         self.assertTrue(intent.exists())
         reset = subprocess.run(["python3", str(HELPER), "--root", str(self.root), "--reset"],
-                               capture_output=True)
+                               check=False, capture_output=True)
         self.assertNotEqual(reset.returncode, 0)
         self.assertEqual(self.pem.read_bytes(), b"operator-owned-identity")
 
@@ -378,13 +416,13 @@ class WebTlsTest(unittest.TestCase):
                                 "sys.addaudithook(audit)\nrunpy.run_path(script,run_name='__main__')\n")
                 killed = subprocess.run(["python3", str(hook), str(HELPER), "--root", str(self.root),
                                          "--hostname", "aryaos-55ef", "--ip-json", data, "--apply"],
-                                        env=env, capture_output=True)
+                                        env=env, check=False, capture_output=True)
                 self.assertEqual(killed.returncode, -9, killed.stderr)
                 self.assertTrue(pending.exists())
                 self.assertEqual(self.run_helper().returncode, 0)
                 retry = subprocess.run(["python3", str(HELPER), "--root", str(self.root),
                                         "--hostname", "aryaos-55ef", "--ip-json", data, "--apply"],
-                                       env=env, capture_output=True)
+                                       env=env, check=False, capture_output=True)
                 self.assertEqual(retry.returncode, 0, retry.stderr)
                 self.assertFalse(pending.exists())
                 self.assertEqual(served.read_bytes(), self.pem.read_bytes())
@@ -446,6 +484,7 @@ class WebTlsTest(unittest.TestCase):
         self.pem.write_bytes(self.cert.read_bytes() + self.key.read_bytes())
         self.marker.write_text("factory-seed-v1:" + hashlib.sha256(self.pem.read_bytes()).hexdigest() + "\n")
         self.run_helper()
+        self.assert_factory_leaf()
         self.assertIn("DNS:aryaos-55ef.local", self.san())
         self.assertTrue(self.marker.read_text().startswith("managed-san-v1:"))
 
@@ -460,11 +499,11 @@ class WebTlsTest(unittest.TestCase):
     def test_check_rejects_empty_or_mismatched_served_pem(self):
         self.run_helper()
         command = ["python3", str(HELPER), "--root", str(self.root), "--check"]
-        self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.assertEqual(subprocess.run(command, check=False, capture_output=True).returncode, 0)
         self.pem.write_bytes(b"")
-        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.assertNotEqual(subprocess.run(command, check=False, capture_output=True).returncode, 0)
         self.pem.write_bytes(b"invalid")
-        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.assertNotEqual(subprocess.run(command, check=False, capture_output=True).returncode, 0)
 
     def test_check_accepts_valid_operator_served_identity(self):
         self.run_helper()
@@ -478,7 +517,7 @@ class WebTlsTest(unittest.TestCase):
         self.pem.write_bytes(other_cert.read_bytes() + other_key.read_bytes())
         before = self.pem.read_bytes()
         result = subprocess.run(["python3", str(HELPER), "--root", str(self.root), "--check"],
-                                capture_output=True, text=True)
+                                check=False, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.pem.read_bytes(), before)
 
@@ -491,7 +530,7 @@ class WebTlsTest(unittest.TestCase):
         script = ("set -euo pipefail\nrestore_tls() {\n"
                   + "local web_pem=" + shlex.quote(str(self.pem)) + "\n" + branch
                   + "\n}\nrestore_tls\n")
-        return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+        return subprocess.run(["bash", "-c", script], check=False, capture_output=True, text=True)
 
     def test_restore_repairs_zero_byte_pem_before_success(self):
         self.run_helper()
@@ -547,7 +586,7 @@ class WebTlsTest(unittest.TestCase):
         self.cert.unlink()
         result = subprocess.run(["python3", str(HELPER), "--root", str(self.root),
                                  "--hostname", "aryaos-55ef", "--ip-json", "[]"],
-                                capture_output=True, text=True)
+                                check=False, capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.key.read_bytes(), before)
         self.assertFalse(self.pem.exists())

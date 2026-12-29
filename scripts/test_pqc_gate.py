@@ -1,16 +1,16 @@
-"""Offline release-gate fixtures: no network connections or live SSH."""
+"""Offline release-gate fixtures with synthetic peers and loopback SSH."""
+import getpass
 import hashlib
 import json
 import os
-import getpass
 import shlex
 import shutil
 import socket
-import time
-from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
+from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 GATE = ROOT / 'tools/pqc-gate.sh'
@@ -50,36 +50,53 @@ esac
 printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main'
 exit 0
 ''')
+        self.make_leaf('ec', '-pkeyopt', 'ec_paramgen_curve:secp384r1')
         self.stub('openssl', '''#!/bin/sh
 case "$1" in
 s_client)
+  if [ -n "$PQC_ACCEPT_OLD" ]; then
+    case " $* " in
+      *" -tls$PQC_ACCEPT_OLD "*)
+        echo "Protocol: TLSv$(echo "$PQC_ACCEPT_OLD" | tr _ .)"
+        echo 'Cipher : AES128-SHA'
+        exit 0;;
+    esac
+  fi
   case " $* " in
     *' -tls1_2 '*|*' -tls1_1 '*|*' -tls1 '*) echo 'alert protocol version' >&2; exit 1;;
+    *' -groups X25519MLKEM768 '*) echo 'Peer Temp Key: X25519MLKEM768' >&2;;
+    *) echo "Negotiated TLS1.3 group: $PQC_DEFAULT_GROUP" >&2;;
   esac
   echo 'Protocol version: TLSv1.3' >&2
-  echo 'Peer Temp Key: X25519MLKEM768' >&2
-  printf '%s\\n' '-----BEGIN CERTIFICATE-----' 'fixture' '-----END CERTIFICATE-----'
+  cat "$PQC_TEST_CERT"
   ;;
-x509) echo 'Public-Key: (2048 bit)'; echo 'Public Key Algorithm: rsaEncryption';;
+x509) exec "$PQC_TEST_OPENSSL" "$@";;
 *) exit 2;;
 esac
 ''')
+
+    def make_leaf(self, *key_args):
+        subprocess.run(['openssl', 'req', '-new', '-x509', '-newkey', *key_args,
+                        '-nodes', '-subj', '/CN=fixture', '-keyout', str(self.dir / 'tls.key'),
+                        '-out', str(self.dir / 'tls.crt')], check=True, capture_output=True)
 
     def stub(self, name, content):
         path = self.bin / name
         path.write_text(content)
         path.chmod(0o755)
 
-    def run_gate(self, *args, stdin=None):
+    def run_gate(self, *args, stdin=None, default_group='X25519MLKEM768', accept_old=''):
         env = {**os.environ, 'PATH': str(self.bin) + ':' + os.environ['PATH'],
+               'PQC_DEFAULT_GROUP': default_group, 'PQC_ACCEPT_OLD': accept_old,
+               'PQC_TEST_CERT': str(self.dir / 'tls.crt'), 'PQC_TEST_OPENSSL': shutil.which('openssl'),
                'PQC_TEST_PIN': str(self.pin), 'PQC_TEST_KEY': str(self.key)}
-        return subprocess.run(['bash', str(GATE), '--host', 'fixture', '--user', 'pi',
+        return subprocess.run([str(GATE), '--host', 'fixture', '--user', 'pi',
                                '--known-hosts', str(self.pin), '--identity', str(self.key),
                                '--image-commit', 'abcdef0123456789abcdef0123456789abcdef01', '--image-ref', 'main',
                                '--artifact-sha256', self.digest, '--build-id', self.build_id,
                                '--artifact-file', str(self.artifact), '--image-info', str(self.info),
                                '--flash-record', str(self.flash),
-                               '--probe-mode', 'exact-image', *args], env=env, text=True, input=stdin, capture_output=True, timeout=15)
+                               '--probe-mode', 'exact-image', *args], env=env, text=True, input=stdin, check=False, capture_output=True, timeout=15)
 
     def test_pin_path_is_literal_and_only_explicit_key_used(self):
         self.pin.rename(self.dir / 'pin with spaces')
@@ -251,7 +268,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
         wrong_checkout = {**os.environ, 'ARYAOS_LAB_ACCESS': '0',
                           'ARYAOS_BUILD_SHA': '0' * 40, 'ARYAOS_BUILD_REF': 'main'}
         refused = subprocess.run(['bash', '-e', '-c', shell], cwd=checkout,
-                                 env=wrong_checkout, capture_output=True, text=True)
+                                 env=wrong_checkout, check=False, capture_output=True, text=True)
         self.assertNotEqual(refused.returncode, 0)
         self.flash.write_text(json.dumps({'artifact_sha256': self.digest,
             'build_id': self.build_id, 'image_commit': first_commit, 'image_ref': 'main'}))
@@ -285,7 +302,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
                         'commit', '-qm', 'fixture'], cwd=checkout, check=True)
         commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=checkout, text=True).strip()
         ref = 'rc/a+b'
-        self.assertEqual(subprocess.run(['git', 'check-ref-format', f'refs/heads/{ref}']).returncode, 0)
+        self.assertEqual(subprocess.run(['git', 'check-ref-format', f'refs/heads/{ref}'], check=False).returncode, 0)
         with (checkout / self.artifact.name).open('wb') as output:
             subprocess.run(['xz', '-c'], input=b'synthetic image', stdout=output, check=True)
         self.artifact = checkout / self.artifact.name
@@ -301,7 +318,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
         env = {**os.environ, 'ARYAOS_LAB_ACCESS': '0', 'ARYAOS_BUILD_SHA': commit,
                'ARYAOS_BUILD_REF': ref}
         produced = subprocess.run(['bash', '-e', '-c', shell], cwd=checkout, env=env,
-                                  text=True, capture_output=True)
+                                  text=True, check=False, capture_output=True)
         self.assertEqual(produced.returncode, 0, produced.stdout + produced.stderr)
         self.info = checkout / 'deploy/imager/image-info.json'
         info = json.loads(self.info.read_text())
@@ -348,7 +365,7 @@ printf '%s\\n' 'abcdef0123456789abcdef0123456789abcdef01 main' 'extra field on l
                        'ARYAOS_CHECKOUT_SHA': sha, 'ARYAOS_LAB_ACCESS': '0',
                        'IMG_NAME': 'fixture', 'GITHUB_ENV': str(output)}
                 result = subprocess.run(['bash', '-e', '-c', shell], cwd=checkout,
-                                        env=env, text=True, capture_output=True)
+                                        env=env, text=True, check=False, capture_output=True)
                 self.assertEqual(result.returncode == 0, accepted, result.stdout + result.stderr)
                 self.assertEqual(bool(output.read_text()), accepted)
 
@@ -403,15 +420,38 @@ esac
         self.assertIn('FAIL tls-floor: TLS 1 inconclusive', result.stdout)
         self.assertNotEqual(result.returncode, 0)
 
-    def test_healthy_negotiation_with_warn_only_cert(self):
-        result = self.run_gate()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('WARN cert', result.stdout)
+    def test_gate_is_executable_and_matches_lighttpd_policy(self):
+        self.assertTrue(os.access(GATE, os.X_OK))
+        config = (ROOT / 'shared_files/aryaos/95-aryaos-cockpit-https.conf').read_text()
+        https = config.split('$SERVER["socket"] == ":443" {', 1)[1].split('\n}', 1)[0]
+        self.assertIn('ssl.openssl.ssl-conf-cmd = ("MinProtocol" => "TLSv1.3", '
+                      '"Groups" => "X25519MLKEM768:X25519:P-384:P-256")', https)
 
-    def test_strict_cert_rejects_rsa(self):
-        result = self.run_gate('--strict-cert')
+    def test_strong_ec_leaf_passes_without_flag(self):
+        for curve in ('secp384r1', 'secp521r1'):
+            with self.subTest(curve=curve):
+                self.make_leaf('ec', '-pkeyopt', 'ec_paramgen_curve:' + curve)
+                result = self.run_gate()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn('PASS cert: EC ' + curve, result.stdout)
+                self.assertIn('RECEIPT PASS exact-image', result.stdout)
+
+    def test_weak_leaf_never_qualifies(self):
+        for args in [('rsa:2048',), ('ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1')]:
+            self.make_leaf(*args)
+            for flags in [(), ('--strict-cert',)]:
+                with self.subTest(key=args, flags=flags):
+                    result = self.run_gate(*flags)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('FAIL cert', result.stdout)
+                    self.assertNotIn('RECEIPT PASS', result.stdout)
+
+    def test_forced_hybrid_cannot_mask_classical_default(self):
+        result = self.run_gate(default_group='X25519')
+        self.assertIn('PASS tls-hybrid', result.stdout)
+        self.assertIn('FAIL tls-default', result.stdout)
+        self.assertIn('PASS cert', result.stdout)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('FAIL cert', result.stdout)
 
     def test_ssh_downgrade_is_failure(self):
         self.stub('ssh', '#!/bin/sh\necho "debug1: kex: algorithm: curve25519-sha256" >&2\n')
@@ -421,11 +461,17 @@ esac
         self.stub('openssl', '#!/bin/sh\ncase "$1" in s_client) echo "Peer Temp Key: X25519" >&2;; x509) echo "Public Key Algorithm: id-ecPublicKey"; echo "Public-Key: (384 bit)";; esac\n')
         self.assertIn('FAIL tls-hybrid', self.run_gate().stdout)
 
-    def test_tls12_acceptance_is_failure(self):
-        self.stub('openssl', '#!/bin/sh\ncase "$1" in s_client) echo "Protocol version: TLSv1.2" >&2; echo "Peer Temp Key: X25519MLKEM768" >&2;; x509) echo "Public Key Algorithm: id-ecPublicKey"; echo "Public-Key: (384 bit)";; esac\n')
-        self.assertIn('FAIL tls-floor', self.run_gate().stdout)
+    def test_each_legacy_protocol_alone_blocks_release(self):
+        for version in ('1', '1_1', '1_2'):
+            with self.subTest(version=version):
+                result = self.run_gate(accept_old=version)
+                self.assertIn(f'FAIL tls-floor: TLS {version} accepted', result.stdout)
+                self.assertIn('PASS tls-hybrid', result.stdout)
+                self.assertIn('PASS cert', result.stdout)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn('RECEIPT PASS', result.stdout)
 
-    def test_classical_only_peer_still_reports_warn_cert(self):
+    def test_classical_only_peer_still_reports_failed_cert(self):
         self.stub('openssl', '''#!/bin/sh
 case "$1" in
 s_client)
@@ -442,7 +488,7 @@ esac
 ''')
         result = self.run_gate()
         self.assertIn('FAIL tls-hybrid', result.stdout)
-        self.assertIn('WARN cert: RSA', result.stdout)
+        self.assertIn('FAIL cert: RSA', result.stdout)
 
     def test_missing_cert_is_failure_even_without_strict(self):
         self.stub('openssl', '#!/bin/sh\ncase "$1" in s_client) echo "Protocol version: TLSv1.3" >&2; echo "Peer Temp Key: X25519MLKEM768" >&2;; x509) exit 1;; esac\n')

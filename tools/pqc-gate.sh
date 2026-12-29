@@ -5,7 +5,7 @@ usage() {
     echo 'Usage: pqc-gate.sh --host HOST --user USER --known-hosts FILE --identity KEY --image-commit SHA --image-ref REF --artifact-sha256 SHA256 --build-id ID --artifact-file ARCHIVE --image-info JSON --flash-record JSON --probe-mode exact-image|temporary-config [--host-key-alias ALIAS] [--strict-cert]' >&2
     exit 2
 }
-host='' user='' pin='' key='' alias='' strict=0 expected_commit='' expected_ref=''
+host='' user='' pin='' key='' alias='' expected_commit='' expected_ref=''
 artifact_sha256='' build_id='' probe_mode='' artifact_file='' image_info='' flash_record=''
 while (($#)); do
     case "$1" in
@@ -21,7 +21,7 @@ while (($#)); do
                 --flash-record) flash_record=$2;;
             esac
             shift 2;;
-        --strict-cert) strict=1; shift;;
+        --strict-cert) shift;; # Compatibility with older runners. Always strict.
         *) usage;;
     esac
 done
@@ -131,12 +131,14 @@ else
     echo 'FAIL ssh-daemon: effective first KexAlgorithms entry not verified; no TLS probes run'
     exit 1
 fi
-# s_client may return zero even when the peer sends no usable certificate;
-# require the TLS version, selected group and a parseable leaf separately.
+# Check both the forced offer and the ordinary OpenSSL 3.5 client preference.
+hybrid_negotiated() {
+    grep -Eq '^[[:space:]]*(Protocol[[:space:]]*:|Protocol version:)[[:space:]]*TLSv1\.3[[:space:]]*$' "$1" &&
+        grep -Eq '^[[:space:]]*((Server|Peer) Temp Key:|Negotiated TLS1\.3 group:)[[:space:]]*X25519MLKEM768([,[:space:]]|$)' "$1"
+}
 if timeout 12 openssl s_client -connect "${host}:443" -noservername \
     -tls1_3 -groups X25519MLKEM768 -showcerts </dev/null >"$scratch/tls" 2>&1 &&
-    grep -Eq '^[[:space:]]*(Protocol[[:space:]]*:|Protocol version:)[[:space:]]*TLSv1\.3' "$scratch/tls" &&
-    grep -Eq '((Server|Peer) Temp Key:|Negotiated TLS1\.3 group:)[[:space:]]*X25519MLKEM768([,[:space:]]|$)' "$scratch/tls"; then
+    hybrid_negotiated "$scratch/tls"; then
     echo 'PASS tls-hybrid: TLSv1.3 X25519MLKEM768 negotiated'
 else
     echo 'FAIL tls-hybrid: TLSv1.3 X25519MLKEM768 not negotiated'
@@ -170,22 +172,21 @@ done
 if timeout 12 openssl s_client -connect "${host}:443" -noservername \
     -tls1_3 -showcerts </dev/null >"$scratch/leaf" 2>&1 &&
     openssl x509 -noout -text <"$scratch/leaf" >"$scratch/cert" 2>/dev/null; then
-    if grep -Eq 'Public Key Algorithm: id-ecPublicKey' "$scratch/cert" &&
-        grep -Eq 'Public-Key: \(([0-9]+) bit\)' "$scratch/cert"; then
+    if hybrid_negotiated "$scratch/leaf"; then
+        echo 'PASS tls-default: TLSv1.3 X25519MLKEM768 negotiated'
+    else
+        echo 'FAIL tls-default: default client did not negotiate TLSv1.3 X25519MLKEM768'
+        fail=1
+    fi
+    if grep -Eq '^[[:space:]]*Public Key Algorithm: id-ecPublicKey$' "$scratch/cert"; then
         curve=$(sed -n 's/^[[:space:]]*ASN1 OID: //p' "$scratch/cert" | head -1)
         if [[ $curve == secp384r1 || $curve == secp521r1 ]]; then
             echo "PASS cert: EC ${curve} leaf"
-        elif ((strict)); then
+        else
             echo "FAIL cert: EC ${curve:-unknown} leaf is not NIST P-384 or P-521"; fail=1
-        else
-            echo "WARN cert: EC ${curve:-unknown} leaf is not NIST P-384 or P-521 (certificate migration pending)"
         fi
-    elif grep -Eq 'Public Key Algorithm: rsaEncryption' "$scratch/cert"; then
-        if ((strict)); then
-            echo 'FAIL cert: RSA leaf (certificate migration pending)'; fail=1
-        else
-            echo 'WARN cert: RSA leaf (certificate migration pending)'
-        fi
+    elif grep -Eq '^[[:space:]]*Public Key Algorithm: rsaEncryption$' "$scratch/cert"; then
+        echo 'FAIL cert: RSA leaf'; fail=1
     else
         echo 'FAIL cert: unknown leaf key algorithm'; fail=1
     fi
