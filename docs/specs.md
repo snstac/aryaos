@@ -29,7 +29,7 @@ See [Hardware & requirements](get-started/hardware.md).
 
 | Interface | Address / port | Notes |
 |---|---|---|
-| Web admin (Cockpit) | HTTPS 9090 | Also via portal proxy on 443 > `/admin` |
+| Web admin (Cockpit) | HTTPS 443 `/admin/` | Port 9090 listens on loopback only. |
 | Wi-Fi hotspot | `10.41.0.1/24`, SSID `AryaOS-xxxx` | comitup portal on 9080 |
 | Local CoT hub | `udp://127.0.0.1:28087` | COTBridge ingress |
 | [ATAK Mesh SA (1-way)](reference/glossary.md#mesh-sa) | `udp+wo://239.2.3.1:6969` | Default site output |
@@ -40,10 +40,10 @@ Full list: [Ports & protocols](reference/ports.md).
 
 | Domain | Protocol / standard | On AryaOS via |
 |---|---|---|
-| Air | ADS-B (RTCA DO-260 family), 1090 MHz | `readsb` / `dump1090-fa` > [ADSBCOT](reference/software-suite.md) |
-| Air | UAT, 978 MHz | `dump978-fa` > ADSBCOT |
+| Air | ADS-B (RTCA DO-260 family), 1090 MHz | `readsb` > [ADSBCOT](reference/software-suite.md) > TAK |
+| Air | UAT, 978 MHz | `dump978-fa` local decode; not forwarded as TAK tracks |
 | Drone | Remote ID / Open Drone ID (ASTM) | [DroneCOT](reference/software-suite.md) |
-| Drone | DJI DroneID | DJICOT |
+| Drone | DJI DroneID | DroneCOT (`dronecot-dji`) |
 | Position | NMEA / `gpsd` | [LINCOT](reference/software-suite.md) |
 | TAK | Cursor on Target (CoT) - XML & Protobuf | [PyTAK](reference/software-suite.md#pytak) / all gateways |
 | TAK | Mesh SA multicast | [COTBridge](reference/software-suite.md#cotbridge) |

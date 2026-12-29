@@ -78,8 +78,8 @@ stateDiagram-v2
 Once the node is **Running**, use its tailnet identity from any of your
 signed-in devices:
 
-- **Tailnet IP** - shown in the VPN card (a `100.x.y.z` address). Cockpit is at
-  `https://100.x.y.z:9090/`.
+- **Tailnet IP** - shown in the VPN card (a `100.x.y.z` address). Open Cockpit at
+  `https://100.x.y.z/admin/` on port 443. Port 9090 accepts loopback connections only.
 - **MagicDNS name** - if MagicDNS is enabled on your tailnet, the box is
   reachable by its hostname (`aryaos-xxxx`) with no IP to remember. Enable
   MagicDNS in the Tailscale admin console. It is a tailnet-wide setting, not an

@@ -9,14 +9,14 @@ Every port, multicast group, and network address AryaOS uses. What each is for. 
 | Port | Proto | Service | Purpose |
 |---|---|---|---|
 | 22 | TCP | SSH (`sshd`) | Optional remote shell. Hardened: no root login, `MaxAuthTries 4`, `fail2ban`. |
-| 443 | TCP | Portal / proxy (`lighttpd`) | HTTPS portal. Proxies `/admin` to Cockpit. Uses a per-device TLS certificate. |
-| 1880 | TCP | Node-RED | Low-code editor and dashboards. Admin API is password-protected via `adminAuth`. |
-| 9080 | TCP | Comitup portal | Captive Wi-Fi-onboarding web UI. Only listens while in hotspot mode. |
-| 9090 | TCP | Cockpit | The web admin surface (HTTPS). Also reachable via the 443 portal proxy at `/admin`. |
+| 443 | TCP | Portal / proxy (`lighttpd`) | HTTPS portal. Proxies `/admin/` to Cockpit and `/nr/` to Node-RED. Uses a per-device TLS certificate. |
+| 1880 | TCP | Node-RED | Disabled by default; binds loopback when enabled. Reach it through HTTPS `/nr/`, not a direct remote port. |
+| 9080 | TCP | Comitup portal | Onboarding hotspot zone only; comitup listens while in hotspot mode. |
+| 9090 | TCP | Cockpit | Binds loopback only. Open the web admin through HTTPS `/admin/` on port 443. |
 | 28087 | UDP | COTBridge hub | Local CoT hub. Feeders write `udp+wo://127.0.0.1:28087`. COTBridge reads `udp+ro://127.0.0.1:28087`. **Localhost only.** |
 
 !!! note "Standard infrastructure ports"
-    AryaOS also uses the usual system services allowed by firewalld: mDNS (5353/udp, for `aryaos-xxxx.local`), DHCP, and DNS on the hotspot and PAN interfaces.
+    AryaOS also permits mDNS (5353/udp), DHCP, and DNS. Onboarding traffic uses the hotspot zone. Bluetooth PAN is not in the stock Air image.
 
 ## Multicast groups
 

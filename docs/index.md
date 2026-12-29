@@ -15,7 +15,7 @@ subscription, or command line. A touch-friendly web console controls it.
 
 See aircraft, drones, and your own GPS position in TAK.
 
-[Get started in 15 minutes](get-started/quickstart.md){ .md-button .md-button--primary }
+[Get started](get-started/quickstart.md){ .md-button .md-button--primary }
 [What is AryaOS?](get-started/overview.md){ .md-button }
 
 ---
@@ -28,7 +28,7 @@ See aircraft, drones, and your own GPS position in TAK.
 
     ---
 
-    Display ADS-B and UAT air traffic in TAK. The original AirTAK use case -
+    Display 1090 MHz ADS-B traffic in TAK. UAT 978 MHz is decoded locally only. The original AirTAK use case -
     proven in wildland fire and SAR.
 
     [:octicons-arrow-right-24: Aircraft (ADS-B)](deploy/air-adsb.md)
@@ -63,7 +63,7 @@ freely - it will tell you when two capabilities want the same radio.
 
 | Capability | Enable with | What appears on the map | Hardware needed |
 |------------|-------------|-------------------------|-----------------|
-| **ADS-B / UAT** | `adsb` / `uat` | Aircraft on 1090 MHz and 978 MHz | ADSBee or SDR for ADS-B. A separate RTL-SDR for UAT. |
+| **ADS-B / UAT** | `adsb` / `uat` | 1090 MHz aircraft in TAK; 978 MHz decoded locally only | ADSBee or SDR for ADS-B. A separate RTL-SDR for UAT. |
 | **Remote ID** - Wi-Fi | `wifi-rid` | ASTM F3411 Remote ID over 802.11, plus operator location | Monitor-mode Wi-Fi adapter (e.g. Atheros AR9271) |
 | **Remote ID** - Bluetooth | `ble-rid` | ASTM F3411 Remote ID over Bluetooth LE | **None** - the board's own radio |
 | **Remote ID** - receiver | `rid` | Remote ID via a dedicated receiver, over **MAVLink** | BlueMark DroneScout DS110 |
@@ -84,7 +84,7 @@ GPS is separate from the optional sensor capabilities. Connect a compatible GPS 
 
     Flash a card, boot the box, connect a phone, see tracks.
 
-    [:octicons-arrow-right-24: 15-minute quickstart](get-started/quickstart.md)
+    [:octicons-arrow-right-24: Quickstart](get-started/quickstart.md)
 
 -   :material-content-save: **Flash the image**
 
@@ -99,7 +99,7 @@ GPS is separate from the optional sensor capabilities. Connect a compatible GPS 
 
     ---
 
-    Everything is configurable from the browser - no SSH needed.
+    Common setup and administration are available from the browser. Advanced work can require a shell.
 
     [:octicons-arrow-right-24: Tour the web console](admin/index.md)
 

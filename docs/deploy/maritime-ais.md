@@ -1,8 +1,13 @@
-# Vessels via AIS
+# Vessels via AIS (custom images only)
 
-Put ships and boats on your Common Operating Picture (COP). Attach an SDR and a marine VHF antenna (or point AryaOS at an online feed), select the **`maritime`** role. AIS traffic appears in ATAK/WinTAK/iTAK as native Cursor on Target (CoT) tracks.
+!!! warning "Not included in the stock Air image"
+    The `aiscot` package and AIS sensor pipeline are excluded from `v2.4.4-rc.1` Air images.
+    The procedure below applies only to a custom image with AIS support.
+    A legacy `maritime` role does not add the excluded package.
 
-Vessels broadcast **AIS (Automatic Identification System)** on two marine VHF channels near **161.975 / 162.025 MHz**. AryaOS receives AIS with **AIS-catcher**, then `aiscot` converts each vessel report to CoT.
+On a custom AIS-capable image, send vessel tracks to a TAK Common Operating Picture (COP). The stock Air image has no AIS package or validated maritime workflow.
+
+Vessels broadcast **AIS (Automatic Identification System)** on two marine VHF channels near **161.975 / 162.025 MHz**. A custom image can use AIS-catcher and `aiscot` to convert vessel reports to CoT.
 
 ## Two ways to receive AIS
 

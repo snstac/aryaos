@@ -42,11 +42,13 @@ The **Configuration** card is a form generated from the gateway's environment-va
 
 Tick **Restart *service* after save** and press **Validate & Save** to write `/etc/default/<svc>` and (optionally) restart the service.
 
+The table shows plugin/package defaults. The effective stock AryaOS `COT_URL` comes from the site configuration, unless a per-service file overrides it.
+
 Common gateway settings:
 
 | Variable | Type | Default | Purpose |
 |----------|------|---------|---------|
-| `COT_URL` | url | `udp+wo://239.2.3.1:6969` | CoT destination for this feeder |
+| `COT_URL` | url | `udp+wo://239.2.3.1:6969` (package) | Stock AryaOS uses `udp+wo://127.0.0.1:28087` through the site config. |
 | `LOG_LEVEL` | enum | `INFO` | `DEBUG` / `INFO` / `WARN` / `ERROR` |
 | `IGNORE_ATON` | boolean | `false` | Drop Aids-to-Navigation |
 | `COT_STALE` | number | `3600` | CoT stale timeout (seconds) |

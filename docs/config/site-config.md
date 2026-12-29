@@ -37,7 +37,7 @@ TLS material for TAK Server connections is written to this file by the [Site-wid
 |-----|---------|---------|
 | `ARYAOS_ADSB_DECODER` | `readsb` | 1090 MHz decoder: `readsb` or `dump1090_fa` (only one can run). Must match the image build. Changing this alone does not reconfigure systemd - re-apply the [device role](./device-roles.md). |
 | `ARYAOS_ADSB_JSON_DIR` | `/run/adsb` | Directory where the decoder writes `aircraft.json`. `adsbcot` reads `aircraft.json` from here. |
-| `ARYAOS_UAT_978_DEVICE` | `stx:978:0` | RTL-SDR EEPROM serial for `dump978-fa` (UAT / 978 MHz). Must differ from the 1090 MHz serial. Restart `dump978-fa` after changing. |
+| `ARYAOS_UAT_978_DEVICE` | `auto` | `auto` keeps the decoder's seeded serial (`stx:978:0`). Set an explicit RTL-SDR serial to override it. Restart `dump978-fa` after changing. |
 
 See [Radios & SDRs](./radios-sdr.md) for the serial conventions and decoder-switch procedure.
 
@@ -74,7 +74,7 @@ Time-sensitive services wait up to 60 seconds by default. If the device cannot g
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `ARYAOS_ROLE` | `multi` (when unset) | The device's sensor role, persisted by `aryaos-role set`. Selects which sensor pipelines run. |
+| `ARYAOS_ROLE` | `relay` (initial label) | First boot scans hardware and stores detected capabilities. The role label reflects those capabilities; `aryaos-role set` persists a preset. |
 
 Set this from the [Device role](../admin/aryaos-site.md#device-role) card. The full role-to-units mapping is in [Device roles](./device-roles.md).
 

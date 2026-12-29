@@ -1,6 +1,11 @@
-# Display the air picture in ForeFlight
+# Display the air picture in ForeFlight (custom images only)
 
-See the TAK air picture in your Electronic Flight Bag (EFB). AryaOS runs **GDLCOT**, which sends
+!!! warning "Not included in the stock Air image"
+    The `gdlcot` package and GDL90 service are excluded from `v2.4.4-rc.1` Air images.
+    The procedure below applies only to a custom image with that package installed.
+    A legacy `air` or `multi` role does not add the excluded package.
+
+On a custom image, send the TAK air picture to an Electronic Flight Bag (EFB). **GDLCOT** sends
 Cursor on Target (CoT) tracks as **GDL90** over UDP. **ForeFlight**, **FlyQ EFB**, and
 **Garmin Pilot** can display the same traffic that TAK shows.
 
@@ -9,8 +14,8 @@ keeps a track table. Each second, it sends GDL90 Heartbeat, Ownship, and Traffic
 A Stratux or GDL 90 receiver sends the same datagrams. Traffic from your TAK network then appears
 in the cockpit.
 
-!!! info "Enabled by the air and multi roles"
-    `gdlcot` is part of the `air` and `multi` role unit sets. Thus, selecting either role in **Cockpit > AryaOS Site** turns it on automatically. See [Air - ADS-B & UAT](./air-adsb.md) and [Device roles](../config/device-roles.md).
+!!! info "Legacy role names are insufficient"
+    The `air` and `multi` role names are still recognized, but the stock Air image excludes `gdlcot`. Verify your custom image has installed and enabled it before using these steps.
 
 ## ForeFlight setup
 

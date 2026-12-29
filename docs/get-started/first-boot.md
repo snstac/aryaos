@@ -11,7 +11,7 @@ A new AryaOS device performs first-boot setup when it starts. Startup time varie
 3. **Sets the hostname** to `aryaos-xxxx`, where `xxxx` is the `DEVICE_SUFFIX`. This is also the mDNS name `aryaos-xxxx.local`.
 4. **Names the Wi-Fi hotspot** `AryaOS-xxxx` (same suffix) via comitup.
 5. **Stamps the CoT source id** `COT_HOST_ID=aryaos-xxxx`, used in Cursor on Target (CoT) flow-tags and remarks.
-6. **Generates a self-signed web certificate** for the dashboard and the Cockpit HTTPS proxy.
+6. **Schedules a per-device web certificate.** `aryaos-web-tls-init.service` generates it after the clock is ready.
 7. **Expires the default `pi` password** on a fresh release image without lab access.
 8. **Scans for sensor hardware.** The image starts with no sensor capabilities enabled. AryaOS attempts to enable the capabilities it detects.
 
@@ -61,7 +61,7 @@ Before you field a unit, walk this checklist. Each item links to the fuller page
 
 - [ ] **Change the `pi` login password.** Forced at first login on release images. Set a strong password.
 - [ ] **Set a Wi-Fi hotspot (WPA2) password.** The onboarding hotspot is open by default. In **Cockpit > AryaOS Site > Onboarding hotspot password**, set a WPA2 passphrase of 8-63 characters. See [Wi-Fi & onboarding hotspot](../networking/wifi-hotspot.md).
-- [ ] **Rotate the Node-RED admin password.** AryaOS ships Node-RED with a publicly known default admin password. The Node-RED editor can run arbitrary code. Rotate it in **Cockpit > AryaOS Site > Node-RED admin password** (or run [`aryaos-set-nodered-password`](../reference/cli-helpers.md#aryaos-set-nodered-password)). See [Node-RED dashboard](../node-red.md).
+- [ ] **Check the Node-RED password before enabling it.** Node-RED is disabled on new images. Release first boot attempts to replace its packaged password with a random one. Set an operator-known password in **Cockpit > AryaOS Site > Node-RED admin password** before you enable Node-RED. See [Node-RED dashboard](../node-red.md).
 - [ ] **(Optional) Join a VPN.** For remote management, join the device to Tailscale from **Cockpit > AryaOS Site > VPN**. See [VPN (Tailscale)](../networking/vpn-tailscale.md).
 
 !!! tip "Review the full security posture"

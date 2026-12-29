@@ -14,8 +14,8 @@ manage the whole system from a browser.
 Any phone or computer running ATAK, WinTAK, or iTAK, paired to an AryaOS gateway,
 sees live tracks in native TAK formats:
 
-- **Aircraft** from [ADS-B](../reference/glossary.md#ads-b) (1090 MHz) and UAT
-  (978 MHz).
+- **Aircraft** from [ADS-B](../reference/glossary.md#ads-b) (1090 MHz).
+  AryaOS also decodes UAT (978 MHz) locally, but does not send UAT tracks to TAK.
 - **Drones** from [Remote ID](../reference/glossary.md#remote-id) and DJI DroneID.
 - **Own position** from an onboard GPS, shared to the whole team.
 
@@ -40,7 +40,7 @@ change *where the data goes* in one place.
 ```mermaid
 flowchart LR
     subgraph Sensors
-        SDR[SDR radios<br/>1090 / 978]
+        SDR[1090 MHz receiver]
         RID[Remote ID<br/>drone receivers]
         GPS[GPS / GNSS]
     end
@@ -60,9 +60,8 @@ flowchart LR
     HUB -->|TLS / enrollment| TAK[TAK Server]
 ```
 
-Each gateway is a small [PyTAK](../reference/glossary.md#pytak) program. Because
-They all share one framework, they behave consistently: the same TLS settings,
-The same URL schemes, the same site-wide configuration file. See the full
+Each gateway is a small [PyTAK](../reference/glossary.md#pytak) program.
+They share TLS settings, URL schemes, and the site-wide configuration file. See the
 [software suite](../reference/software-suite.md).
 
 ## Managed from the browser
@@ -94,7 +93,7 @@ Pick a [device role](../config/device-roles.md) in the web console. AryaOS enabl
 | **Docker** | Installed but off by default. To start it now and at boot, run `sudo systemctl enable --now docker.service`. |
 | **Admin** | Cockpit and the AryaOS Site page |
 | **Networking** | Ethernet, Wi-Fi, Tailscale, and firewalld |
-| **Ops** | One-click updates, redacted support bundles, and SBOMs |
+| **Ops** | One-click updates, support bundles with redacted config files, and image SBOMs |
 
 ## Next steps
 

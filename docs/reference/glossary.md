@@ -40,11 +40,11 @@ United States. AryaOS decodes ADS-B and converts it to TAK tracks. See [Aircraft
 
 ## COTBridge {#cotbridge}
 
-The CoT "ferryman." On AryaOS, COTBridge is the single egress hub. Every local feeder sends CoT to it on `udp+ro://127.0.0.1:28087`. COTBridge forwards to the default [Mesh SA](#mesh-sa) multicast and to any configured [TAK Server](#tak-server) lanes. Its routing lanes are edited in `/etc/cotbridge.ini` via the [COTBridge lane editor](../admin/cotbridge-lanes.md). See [COTBridge](../reference/software-suite.md#cotbridge).
+The CoT hub. Local feeders write to `udp+wo://127.0.0.1:28087`. COTBridge reads from `udp+ro://127.0.0.1:28087` and forwards through configured lanes. See [COTBridge](../reference/software-suite.md#cotbridge).
 
 ## Cockpit {#cockpit}
 
-The open-source, browser-based server management UI that AryaOS uses as its **single admin surface**. Cockpit serves HTTPS on port 9090 (also reachable through the portal proxy on 443). AryaOS adds a plugin for each gateway plus the "AryaOS Site" plugin. See [AryaOS Site page](../admin/aryaos-site.md).
+The browser-based admin UI. Cockpit binds loopback port 9090. Remote operators use HTTPS `/admin/` on port 443 through the lighttpd proxy. See [AryaOS Site page](../admin/aryaos-site.md).
 
 ## COP {#cop}
 
@@ -111,8 +111,8 @@ Radio silence stays on after a restart. See [Radio control](../networking/emcon.
 ## Remote ID {#remote-id}
 
 The regulatory broadcast standard that drones use to announce identity, position, and operator
-location. AryaOS captures Remote ID and DJI DroneID. It publishes drones to TAK through DroneCOT
-and DJICOT. See [Counter-UAS (drones)](../deploy/counter-uas.md).
+location. AryaOS captures Remote ID and DJI DroneID. DroneCOT publishes the tracks to TAK.
+See [Counter-UAS (drones)](../deploy/counter-uas.md).
 
 ## SDR {#sdr}
 
@@ -132,7 +132,7 @@ TAK Server with or instead of [Mesh SA](#mesh-sa). See [Connect to a TAK Server]
 
 ## UAT {#uat}
 
-**Universal Access Transceiver.** The **978 MHz** datalink used by some US aircraft (typically below 18,000 ft) as an alternative to 1090 MHz [ADS-B](#ads-b). AryaOS decodes UAT with `dump978-fa` on a dedicated SDR serialized `stx:978:0`. See [Aircraft (ADS-B)](../deploy/air-adsb.md).
+**Universal Access Transceiver.** A **978 MHz** aircraft datalink used in the United States. AryaOS decodes UAT locally with `dump978-fa`. The stock image does not forward those tracks to TAK. See [Aircraft (ADS-B)](../deploy/air-adsb.md).
 
 ## See also
 

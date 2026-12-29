@@ -217,7 +217,7 @@ Press **Generate support bundle**. Collection takes up to a minute. When it fini
 The bundle contains system, package and service state, recent journals, network/firewall state, and sensor configs.
 
 !!! info "What is redacted"
-    Passwords, tokens, and enrollment credentials are redacted, and **TLS keys are never included**, so a bundle is safe to share with support. See [Support bundles](../operations/support-bundles.md).
+    Selected copied configuration files are redacted. Journals and command output are not. Inspect the whole bundle before sharing it. See [Support bundles](../operations/support-bundles.md).
 
 **Backend:** the `aryaos-support-bundle` helper.
 
@@ -229,8 +229,8 @@ The bundle contains system, package and service state, recent journals, network/
 
 Enter and confirm a password of **at least 8 characters** and press **Set Node-RED password**. Node-RED restarts after the change.
 
-!!! danger "Rotate this before fielding a unit"
-    Node-RED ships with a **publicly known default admin password** (`aryaos415`), and its editor can **run code on this device**. Set a unique password before deploying. See [Security posture](../security.md) and [Node-RED dashboard](../node-red.md).
+!!! danger "Set a password before enabling Node-RED"
+    Node-RED is disabled on a new image. Release first boot attempts to randomize its packaged password. Its editor can run code on this device. Set a unique operator password before enabling it. See [Security posture](../security.md) and [Node-RED dashboard](../node-red.md).
 
 **Backend:** the `aryaos-set-nodered-password` helper (reads the new password on stdin).
 

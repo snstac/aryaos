@@ -1,7 +1,6 @@
 # Offline backpack ops
 
-Run a full Common Operating Picture (COP) with **no internet access**. AryaOS carries the sensors,
-network, and map in one box. Power it from a battery and connect a phone over Wi-Fi or Bluetooth.
+Send local aircraft and drone tracks without internet access. AryaOS supplies sensor feeds and a Wi-Fi hotspot. The phone supplies the TAK map.
 
 This is the original AirTAK concept of operations. Put a gateway and portable USB battery in a
 backpack, then pair an ATAK phone with it. You do not need LTE or Wi-Fi infrastructure.
@@ -22,7 +21,7 @@ flowchart LR
     BOX -->|Mesh SA 239.2.3.1:6969| PHONE
 ```
 
-Everything happens on the box: sensors decode locally, COTBridge multicasts the picture over Mesh SA. Your EUD joins over Wi-Fi or Bluetooth. Nothing leaves the backpack.
+The box decodes sensor feeds and sends them to Mesh SA. Join its Wi-Fi hotspot with a TAK client. Bluetooth PAN is not in the stock Air image.
 
 ## Connect over the Wi-Fi hotspot
 

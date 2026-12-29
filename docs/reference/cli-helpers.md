@@ -40,14 +40,14 @@ aryaos-update status        # report last check/apply + reboot-required (JSON, n
 
 ## aryaos-support-bundle {#aryaos-support-bundle}
 
-Collects **redacted** diagnostics - system identity, package versions, service status, journals, network state, config files, and a sensor snapshot - into a single tarball for support.
+Collects diagnostics into a tarball. It redacts selected copied config files, but not journals or command output.
 
 ```bash
 sudo aryaos-support-bundle
 ```
 
 - Prints the bundle path on the last line of stdout and records it in `/var/lib/aryaos/support-bundle.json`. Keeps the three newest bundles.
-- **Secrets are stripped:** values of keys matching `PASSWORD`/`TOKEN`/`SECRET`/`PASSPHRASE`/`PSK` and `tak://` enrollment credentials are replaced with `[REDACTED]`. No private key material (nothing from `/etc/aryaos/tls` or `/etc/cotbridge/tls`) is ever included.
+- The redactor replaces matching key values and `tak://` enrollment fields in copied config files. The helper does not directly copy TLS key directories. Inspect the whole bundle before sharing it.
 
 See [Support bundles](../operations/support-bundles.md).
 
@@ -61,8 +61,8 @@ echo 'a-strong-password' | sudo aryaos-set-nodered-password
 
 - Minimum length **8** characters. The password is bcrypt-hashed with Node-RED's own bundled `bcryptjs`, written into `settings.js`, and Node-RED is restarted.
 
-!!! danger "Rotate this before fielding a unit"
-    AryaOS ships Node-RED with a publicly known default admin password. The Node-RED editor can run arbitrary code as the `node-red` user. See [Node-RED dashboard](../node-red.md) and [Security posture](../security.md).
+!!! danger "Set a password before enabling Node-RED"
+    Node-RED is disabled on new images. Release first boot attempts to randomize the packaged password. The editor can run arbitrary code as the `node-red` user. Set a unique operator password before enabling it.
 
 ## aryaos-sdr {#aryaos-sdr}
 
@@ -139,7 +139,7 @@ sudo aryaos-config-backup restore FILE --service # restore without prompting (Co
 sudo aryaos-config-backup list                    # list existing backups (JSON)
 ```
 
-- Archives land in `/var/lib/aryaos/backups/` as `aryaos-config_<hostname>_<timestamp>.tar.gz`, mode **`0600`** (dir `0700`). Keeps the **five newest**. Records the latest in `/var/lib/aryaos/config-backup.json`.
+- Archives land in `/var/lib/aryaos/backups/` as `aryaos-config_<hostname>_<timestamp>-<pid>.tar.gz`, mode **`0600`** (dir `0700`). Keeps the **five newest**. Records the latest in `/var/lib/aryaos/config-backup.json`.
 - `restore` checks the manifest and unpacks the archive. Other files can remain on the device.
 - The helper tries to restart affected running services. Start the device again to apply network and identity changes.
 - Follow [Back up & restore](../operations/backup-restore.md) for the procedure and post-restore checks.
@@ -196,8 +196,8 @@ See [Zeroize](../operations/zeroize.md) for the targets and confirmation steps.
 ## aryaos-firstboot.sh {#aryaos-firstboot}
 
 Runs automatically through `aryaos-firstboot.service` during the first boot. It derives
-[`DEVICE_SUFFIX`](glossary.md#device_suffix), sets the hostname, names the hotspot, and regenerates
-the web certificate. On release images, it also expires the default `pi` password.
+[`DEVICE_SUFFIX`](glossary.md#device_suffix), sets the hostname, and names the hotspot.
+It expires the default `pi` password on release images. `aryaos-web-tls-init.service` generates the web certificate after time is ready.
 See [First boot & first login](../get-started/first-boot.md).
 
 ## See also

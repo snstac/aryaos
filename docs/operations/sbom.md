@@ -53,9 +53,10 @@ Grab the SBOM files from the release page that matches your image.
     ```
 
 !!! tip "Match the SBOM to the running build"
-    The AryaOS version on a unit is in `/etc/aryaos-version` (and shown in the
-    **Software updates** card). Fetch the SBOM for that release so the inventory
-    matches what's actually running.
+    The image version is in `/etc/aryaos-version` and the **Software updates** card.
+    Fetch the SBOM for that release to examine the original image inventory.
+    Package upgrades can change the installed inventory.
+    Check installed versions on the device separately, for example with `dpkg-query`.
 
 ## Read an SBOM
 
@@ -84,12 +85,10 @@ grype sbom:aryaos.cdx.json
 
 ## The trust anchor
 
-An SBOM tells you *what* is installed. The signed apt repository tells you it
-came from a source you trust. AryaOS installs every package - at build time and
-during [updates](updates.md) - from the **GPG-signed snstac apt repository**,
-[`https://snstac.github.io/packages`](https://snstac.github.io/packages). A unit
-only installs packages it can cryptographically verify came from Sensors &
-Signals, and the SBOM lets you audit exactly what those packages were.
+An image SBOM describes the packages detected in that image build. AryaOS uses
+Debian, Raspberry Pi, and the **GPG-signed snstac apt repository** for packages.
+Package signatures and repository trust are separate from SBOM completeness.
+After an [update](updates.md), compare installed package versions with the image SBOM.
 
 ## Related
 

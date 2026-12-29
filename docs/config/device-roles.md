@@ -23,6 +23,7 @@ Roles only toggle the **sensor** units on top of that core. This means a unit al
 The label describes the sources. It does not prove reception or change what runs.
 For example, `uat ble-rid` is `air` and `rid` alone is `air-unmanned`.
 The legacy `multi` preset has class `air`. The legacy `cuas` preset has class `air-unmanned`.
+These labels do not mean every legacy service or package ships in the stock Air image.
 Other capabilities and their order do not change the Air class.
 
 | Preset | Capability selection |
@@ -82,13 +83,7 @@ sudo aryaos-role discover           # report what's present, change nothing
 sudo aryaos-role discover --apply   # enable what the hardware supports
 ```
 
-Example on a single-SDR node:
-
-```
-Detected hardware capabilities: adsb
-  adsb      yes        1 SDR(s): LimeSDR Mini [USB 3.0] 1DBB4189078E3F
-  wifi-rid  no         no external Wi-Fi adapter
-```
+The scanner reports detected capabilities and receiver details. Its output depends on attached hardware.
 
 **This runs automatically once, at first boot.** The image ships every sensor
 disabled, so a bare unit stays quiet while a kitted one comes up configured. The
