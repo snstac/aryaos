@@ -94,10 +94,8 @@ the source; each ships with a regression test that fails against 2.4.2.
 
 ## AryaOS 2 / v2.1.19 — 2026-08-16
 
-AryaOS 2 is a complete rewrite of the April 2024 AryaOS 1.0 image. See the
-[launch announcement](docs/launch/aos2/announcement.md),
-[complete v1 comparison](docs/launch/aos2/feature-matrix.md), and
-[migration FAQ](docs/launch/aos2/faq.md).
+AryaOS 2 is a complete rewrite of the April 2024 AryaOS 1.0 image.
+The old launch drafts are no longer part of this documentation tree.
 
 ### Added
 
