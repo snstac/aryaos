@@ -171,13 +171,47 @@
     setTile("aos-v2-tile-system", power.state, label);
   }
 
-  /* ── Fill hostname ────────────────────────────────────────────────────── */
-  function fillCotTarget(target) {
-    var row = document.getElementById("aos-cot-target");
-    if (!row) return;
-    row.hidden = !target;
-    document.getElementById("aos-cot-target-label").textContent = target ? target.label : "";
-    document.getElementById("aos-cot-target-url").textContent = target ? target.url : "";
+  /* ── Fill TAK OUTPUT tile (public CoT destination only) ────────────────
+     The CGI exposes the well-known Mesh URI, but never private destinations.
+     Its separate state distinguishes an unset lane from a target not shown.
+     Older status producers without that state remain unknown, not unset. */
+  function fillTakOutput(target, unknown, targetState) {
+    var el = document.getElementById("aos-v2-tile-tak");
+    if (!el) return;
+    var labelEl = document.getElementById("aos-v2-tak-label");
+    var urlEl = document.getElementById("aos-v2-tak-url");
+    TILE_STATE_CLASSES.forEach(function (c) { el.classList.remove(c); });
+    var state, label, url, ariaLabel;
+    if (unknown) {
+      state = "pending";
+      label = "…";
+      url = "";
+      ariaLabel = "TAK OUTPUT: …";
+    } else if (target && target.label) {
+      state = "ok";
+      label = target.label;
+      url = target.url || "";
+      ariaLabel = "TAK OUTPUT: " + label + (url ? " " + url : "");
+    } else if (targetState === "unset") {
+      state = "warn";
+      label = "NOT CONFIGURED";
+      url = "";
+      ariaLabel = "TAK OUTPUT: not configured";
+    } else if (targetState === "not_shown") {
+      state = "off";
+      label = "TARGET NOT SHOWN";
+      url = "";
+      ariaLabel = "TAK OUTPUT: target not shown";
+    } else {
+      state = "pending";
+      label = "NO PUBLIC TARGET";
+      url = "";
+      ariaLabel = "TAK OUTPUT: no public target information";
+    }
+    el.classList.add("aos-tile--" + state);
+    if (labelEl) labelEl.textContent = label;
+    if (urlEl) urlEl.textContent = url;
+    el.setAttribute("aria-label", ariaLabel);
   }
 
   function fillHost(d) {
@@ -234,7 +268,7 @@
         showErr("");
         setOnline(true);
         fillHost(d);
-        fillCotTarget(d.cot_target);
+        fillTakOutput(d.cot_target, false, d.cot_target_state);
         var gateways = window.aryaosPortalGateways(d, capabilityTiles);
         fillAircraft(gateways);
         fillUas(gateways);
@@ -243,7 +277,7 @@
         fillSystem(d.system || null);
       })
       .catch(function (e) {
-        fillCotTarget(null);
+        fillTakOutput(null, true);
         var detail = e && e.message ? " Detail: " + e.message : "";
         showErr(
           "Status request failed for " + api +

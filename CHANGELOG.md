@@ -1,6 +1,19 @@
 # Changelog
 
 ## [Unreleased]
+- **Portal v2: AUTHORIZED USE ONLY banner now renders above everything else,
+  and the TAK output destination is a chip, not a standalone box.** The
+  legal/warning banner used to sit inside the tile deck, below the TAK
+  target box, so it rendered after the app bar and switch-view strip. It is
+  now the first element on the page. The standalone "TAK target: ..." box
+  is replaced by a TAK OUTPUT chip in the same Sensors & Gateways grid as
+  AIRCRAFT/UAS/SENSORS (icon, label, destination name + URL as status
+  text), reading only public Mesh target information from `cot_target`.
+  The `cot_target_state` discriminator distinguishes an unset lane
+  (amber "NOT CONFIGURED") from an enabled, nonpublic destination
+  (neutral "TARGET NOT SHOWN") without exposing its URL. A legacy status
+  response without this field reads "NO PUBLIC TARGET", not an assumed
+  disabled lane.
 - **adsbcot now actually reads the AryaOS site config (`SENSOR_BEACON=0` by
   default), closing a Null Island beacon gap.** adsbcot's own sensor
   heartbeat falls back to `SENSOR_LAT`/`SENSOR_LON` (default `0.0`/`0.0`,

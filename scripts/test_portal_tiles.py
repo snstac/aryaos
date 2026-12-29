@@ -20,47 +20,144 @@ STYLES_V2_CSS = ROOT / "shared_files/aryaos/html/css/styles-v2.css"
 INDEX_V2_HTML = ROOT / "shared_files/aryaos/html/index-v2.html"
 
 
-class TargetLocation(HTMLParser):
-    def __init__(self):
+class ElementFinder(HTMLParser):
+    """Record (ancestor stack, attributes) for every start tag whose id or
+    class is in `wanted_ids` / `wanted_classes`, plus the order tags open in
+    (for "is X before Y in document order" checks)."""
+
+    def __init__(self, wanted_ids=(), wanted_classes=()):
         super().__init__()
+        self.wanted_ids = set(wanted_ids)
+        self.wanted_classes = set(wanted_classes)
         self.stack = []
-        self.parents = []
+        self.found = []  # [(tag, parents-tuple, attributes), ...] in document order
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
-        if attributes.get("id") == "aos-cot-target":
-            self.parents.append((tuple(self.stack), attributes))
+        classes = set(attributes.get("class", "").split())
+        if attributes.get("id") in self.wanted_ids or (classes & self.wanted_classes):
+            self.found.append((tag, tuple(self.stack), attributes))
         void_tags = {
             "area", "base", "br", "col", "embed", "hr", "img", "input",
             "link", "meta", "param", "source", "track", "wbr",
         }
         if tag not in void_tags:
-            self.stack.append((tag, attributes.get("class", "")))
+            self.stack.append((tag, attributes.get("id", ""), attributes.get("class", "")))
 
     def handle_endtag(self, tag):
         if self.stack and self.stack[-1][0] == tag:
             self.stack.pop()
 
 
-class PortalTargetLayoutTestCase(unittest.TestCase):
-    def test_target_is_inside_deck_and_hidden_until_status_arrives(self):
-        parser = TargetLocation()
-        parser.feed(INDEX_V2_HTML.read_text())
-        self.assertEqual(len(parser.parents), 1)
-        parents, attributes = parser.parents[0]
-        self.assertIn(("main", "aos-v2-deck"), parents)
-        self.assertIn("hidden", attributes)
-        self.assertIn("aos-v2-cot-target", attributes.get("class", "").split())
+class PortalUseNoticeTopBannerTestCase(unittest.TestCase):
+    """G, 14 Dec: move AUTHORIZED USE ONLY to the very top of the page,
+    above everything else — not just above the tile grid."""
 
-    def test_target_styles_wrap_long_url_without_overflow(self):
+    def test_use_notice_is_the_first_child_of_body(self):
+        parser = ElementFinder(wanted_classes={"aos-use-notice"})
+        parser.feed(INDEX_V2_HTML.read_text())
+        self.assertEqual(len(parser.found), 1, "expected exactly one .aos-use-notice element")
+        tag, parents, attributes = parser.found[0]
+        self.assertEqual(tag, "aside")
+        # Its direct parent is <body> — nothing else wraps it (not <main>,
+        # not <header>), so it's the first thing in the page, not nested
+        # inside any later section.
+        self.assertEqual(parents[-1][0], "body")
+        self.assertNotIn("main", [p[0] for p in parents])
+        self.assertNotIn("header", [p[0] for p in parents])
+        self.assertIn("aos-use-notice--top", attributes.get("class", "").split())
+        self.assertEqual(attributes.get("role"), "note")
+
+    def test_use_notice_precedes_the_appbar_in_document_order(self):
+        html = INDEX_V2_HTML.read_text()
+        notice_pos = html.index('class="aos-use-notice aos-use-notice--top"')
+        appbar_pos = html.index('class="aos-appbar-v2"')
+        self.assertLess(
+            notice_pos, appbar_pos,
+            "AUTHORIZED USE ONLY must render before the app bar, i.e. above everything else",
+        )
+
+    def test_top_banner_css_has_no_bottom_margin_pushing_the_appbar_down_oddly(self):
         css = STYLES_V2_CSS.read_text()
-        target = re.search(r"\.aos-v2-cot-target\s*\{([^}]+)\}", css)
-        url = re.search(r"\.aos-v2-cot-target small\s*\{([^}]+)\}", css)
-        assert target is not None
-        assert url is not None
-        self.assertIn("font-family: var(--aos-label)", target.group(1))
-        self.assertIn("background: var(--aos-panel-2)", target.group(1))
-        self.assertIn("overflow-wrap: anywhere", url.group(1))
+        top = re.search(r"\.aos-use-notice--top\s*\{([^}]+)\}", css)
+        assert top is not None, ".aos-use-notice--top rule not found"
+        self.assertIn("margin: 0", top.group(1))
+
+
+class PortalTakOutputChipTestCase(unittest.TestCase):
+    """G, 14 Dec: replace the standalone "TAK target" box with a chip in
+    the same style as AIRCRAFT / UAS / SENSORS: icon, label "TAK OUTPUT",
+    target name + URL as status text, amber/degraded when unconfigured."""
+
+    def setUp(self):
+        self.html = INDEX_V2_HTML.read_text()
+        self.js = PORTAL_JS.read_text()
+        self.css = STYLES_V2_CSS.read_text()
+
+    def test_old_standalone_tak_target_box_is_gone(self):
+        self.assertNotIn("aos-cot-target", self.html)
+        self.assertNotIn(".aos-v2-cot-target", self.css)
+        self.assertNotIn("fillCotTarget", self.js)
+
+    def test_tak_output_is_a_tile_in_the_sensors_and_gateways_grid(self):
+        parser = ElementFinder(wanted_ids={"aos-v2-tile-tak"})
+        parser.feed(self.html)
+        self.assertEqual(len(parser.found), 1)
+        tag, parents, attributes = parser.found[0]
+        self.assertEqual(tag, "a")
+        self.assertIn(("main", "", "aos-v2-deck"), parents)
+        self.assertIn(("div", "", "aos-tile-grid"), parents)
+        classes = attributes.get("class", "").split()
+        self.assertIn("aos-tile", classes)
+        # Unlike the old box, the chip is never hidden outright — a missing
+        # target is a visible degraded state, not an absent element.
+        self.assertNotIn("hidden", attributes)
+
+    def test_tak_output_tile_has_icon_label_and_status_text_slots(self):
+        tile = re.search(
+            r'<a id="aos-v2-tile-tak".*?</a>', self.html, re.S
+        )
+        self.assertIsNotNone(tile, "aos-v2-tile-tak not found")
+        body = tile.group(0)
+        self.assertIn('class="aos-tile-glyph"', body)
+        self.assertIn(">TAK OUTPUT<", body)
+        self.assertIn('id="aos-v2-tak-label"', body)
+        self.assertIn('id="aos-v2-tak-url"', body)
+
+    def test_fill_tak_output_maps_configured_target_to_ok(self):
+        fn = re.search(r"function fillTakOutput\(target, unknown, targetState\) \{.*?\n  \}\n", self.js, re.S)
+        self.assertIsNotNone(fn, "fillTakOutput() not found in portal-v2.js")
+        body = fn.group(0)
+        self.assertIn('state = "ok"', body)
+        self.assertIn("target.label", body)
+        self.assertIn("target.url", body)
+
+    def test_fill_tak_output_maps_unconfigured_target_to_amber_warn(self):
+        fn = re.search(r"function fillTakOutput\(target, unknown, targetState\) \{.*?\n  \}\n", self.js, re.S)
+        self.assertIsNotNone(fn)
+        body = fn.group(0)
+        self.assertIn('state = "warn"', body)
+        self.assertIn('"NOT CONFIGURED"', body)
+
+    def test_fill_tak_output_maps_unknown_fetch_failure_to_pending_not_amber(self):
+        """A failed status fetch is a different condition from "no TAK
+        target configured" and must not be shown as the same amber/warn
+        degraded state — it's unknown, so pending, like every other tile
+        on a fetch error."""
+        fn = re.search(r"function fillTakOutput\(target, unknown, targetState\) \{.*?\n  \}\n", self.js, re.S)
+        self.assertIsNotNone(fn)
+        body = fn.group(0)
+        self.assertIn("if (unknown)", body)
+        self.assertIn('state = "pending"', body)
+
+    def test_load_status_wires_cot_target_into_fill_tak_output(self):
+        self.assertIn("fillTakOutput(d.cot_target, false, d.cot_target_state)", self.js)
+        self.assertIn("fillTakOutput(null, true)", self.js)
+
+    def test_tak_url_style_wraps_long_urls_without_overflow(self):
+        url_rule = re.search(r"#aos-v2-tak-url\s*\{([^}]+)\}", self.css)
+        assert url_rule is not None
+        self.assertIn("overflow-wrap: anywhere", url_rule.group(1))
 
 
 class PortalTileTestCase(unittest.TestCase):

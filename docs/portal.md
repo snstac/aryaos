@@ -51,7 +51,7 @@ before login.
 
 ## Landing page features (current)
 
-- **Sensors & Gateways:** AIRCRAFT requires ADS-B or UAT. UAS requires a Remote ID or DJI DroneID capability. SENSORS counts active visible gateways.
+- **Sensors & Gateways:** AIRCRAFT requires ADS-B or UAT. UAS requires a Remote ID or DJI DroneID capability. SENSORS counts active visible gateways. The v2 TAK OUTPUT chip shows only the public Mesh target name and URL from `cot_target`. `cot_target_state` distinguishes **NOT CONFIGURED** for an unset lane from **TARGET NOT SHOWN** for an enabled nonpublic target. Older status responses without the state show **NO PUBLIC TARGET** instead of assuming the lane is unset.
 - **Hero - system health:** Shows CPU temperature, load, and power state from `system` in JSON. The sandbox exposes only `/dev/vcio_gencmd` for Pi telemetry. Unavailable telemetry appears as **UNKNOWN**.
 - **Connection & status:** Shows hostname, FQDN, primary IP, IPv4 addresses, and uptime in grouped rows.
 - **GNSS:** Shows the gpsd position, altitude, accuracy, grid, satellites, motion, and fix-quality status.
