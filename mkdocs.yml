@@ -10,23 +10,8 @@ exclude_docs: |
   brand/*.html
   brand/fonts/*.md
   brand/fonts/*.txt
-  launch/aos2/claims-ledger.md
-  launch/aos2/github-release-body.md
-  launch/aos2/publication-checklist.md
-  launch/aos2/social-and-email.md
-  bluetooth-pan.md
-  deploy/foreflight-gdl90.md
-  deploy/maritime-ais.md
-  deploy/sigint-limesdr.md
-  reference/gutcheck-discovery.md
   operations/neighbors.md
-  plans/dev-device-discovery.md
-  launch/aos2/announcement.md
-  launch/aos2/feature-matrix.md
-  launch/aos2/release-notes.md
-  launch/aos2/faq.md
   media/screenshots/gateway-aiscot.png
-  roadmap.md
 
 extra_css:
   - stylesheets/suite.css

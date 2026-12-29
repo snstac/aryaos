@@ -17,12 +17,6 @@ ROOT = Path(__file__).resolve().parents[1]
 EXCLUDED_DOCS = {
     Path("docs/brand/VENDORED.md"),
     Path("docs/brand/fonts/THIRD_PARTY_NOTICES.md"),
-    Path("docs/launch/aos2/announcement.md"),
-    Path("docs/launch/aos2/claims-ledger.md"),
-    Path("docs/launch/aos2/github-release-body.md"),
-    Path("docs/launch/aos2/publication-checklist.md"),
-    Path("docs/launch/aos2/social-and-email.md"),
-    Path("docs/plans/dev-device-discovery.md"),
     Path("docs/purchase.md"),
 }
 
