@@ -1,0 +1,8 @@
+INHERIT: mkdocs.yml
+
+# Device hostnames vary. Omit public canonical URLs and GitHub stats requests.
+site_url: null
+repo_url: null
+edit_uri: null
+hooks:
+  - scripts/device_docs.py

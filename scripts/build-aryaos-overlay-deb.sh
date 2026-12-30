@@ -150,11 +150,11 @@ install_file 0644 "${SHARED}/aryaos/systemd/lighttpd.service.d/aryaos-netlink.co
 
 # Offline documentation: ship the rendered MkDocs site in the portal so the
 # device serves it at https://<host>/docs/ with no internet. CI pre-builds it
-# into the html tree; for local host builds, render it here if mkdocs is
-# available. Never fatal — a build host without mkdocs just omits /docs.
+# into the html tree. Rebuild missing or pre-bundle manuals on local hosts
+# when MkDocs is available.
 DOCS_OUT="${SHARED}/aryaos/html/docs"
-if [[ ! -f "${DOCS_OUT}/index.html" ]] && command -v mkdocs >/dev/null 2>&1; then
-	( cd "${REPO_ROOT}" && mkdocs build --site-dir "${DOCS_OUT}" ) \
+if [[ ! -f "${DOCS_OUT}/index.html" || ! -s "${DOCS_OUT}/assets/mermaid/mermaid.min.js" ]] && command -v mkdocs >/dev/null 2>&1; then
+	( cd "${REPO_ROOT}" && mkdocs build --strict -f mkdocs.device.yml --site-dir "${DOCS_OUT}" ) \
 		|| echo "note: mkdocs build failed; portal /docs will be absent" >&2
 fi
 

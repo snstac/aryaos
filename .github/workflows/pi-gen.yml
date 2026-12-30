@@ -246,8 +246,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet --break-system-packages -r docs/requirements.in
-          mkdocs build --strict --site-dir shared_files/aryaos/html/docs
+          mkdocs build --strict -f mkdocs.device.yml --site-dir shared_files/aryaos/html/docs
           test -f shared_files/aryaos/html/docs/index.html
+          test -s shared_files/aryaos/html/docs/assets/mermaid/mermaid.min.js
 
       - name: Build RPi AryaOS image
         uses: usimd/pi-gen-action@v1
