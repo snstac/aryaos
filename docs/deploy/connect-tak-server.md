@@ -45,7 +45,7 @@ flowchart LR
     AOS --> LANE[COTBridge<br/>site-output lane]
     Feeders -->|udp+wo://127.0.0.1:28087| H[COTBridge hub]
     H --> LANE
-    LANE -->|ATAK Mesh SA (1-way)| E[EUDs]
+    LANE -->|"ATAK Mesh SA (1-way)"| E[EUDs]
     LANE -->|or: TLS| S[(TAK Server)]
     TLS --> LANE
 ```

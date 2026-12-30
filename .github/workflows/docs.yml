@@ -8,6 +8,12 @@ on:
       - "README.md"
       - "docs/**"
       - "mkdocs.yml"
+      - "mkdocs.device.yml"
+      - "overrides/**"
+      - "scripts/device_docs.py"
+      - "scripts/docs-screenshots/requirements.txt"
+      - "scripts/vendor/mermaid/**"
+      - "tests/test_device_docs.py"
       - "scripts/fixtures/**"
       - "scripts/test_docs_style.py"
       - "shared_files/aryaos/**"
@@ -21,6 +27,12 @@ on:
       - "README.md"
       - "docs/**"
       - "mkdocs.yml"
+      - "mkdocs.device.yml"
+      - "overrides/**"
+      - "scripts/device_docs.py"
+      - "scripts/docs-screenshots/requirements.txt"
+      - "scripts/vendor/mermaid/**"
+      - "tests/test_device_docs.py"
       - "scripts/fixtures/**"
       - "scripts/test_docs_style.py"
       - "shared_files/aryaos/**"
@@ -55,6 +67,12 @@ jobs:
 
       - name: Check technical writing style
         run: python3 -m unittest scripts.test_docs_style -v
+
+      - name: Verify offline device diagrams
+        run: |
+          python -m pip install -r scripts/docs-screenshots/requirements.txt pytest pytest-socket
+          python -m playwright install --only-shell chromium
+          python -m pytest --disable-socket --allow-unix-socket -q tests/test_device_docs.py
 
       - name: Build documentation
         run: mkdocs build --strict
