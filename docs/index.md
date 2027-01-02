@@ -56,18 +56,17 @@ See aircraft, drones, and your own GPS position in TAK.
 
 Select capabilities by signal: `adsb`, `uat`, `wifi-rid`, `ble-rid`, `rid`, or `dji`.
 
-The image ships with every sensor **switched off**. On first boot, AryaOS finds
-attached hardware and enables supported sensors. It reports supported sensors
-that remain disabled. Mix them
-freely - it will tell you when two capabilities want the same radio.
+The image ships with every sensor **switched off**. On first boot, AryaOS detects
+attached hardware and enables supported sensors automatically. You can also turn
+individual capabilities on or off manually.
 
 | Capability | Enable with | What appears on the map | Hardware needed |
 |------------|-------------|-------------------------|-----------------|
-| **ADS-B / UAT** | `adsb` / `uat` | 1090 MHz aircraft in TAK; 978 MHz decoded locally only | ADSBee or SDR for ADS-B. A separate RTL-SDR for UAT. |
+| **ADS-B / UAT** | `adsb` / `uat` | 1090 MHz ADS-B tracks in TAK. 978 MHz UAT decoded locally on the device. | ADSBee (supports ADS-B and UAT) or RTL-SDR (either band, one dongle per frequency) |
 | **Remote ID** - Wi-Fi | `wifi-rid` | ASTM F3411 Remote ID over 802.11, plus operator location | Monitor-mode Wi-Fi adapter (e.g. Atheros AR9271) |
 | **Remote ID** - Bluetooth | `ble-rid` | ASTM F3411 Remote ID over Bluetooth LE | **None** - the board's own radio |
 | **Remote ID** - receiver | `rid` | Remote ID via a dedicated receiver, over **MAVLink** | BlueMark DroneScout DS110 |
-| **DJI DroneID** | `dji` | DJI aircraft and the pilot's position | AntSDR E200 |
+| **DJI DroneID** | `dji` | Some DJI aircraft and pilot positions | AntSDR E200 |
 
 GPS is separate from the optional sensor capabilities. Connect a compatible GPS receiver to share your position.
 
