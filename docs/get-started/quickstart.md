@@ -16,7 +16,7 @@ Use this guide to set up an AryaOS device with an ADS-B receiver. The first logi
 
 If you use [AryaOS Imager](https://github.com/snstac/aryaos-imager/releases), do these steps:
 
-1. Install AryaOS Imager.
+1. Download and install [AryaOS Imager](https://github.com/snstac/aryaos-imager/releases/latest) (Windows and Linux).
 2. Insert the microSD card in the workstation.
 3. Open AryaOS Imager.
 4. Select **AryaOS (latest release)**.
@@ -32,7 +32,7 @@ For Raspberry Pi Imager or balenaEtcher, see [Write the image to the microSD car
 2. Connect the antenna to the receiver.
 3. Connect the receiver to the Raspberry Pi.
 
-    For an AryaAir unit, follow the [antenna and port connection sequence](hardware.md#aryaair-antenna-and-port-connections) before you apply power.
+    For an AryaAir unit, see the [AryaAir antenna and port connection diagram](hardware.md#aryaair-antenna-and-port-connections) before you apply power.
 
 4. Apply power.
 5. Wait for the `AryaOS-xxxx` Wi-Fi network to appear.

@@ -39,7 +39,7 @@ Downloaded by hand, the image is a compressed `.img.xz`. Every tool below reads 
     | Linux | `aryaos-imager` - an x86-64 binary |
     | macOS | **not built yet** - use Raspberry Pi Imager or balenaEtcher |
 
-    1. Download and install AryaOS Imager.
+    1. Download and install [AryaOS Imager](https://github.com/snstac/aryaos-imager/releases/latest) (Windows and Linux).
     2. Insert the microSD card into your workstation.
     3. Open AryaOS Imager and choose **AryaOS (latest release)**. A **latest dev** build is also offered - that one bakes in lab access and is not for field use.
     4. Under storage, select the microSD card.
